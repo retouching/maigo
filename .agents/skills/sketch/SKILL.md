@@ -18,4 +18,5 @@ description: >-
    - Écrans & états UI
    - Documents et fichiers à mettre à jour
    Mark owner decisions `[owner]` and proposals `[proposé]`.
-3. **Validate**: resolve every `[proposé]` point one question at a time, then propose moving to `plan`.
+3. **Mockup (any UI change)**: before planning, build an HTML mockup of every new or changed screen and each of its states (empty, loading, error, success, dialogs) in `~/.cache/maigo/scratchpad/mockups/<YYYY-MM-DD>-<subject>.html`, show it to the owner, and iterate until validated. Follow the design rules in `docs/agents/ui-and-compose.md`; a validated mockup that introduces a new token or pattern adds it to that document. Link the mockup from the spec's « Écrans & états UI » section.
+4. **Validate**: resolve every `[proposé]` point one question at a time, then propose moving to `plan`.

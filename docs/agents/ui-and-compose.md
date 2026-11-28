@@ -1,5 +1,10 @@
 # UI & Jetpack Compose
 
+## Design Process: Mockup First, Page by Page
+- Never plan or code a new or changed screen without an HTML mockup validated by the owner (`~/.cache/maigo/scratchpad/mockups/`, never in the repository). The mockup covers every state of the screen: empty, loading, error, success, dialogs.
+- There is no upfront visual design: the design system is built page by page. Each validated mockup fixes the tokens (colors, typography, shapes, spacing) and components it introduces, and they are recorded in this document in the same commit as the code that implements them.
+- Later screens reuse the recorded tokens and components; a deviation needs its own validated mockup.
+
 ## Design System (`:core:designsystem`)
 - Owns Material 3 theme, typography, shapes (`10–12dp` rounded covers), spacing tokens, and stateless reusable primitives.
 - Depends only on `:core:model` — never `:core:data`, `:core:database`, or `:core:network`.

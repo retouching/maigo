@@ -64,6 +64,7 @@ Maigo (`party.maigo.music`, `minSdk 26`) is a fast, private, offline-first Navid
 
 - Build only what is asked. Ask open design decisions one question at a time with options and a recommendation.
 - Feature changes follow `sketch` → `plan` → `execute` with specs and plans stored in `~/.cache/maigo/scratchpad/{specs,plans}/` (never in the repository).
+- **Mockup first for any UI work**: before planning or coding a new or changed screen, build an HTML mockup of every state of that screen in `~/.cache/maigo/scratchpad/mockups/` and get the owner's validation. The design is defined page by page through these validated mockups (see [docs/agents/ui-and-compose.md](docs/agents/ui-and-compose.md)).
 - **Mandatory AVD gate**: before executing any plan, explicitly check `adb devices` and `emulator -list-avds` and ask the owner whether integration/E2E tests (`connectedDebugAndroidTest`) should run on an AVD/device or stay on JVM/Robolectric (`testDebugUnitTest`).
 
 ## Hooks
