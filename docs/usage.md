@@ -4,9 +4,17 @@
 
 1. On first launch, maigo opens the add-server screen. Enter your Navidrome (or OpenSubsonic) server address, username, and password, then tap **Connect**.
 2. An address that starts with `http://` is not encrypted: maigo asks you to confirm before it connects. For `https://`, the server certificate must come from an authority built into Android: authorities you install yourself are not trusted. If your server redirects `http://` to `https://` on the same host and path (a reverse proxy does this), maigo follows that redirect once and saves the `https://` address, so later requests are encrypted. Any other redirect is refused with a message asking you to enter the new address directly.
-3. Once connected, name the server and tap **Save**. maigo opens the home screen with the server host name, username, and version.
+3. Once connected, name the server and tap **Save**. maigo opens the home screen.
 4. The address, username, and password are stored encrypted via Android Keystore.
 5. Password managers can fill the username and password, and offer to save them once the connection succeeds. The saved entry is tied to maigo, not to the server address.
+
+## Home
+
+The home screen greets the user by name: "Hello" from 5:00 to 17:59, "Good evening" after. It shows quick tiles (favorites, recent playlists and albums), then the rows Recent, Most played and New albums, with covers loaded from the server. Tiles, cards and filter chips are not tappable yet.
+
+- **Refresh**: the home refreshes by itself when it is opened or when maigo comes back to the foreground, and the data is more than 15 minutes old. Pulling down refreshes it at any time. If a refresh fails, a line under the title says so, with **Retry** and a close button.
+- **Offline**: an "Offline" banner shows at the top while the device has no validated network, and "Back online" appears for 3 seconds when it returns, then the home refreshes if its data is more than 15 minutes old. The home stays visible: tiles, albums, playlists and the covers seen before. When nothing was ever loaded, the screen reads "No connection" with a **Retry** button.
+- **Other failures**: with nothing saved yet, a server or credentials error shows "Refresh failed" and **Retry**. A server without music shows "Empty library".
 
 ## Language
 

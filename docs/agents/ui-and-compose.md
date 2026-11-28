@@ -122,6 +122,21 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 - **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds a factual sentence about what a reset erases and the destructive text button « Reset maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») never offers the reset.
 - **Connectivity banner host** (`MaigoApp`, `:app`): in the `NeedsServer` and `Ready` states a `Column` applies the status bar inset once (`windowInsetsPadding(WindowInsets.statusBars)`, which consumes it), then `MaigoConnectivityBanner`, then the navigation. The banner sits under the status bar; screens below that also use `statusBarsPadding()` (the home) get no second inset, shown or collapsed. The host adds no clip, so the bottom bar shadow is intact. `ConnectivityBannerViewModel` drives it: `Hidden` online at start, `Offline`, then `BackOnline` for 3 s after a reconnection, never without a shown `Offline`.
 
+- **Home** (`HomeScreen` in `:feature:home`, route `HomeDestination`): `MaigoGreetingTitle` fixed at the top (« Bonjour » 5:00 to 17:59, « Bonsoir » otherwise, shown only once the account name is known, the empty title keeps its height, computed with `Clock.nowEpochMillis()` and `Clock.zone()`, the greeting flips at the next 5:00 / 18:00 of that zone), then one `LazyColumn` inside a `PullToRefreshBox` so a pull works in every state, then `MaigoBottomBar` with the single « Home » tab. The list holds, in order: the inline error line, the filter chips, the quick tiles (Favorites, playlists, then albums, 8 at most, chunked 2 per item), then the rows « Recent », « Most played » and « New albums » (`LazyRow`, 20 cards at most). The mapper chunks the tiles into rows of two (`tileRows`), so composition does not. Every lazy item has a `key` (`tile-favorites`, `tile-playlist-<id>`, `tile-album-<id>`, `recent-<id>`, `frequent-<id>`, `newest-<id>`) and a `contentType`. The pull indicator is custom (flat `surfaceHigh` disc, `primary` spinner) because the Material one casts a shadow. Chips, tiles and cards are inert for now (no click action, no ripple) since their screens do not exist. The nine states of the validated mockup:
+  1. `Loading`: empty cache while the first refresh runs; skeleton tiles and rows, list described as « Loading », polite live region.
+  2. `Loaded`: tiles and rows from the cache.
+  3. `Loaded` while a pull refreshes: the indicator only (`isRefreshing` is set by a pull alone; the silent refresh on open and a retry show nothing).
+  4. `Loaded` with the error line.
+  5. `OfflineEmpty`: empty cache and the refresh failed with `NetworkUnavailable` or `Unreachable`; `MaigoEmptyState` (wifi-off), « No connection », « Nothing is saved on the device yet. », Retry.
+  6. `LoadFailed`: empty cache and any other failure (credentials, server error); `MaigoEmptyState` with the alert icon, « Refresh failed », no body, Retry.
+  7. `EmptyLibrary`: the server answered and has no music; « Empty library », « No music on the server yet. », no action.
+  8. Banner `Offline`.
+  9. Banner `BackOnline` (3 s).
+- **Inline error line pattern**: a refresh failure with content on screen shows `MaigoInlineError` under the title, as the first item of the list so it scrolls away with the content, whether a track plays or not. Never a bar at the bottom (that space belongs to the mini-player and the navigation bar). It shows only while the failure happened with the banner online, the line was not closed, the banner is online now and the content is `Loaded`; it hides when the banner shows offline. The action retries with `force`, the cross closes it until the next failure.
+- **Connectivity banner pattern**: the banner is the only signal of the network state, at the very top, under the status bar, in the host (`MaigoApp`), never inside a screen. It follows `ConnectivityMonitor.online` (validated network). On the false to true edge the home refreshes.
+- **Covers and Coil 3**: covers use `MaigoCover` with a `CoverArt(serverId, coverArtId)` model. The signed `getCoverArt` URL holds the user name, token and salt, so it never becomes a cache key: the memory and disk keys are `<serverId>/<coverArtId>/<sizePx>` (see architecture.md). In Offline Mode (planned) requests will use `networkCachePolicy = CachePolicy.DISABLED`; the disk cache (`cacheDir/covers`, 200 MB) keeps the covers already seen.
+- **Time**: UI code never calls `ZoneId.systemDefault()` or `LocalTime.now()`; it reads `Clock.nowEpochMillis()` and `Clock.zone()` (`SystemClock` returns the system zone, `FakeClock(zoneId)` is settable, UTC by default).
+
 ### Deliberate roundings and behaviors
 - Mockup gaps of 10px and 6px (alert icon → text, inline status icon → text, dialog title → body) snap to 8dp; dialog body → buttons is 22dp (mockup 20px); dialog buttons are 4dp apart plus the 48dp touch area of each.
 - Buttons and tabs have a minimum height (50dp, 44dp, pill) so labels survive large font scales; the 48dp touch area is added around them.
@@ -132,7 +147,7 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 ### Loading
 - **Cold start**: system splash (Android 12+ API, `core-splashscreen` below; activity theme `Theme.Maigo.Starting`, icon `ic_splash` at 110dp): `background` + brand icon, nothing else. The splash is kept only until the first Compose composition. Then an identical in-app screen (`MaigoStartupLoader`, while `StartupState.Loading`) takes over and, only if startup exceeds 400ms, shows an indeterminate bar 32dp under the icon (120dp × 4dp, 2dp radius, no gap, track `surface`, indicator `primary`). The bar never flashes on a normal start.
 - **Action in progress**: spinner inside the button, never a full-screen loader.
-- Later in-shell content loading uses skeletons in `surface` (defined with the first list mockup).
+- In-shell content loading uses `MaigoSkeleton` blocks (the home `Loading` state). A pull to refresh shows only the pull indicator, never a full-screen spinner over existing content.
 
 ### Copy
 - All visible strings in resources: English in `values/`, French in `values-fr/`. No hardcoded text in Compose.
@@ -161,4 +176,4 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 - Annotate UI state and models with `@Immutable`; use `ImmutableList` for lists.
 - Every `LazyColumn`, `LazyRow`, and `LazyVerticalGrid` must provide stable `key` and `contentType`.
 - Pre-compute cover dominant colors on a `64x64` thumbnail off the main thread and store the ARGB `Int` in Room; never compute palettes during composition or scroll.
-- In Offline Mode, configure Coil 3 requests with `networkCachePolicy = CachePolicy.DISABLED`.
+- In Offline Mode (planned), configure Coil 3 requests with `networkCachePolicy = CachePolicy.DISABLED`.

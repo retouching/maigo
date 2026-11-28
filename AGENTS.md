@@ -36,7 +36,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 - `:core:database` — SQLCipher-encrypted Room database behind `MaigoDatabaseHolder` (rebuilt after a reset; inject DAOs, never the database), entities (`*Entity`), DAOs, FTS tables, exported schemas, explicit migrations.
 - `:core:network` — OkHttp, `kotlinx.serialization`, `MusicProvider` interface + `OpenSubsonicProvider`, DTOs (`*Dto`).
 - `:core:media` — Media3 (`ExoPlayer`, `MediaSessionService`, `DownloadManager`, `SimpleCache`, ReplayGain, EQ, live radio).
-- `:core:data` — offline-first repositories (Room SSOT), incremental sync, offline outbox, DataStore preferences, Online/Offline and Private session states.
+- `:core:data` — offline-first repositories (Room SSOT, cache-only refreshes, no full sync), offline outbox, DataStore preferences, Online/Offline and Private session states.
 - `:core:designsystem` — Material 3 theme, typography, shared dumb Compose primitives, Coil 3 wrapper. Depends on `:core:model` only.
 - `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherExtension`.
 - `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `server` (add-server journey), `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
