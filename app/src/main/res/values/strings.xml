@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Maigo</string>
+    <string name="app_name" translatable="false">maigo</string>
 
     <string name="startup_failed_title">Can\'t open your data</string>
     <string name="startup_full_title">Storage full</string>
     <string name="startup_key_lost_body">The key that protects your data on this device is missing.</string>
-    <string name="startup_key_lost_body_retried">The key that protects your data on this device is missing. Try again, or reset Maigo: your saved servers will be erased from this device.</string>
-    <string name="startup_corrupted_body">Maigo\'s data on this device is damaged.</string>
-    <string name="startup_corrupted_body_retried">Maigo\'s data on this device is damaged. Try again, or reset Maigo: your saved servers will be erased from this device.</string>
-    <string name="startup_other_body">Maigo can\'t read its data on this device.</string>
-    <string name="startup_other_body_retried">Maigo can\'t read its data on this device. Try again, or reset Maigo: your saved servers will be erased from this device.</string>
-    <string name="startup_full_body">Your device doesn\'t have enough space left to open Maigo\'s data. Free up some space, then try again.</string>
+    <string name="startup_key_lost_body_retried">The key that protects your data on this device is missing. Try again, or reset maigo: your saved servers will be erased from this device.</string>
+    <string name="startup_corrupted_body">maigo\'s data on this device is damaged.</string>
+    <string name="startup_corrupted_body_retried">maigo\'s data on this device is damaged. Try again, or reset maigo: your saved servers will be erased from this device.</string>
+    <string name="startup_other_body">maigo can\'t read its data on this device.</string>
+    <string name="startup_other_body_retried">maigo can\'t read its data on this device. Try again, or reset maigo: your saved servers will be erased from this device.</string>
+    <string name="startup_full_body">Your device doesn\'t have enough space left to open maigo\'s data. Free up some space, then try again.</string>
     <string name="startup_retry">Try again</string>
     <string name="startup_retrying">Trying again</string>
-    <string name="startup_reset">Reset Maigo</string>
-    <string name="startup_reset_dialog_title">Reset Maigo?</string>
-    <string name="startup_reset_dialog_body">Your saved servers and Maigo settings will be erased from this device. The music on your servers is not touched.</string>
+    <string name="startup_reset">Reset maigo</string>
+    <string name="startup_reset_dialog_title">Reset maigo?</string>
+    <string name="startup_reset_dialog_body">Your saved servers and maigo settings will be erased from this device. The music on your servers is not touched.</string>
     <string name="startup_reset_confirm">Reset</string>
     <string name="startup_reset_cancel">Cancel</string>
 

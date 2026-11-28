@@ -3,17 +3,17 @@
     <string name="startup_failed_title">Impossible d\'ouvrir vos données</string>
     <string name="startup_full_title">Espace de stockage plein</string>
     <string name="startup_key_lost_body">La clé qui protège vos données sur cet appareil est introuvable.</string>
-    <string name="startup_key_lost_body_retried">La clé qui protège vos données sur cet appareil est introuvable. Réessayez, ou réinitialisez Maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
-    <string name="startup_corrupted_body">Les données de Maigo sur cet appareil sont abîmées.</string>
-    <string name="startup_corrupted_body_retried">Les données de Maigo sur cet appareil sont abîmées. Réessayez, ou réinitialisez Maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
-    <string name="startup_other_body">Maigo n\'arrive pas à lire ses données sur cet appareil.</string>
-    <string name="startup_other_body_retried">Maigo n\'arrive pas à lire ses données sur cet appareil. Réessayez, ou réinitialisez Maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
-    <string name="startup_full_body">Votre appareil n\'a plus assez d\'espace pour ouvrir les données de Maigo. Libérez de la place, puis réessayez.</string>
+    <string name="startup_key_lost_body_retried">La clé qui protège vos données sur cet appareil est introuvable. Réessayez, ou réinitialisez maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
+    <string name="startup_corrupted_body">Les données de maigo sur cet appareil sont abîmées.</string>
+    <string name="startup_corrupted_body_retried">Les données de maigo sur cet appareil sont abîmées. Réessayez, ou réinitialisez maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
+    <string name="startup_other_body">maigo n\'arrive pas à lire ses données sur cet appareil.</string>
+    <string name="startup_other_body_retried">maigo n\'arrive pas à lire ses données sur cet appareil. Réessayez, ou réinitialisez maigo\u00A0: vos serveurs enregistrés seront effacés de cet appareil.</string>
+    <string name="startup_full_body">Votre appareil n\'a plus assez d\'espace pour ouvrir les données de maigo. Libérez de la place, puis réessayez.</string>
     <string name="startup_retry">Réessayer</string>
     <string name="startup_retrying">Nouvel essai</string>
-    <string name="startup_reset">Réinitialiser Maigo</string>
-    <string name="startup_reset_dialog_title">Réinitialiser Maigo ?</string>
-    <string name="startup_reset_dialog_body">Les serveurs enregistrés et les réglages de Maigo seront effacés de cet appareil. La musique sur vos serveurs n\'est pas touchée.</string>
+    <string name="startup_reset">Réinitialiser maigo</string>
+    <string name="startup_reset_dialog_title">Réinitialiser maigo ?</string>
+    <string name="startup_reset_dialog_body">Les serveurs enregistrés et les réglages de maigo seront effacés de cet appareil. La musique sur vos serveurs n\'est pas touchée.</string>
     <string name="startup_reset_confirm">Réinitialiser</string>
     <string name="startup_reset_cancel">Annuler</string>
 
