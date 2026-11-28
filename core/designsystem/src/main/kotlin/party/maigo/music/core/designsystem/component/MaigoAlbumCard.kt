@@ -21,14 +21,15 @@ import party.maigo.music.core.designsystem.theme.MaigoTheme
 /**
  * Album card for horizontal rows (12dp between cards): a 128dp cover clipped to a 12dp radius ([cover] should be
  * a `RectangleShape` 128dp cover), the title 8dp under it (13sp 500) and the subtitle (12sp `textSecondary`),
- * each on one line cut with « … ». Only the cover is clipped and ripples.
+ * each on one line cut with « … ». Only the cover is clipped and ripples. Without [onClick] the card is inert: no
+ * click action and no ripple.
  */
 @Composable
 fun MaigoAlbumCard(
     title: String,
     subtitle: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     cover: @Composable () -> Unit
 ) {
     val sizes = MaigoTheme.sizes
@@ -38,11 +39,17 @@ fun MaigoAlbumCard(
         modifier = modifier
             .width(sizes.albumCover)
             .maigoFocusRing(interactionSource, shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = onClick
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onClick
+                    )
+                }
             )
     ) {
         // Only the cover is rounded and shows the press ripple; the text area stays square.
@@ -50,7 +57,7 @@ fun MaigoAlbumCard(
             modifier = Modifier
                 .size(sizes.albumCover)
                 .clip(shape)
-                .indication(interactionSource, ripple())
+                .indication(interactionSource, if (onClick == null) null else ripple())
         ) { cover() }
         Text(
             text = title,

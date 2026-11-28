@@ -19,16 +19,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 /**
  * Compact filter pill, 30dp high with 12dp side padding. Selected: `primary` with `onPrimary` text (weight 500);
- * otherwise `surface` with `text`. The touch area is extended to 48dp.
+ * otherwise `surface` with `text`. The touch area is extended to 48dp. Without [onClick] the chip is inert: its
+ * state is announced but it has no click action and no ripple.
  */
 @Composable
-fun MaigoFilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MaigoFilterChip(text: String, selected: Boolean, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = MaigoTheme.colors
     val shape = MaigoTheme.shapes.pill
     val interactionSource = remember { MutableInteractionSource() }
@@ -39,12 +43,22 @@ fun MaigoFilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
             .clip(shape)
             .background(if (selected) colors.primary else colors.surface)
             .maigoFocusRing(interactionSource, shape)
-            .selectable(
-                selected = selected,
-                interactionSource = interactionSource,
-                indication = ripple(),
-                role = Role.RadioButton,
-                onClick = onClick
+            .then(
+                if (onClick == null) {
+                    // Inert: the state is still announced, without click action or ripple.
+                    Modifier.semantics(mergeDescendants = true) {
+                        this.selected = selected
+                        role = Role.RadioButton
+                    }
+                } else {
+                    Modifier.selectable(
+                        selected = selected,
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        role = Role.RadioButton,
+                        onClick = onClick
+                    )
+                }
             )
             .padding(horizontal = MaigoTheme.sizes.chipHorizontalPadding),
         contentAlignment = Alignment.Center

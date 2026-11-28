@@ -19,7 +19,6 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -110,7 +109,6 @@ class DefaultHomeRepositoryTest {
     fun `empty cache is flagged and has no tile`() = runTest {
         val home = repository.observeHome("s").first()
         assertTrue(home.isEmptyCache)
-        assertNull(home.fetchedAt)
         assertTrue(home.tiles.isEmpty())
         assertTrue(home.recent.isEmpty())
     }
@@ -120,7 +118,6 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
-        assertEquals(1_000_000L, home.fetchedAt)
         assertEquals(listOf("r1", "r2", "r3"), home.recent.map { it.id })
         assertEquals(listOf("f1", "f2"), home.frequent.map { it.id })
         assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
@@ -206,7 +203,6 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
-        assertEquals(1_000_000L, home.fetchedAt)
         assertTrue(home.recent.isEmpty() && home.frequent.isEmpty() && home.newest.isEmpty())
         assertTrue(home.tiles.isEmpty())
         assertFalse(repository.isStale("s"))

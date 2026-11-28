@@ -26,10 +26,16 @@ import party.maigo.music.core.designsystem.theme.MaigoTheme
 /**
  * Quick-access tile: `surface`, 48dp high, 8dp radius. [cover] fills the 48dp square at the start (give it a
  * `RectangleShape` cover: the tile rounds the corners). The title sits 8dp from the cover and 8dp from the end,
- * on one line cut with « … ». Tiles go in a 2-column grid with 8dp gaps.
+ * on one line cut with « … ». Tiles go in a 2-column grid with 8dp gaps. Without [onClick] the tile is inert: it
+ * has no click action and no ripple (the destination screen does not exist yet).
  */
 @Composable
-fun MaigoQuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier, cover: @Composable () -> Unit) {
+fun MaigoQuickTile(
+    title: String,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    cover: @Composable () -> Unit
+) {
     val sizes = MaigoTheme.sizes
     val shape = MaigoTheme.shapes.tile
     val interactionSource = remember { MutableInteractionSource() }
@@ -40,11 +46,17 @@ fun MaigoQuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modi
             .clip(shape)
             .background(MaigoTheme.colors.surface)
             .maigoFocusRing(interactionSource, shape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = ripple(),
-                role = Role.Button,
-                onClick = onClick
+            .then(
+                if (onClick == null) {
+                    Modifier
+                } else {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        role = Role.Button,
+                        onClick = onClick
+                    )
+                }
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -64,12 +76,12 @@ fun MaigoQuickTile(title: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** The « Favoris » tile: a `primary` to `favoritesGradientEnd` square with an `onPrimary` heart as its cover. */
 @Composable
-fun MaigoFavoritesTile(title: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun MaigoFavoritesTile(title: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
     val colors = MaigoTheme.colors
     val gradient = remember(colors.primary, colors.favoritesGradientEnd) {
         Brush.linearGradient(listOf(colors.primary, colors.favoritesGradientEnd))
     }
-    MaigoQuickTile(title = title, onClick = onClick, modifier = modifier) {
+    MaigoQuickTile(title = title, modifier = modifier, onClick = onClick) {
         Box(
             modifier = Modifier.size(MaigoTheme.sizes.tileHeight).background(gradient),
             contentAlignment = Alignment.Center

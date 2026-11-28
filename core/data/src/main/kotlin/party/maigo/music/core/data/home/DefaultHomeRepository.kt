@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -61,17 +60,11 @@ constructor(
     private var writes = 0
 
     /**
-     * Any change of a table the home reads triggers one transactional [HomeDao.snapshot], so an emission never
-     * mixes the state before and after a refresh. Triggers arriving while a snapshot is read are conflated.
+     * One invalidation per committed write on a table the home reads triggers one transactional [HomeDao.snapshot],
+     * so a refresh costs one read and an emission never mixes the state before and after it. Triggers arriving while
+     * a snapshot is read are conflated.
      */
-    override fun observeHome(serverId: String): Flow<HomeContent> = merge(
-        dao.observeLists(serverId),
-        dao.observeStarredTrackCount(serverId),
-        dao.observeRecentPlaylists(serverId, MAX_TILES),
-        dao.observeListAlbums(serverId, HomeListType.RECENT, ROW_SIZE),
-        dao.observeListAlbums(serverId, HomeListType.FREQUENT, ROW_SIZE),
-        dao.observeListAlbums(serverId, HomeListType.NEWEST, ROW_SIZE)
-    )
+    override fun observeHome(serverId: String): Flow<HomeContent> = dao.observeHomeInvalidation(serverId)
         .conflate()
         .map { dao.snapshot(serverId, ROW_SIZE, MAX_TILES).toContent(serverId) }
         .distinctUntilChanged()
@@ -84,7 +77,6 @@ constructor(
             recent = recentAlbums.map { it.toCard(serverId) },
             frequent = frequent.distinctBy { it.id }.map { it.toCard(serverId) },
             newest = newest.distinctBy { it.id }.map { it.toCard(serverId) },
-            fetchedAt = lists.minOfOrNull { it.fetchedAt },
             isEmptyCache = lists.isEmpty()
         )
     }

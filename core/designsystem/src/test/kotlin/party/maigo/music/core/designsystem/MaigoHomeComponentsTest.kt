@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -242,6 +244,27 @@ class MaigoHomeComponentsTest {
             assertEquals(1, results.first().lineCount)
             assertTrue(results.first().isLineEllipsized(0))
         }
+    }
+
+    @Test
+    fun `tiles and cards without a click action are inert, with one they click`() {
+        composeRule.setContent {
+            MaigoTheme {
+                Box {
+                    MaigoQuickTile("Tile", modifier = Modifier.testTag("tile")) { Box(Modifier.fillMaxSize()) }
+                    MaigoFavoritesTile("Fav", modifier = Modifier.testTag("fav"))
+                    MaigoAlbumCard("Card", "Artist", modifier = Modifier.testTag("card")) {
+                        Box(Modifier.fillMaxSize())
+                    }
+                    MaigoQuickTile("Live", onClick = {}, modifier = Modifier.testTag("live")) {
+                        Box(Modifier.fillMaxSize())
+                    }
+                }
+            }
+        }
+
+        listOf("tile", "fav", "card").forEach { composeRule.onNodeWithTag(it).assertHasNoClickAction() }
+        composeRule.onNodeWithTag("live").assertHasClickAction()
     }
 
     @Test

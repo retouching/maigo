@@ -1,5 +1,6 @@
 package party.maigo.music.core.database.dao
 
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -38,6 +39,9 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
 
     override suspend fun clearStarred(serverId: String) = delegate.clearStarred(serverId)
 
+    override fun observeHomeInvalidation(serverId: String): Flow<Unit> =
+        holder.generation.flatMapLatest { holder.database.homeDao().observeHomeInvalidation(serverId) }
+
     override fun observeListAlbums(serverId: String, list: String, limit: Int): Flow<List<AlbumEntity>> =
         holder.generation.flatMapLatest { holder.database.homeDao().observeListAlbums(serverId, list, limit) }
 
@@ -51,6 +55,8 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         holder.generation.flatMapLatest { holder.database.homeDao().observeStarredTrackCount(serverId) }
 
     // Protected primitives are only reached through the delegate's own transactions.
+    override fun observeHomeTables(query: SupportSQLiteQuery): Flow<Int> = error(UNUSED)
+
     override suspend fun listAlbums(serverId: String, list: String, limit: Int) = error(UNUSED)
 
     override suspend fun listHeaders(serverId: String) = error(UNUSED)

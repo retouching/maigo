@@ -29,14 +29,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import kotlinx.collections.immutable.ImmutableList
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 private const val SHADOW_ALPHA = 0.28f
 
-/** One tab of [MaigoBottomBar]. */
+/** One tab of [MaigoBottomBar]. Without [onClick] the tab is inert: announced as selected, no click action. */
 @Immutable
-class MaigoBottomBarItem(val label: String, val icon: ImageVector, val selected: Boolean, val onClick: () -> Unit)
+class MaigoBottomBarItem(
+    val label: String,
+    val icon: ImageVector,
+    val selected: Boolean,
+    val onClick: (() -> Unit)? = null
+)
 
 /**
  * Bottom navigation bar: `background` with a 1dp `divider` top border and a light shadow cast upward (the only
@@ -94,12 +102,21 @@ private fun BottomBarTab(item: MaigoBottomBarItem) {
             .minimumInteractiveComponentSize()
             .clip(shape)
             .maigoFocusRing(interactionSource, shape)
-            .selectable(
-                selected = item.selected,
-                interactionSource = interactionSource,
-                indication = ripple(),
-                role = Role.Tab,
-                onClick = item.onClick
+            .then(
+                if (item.onClick == null) {
+                    Modifier.semantics(mergeDescendants = true) {
+                        selected = item.selected
+                        role = Role.Tab
+                    }
+                } else {
+                    Modifier.selectable(
+                        selected = item.selected,
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        role = Role.Tab,
+                        onClick = item.onClick
+                    )
+                }
             )
             .padding(horizontal = MaigoTheme.spacing.s8),
         horizontalAlignment = Alignment.CenterHorizontally,

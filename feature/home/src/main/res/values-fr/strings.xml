@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting_morning">Bonjour</string>
+    <string name="home_greeting_evening">Bonsoir</string>
+    <string name="home_filter_all">Tout</string>
+    <string name="home_filter_albums">Albums</string>
+    <string name="home_filter_playlists">Playlists</string>
+    <string name="home_filter_artists">Artistes</string>
+    <string name="home_tile_favorites">Favoris</string>
+    <string name="home_section_recent">Récents</string>
+    <string name="home_section_frequent">Les plus écoutés</string>
+    <string name="home_section_newest">Nouveaux albums</string>
+    <string name="home_refresh_error">Actualisation impossible</string>
+    <string name="home_retry">Réessayer</string>
+    <string name="home_offline_title">Pas de connexion</string>
+    <string name="home_offline_body">Rien n\'est encore enregistré sur l\'appareil.</string>
+    <string name="home_empty_title">Bibliothèque vide</string>
+    <string name="home_empty_body">Aucune musique sur le serveur pour l\'instant.</string>
+    <string name="home_tab">Accueil</string>
+    <string name="home_action_refresh">Actualiser</string>
+</resources>

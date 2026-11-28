@@ -2,9 +2,13 @@ package party.maigo.music.core.database.dao
 
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SimpleSQLiteQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.HomeListEntity
@@ -39,6 +43,25 @@ class HomeSnapshot(
 @Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of row
 @Dao
 abstract class HomeDao {
+    /**
+     * Emits now, then once per committed write transaction that touched a table the home reads (`home_lists`,
+     * `home_list_entries`, `albums`, `playlists`, `tracks`), whatever the server. The value is meaningless: the
+     * collector reads what it needs, the home with one [snapshot] per emission, so a refresh costs one read.
+     */
+    open fun observeHomeInvalidation(serverId: String): Flow<Unit> =
+        observeHomeTables(SimpleSQLiteQuery("SELECT 1")).map { }
+
+    @RawQuery(
+        observedEntities = [
+            HomeListEntity::class,
+            HomeListEntryEntity::class,
+            AlbumEntity::class,
+            PlaylistEntity::class,
+            TrackEntity::class
+        ]
+    )
+    protected abstract fun observeHomeTables(query: SupportSQLiteQuery): Flow<Int>
+
     /**
      * Replaces the entries of [list] with [entries] and upserts [albums] and the list header stamped [fetchedAt],
      * in one transaction.

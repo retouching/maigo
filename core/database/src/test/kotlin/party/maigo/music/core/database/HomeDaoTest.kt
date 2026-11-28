@@ -29,6 +29,10 @@ import party.maigo.music.core.database.entity.TrackEntity
 
 @RunWith(RobolectricTestRunner::class)
 class HomeDaoTest {
+    private companion object {
+        const val SETTLE_MILLIS = 300L
+    }
+
     private lateinit var database: MaigoDatabase
     private lateinit var dao: HomeDao
 
@@ -78,6 +82,57 @@ class HomeDaoTest {
 
     private suspend fun replace(server: String, list: String, fetchedAt: Long, vararg ids: String) =
         dao.replaceList(server, list, fetchedAt, ids.map { album(server, it) }, entries(server, list, *ids))
+
+    private suspend fun app.cash.turbine.ReceiveTurbine<Unit>.expectOneInvalidation() {
+        awaitItem()
+        Thread.sleep(SETTLE_MILLIS)
+        expectNoEvents()
+    }
+
+    @Test
+    fun `one writeHome gives exactly one invalidation after the initial one`() = runTest {
+        dao.observeHomeInvalidation("a").test {
+            expectOneInvalidation()
+            dao.writeHome(
+                serverId = "a",
+                fetchedAt = 5,
+                lists = listOf(
+                    HomeListWrite(
+                        HomeListType.RECENT,
+                        listOf(album("a", "x1")),
+                        entries("a", HomeListType.RECENT, "x1")
+                    )
+                ),
+                playlists = listOf(playlist("a", "p1", 1)),
+                starred = HomeStarredWrite(listOf(artist("a", "r1", 7)), emptyList(), listOf(track("a", "t1", 7)))
+            )
+            expectOneInvalidation()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a change of each of the five tables invalidates`() = runTest {
+        replace("a", HomeListType.RECENT, 1, "x1")
+        // A Room transaction makes the tracker check the triggers raw SQL has fired.
+        val raw = database.openHelper.writableDatabase
+        fun sql(statement: String) = database.runInTransaction { raw.execSQL(statement) }
+        val noStar = HomeStarredWrite(emptyList(), emptyList(), emptyList())
+        dao.observeHomeInvalidation("a").test {
+            expectOneInvalidation()
+            sql("UPDATE home_lists SET fetched_at = 9")
+            expectOneInvalidation()
+            sql("DELETE FROM home_list_entries")
+            expectOneInvalidation()
+            sql("UPDATE albums SET name = 'Other'")
+            expectOneInvalidation()
+            dao.writeHome("a", 5, emptyList(), listOf(playlist("a", "p1", 1)), noStar)
+            expectOneInvalidation()
+            database.catalogDao().upsertTracks(listOf(track("a", "t1")))
+            expectOneInvalidation()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `a list is read back in position order, not id order`() = runTest {
