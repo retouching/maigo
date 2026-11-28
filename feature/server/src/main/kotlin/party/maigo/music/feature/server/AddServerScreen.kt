@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +70,15 @@ fun AddServerScreen(
     val spacing = MaigoTheme.spacing
     val sizes = MaigoTheme.sizes
     BackHandler(enabled = state.step == AddServerStep.Naming) { onAction(AddServerAction.Back) }
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Connect and Save start work that ends in a dialog or a new step: close the keyboard first so the form
+    // (imePadding) does not move under the next tap.
+    val submit: (AddServerAction) -> Unit = { action ->
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onAction(action)
+    }
 
     Column(
         modifier = modifier
@@ -98,7 +109,7 @@ fun AddServerScreen(
                     text = stringResource(
                         if (state.isBusy) R.string.add_server_connecting else R.string.add_server_connect
                     ),
-                    onClick = { onAction(AddServerAction.Connect) },
+                    onClick = { submit(AddServerAction.Connect) },
                     enabled = state.canSubmit || state.isBusy,
                     busy = state.isBusy,
                     modifier = Modifier.testTag(AddServerTags.CONNECT)
@@ -106,7 +117,7 @@ fun AddServerScreen(
             }
             AddServerStep.Naming -> MaigoPrimaryButton(
                 text = stringResource(if (state.isBusy) R.string.add_server_saving else R.string.add_server_save),
-                onClick = { onAction(AddServerAction.Save) },
+                onClick = { submit(AddServerAction.Save) },
                 enabled = state.canSubmit || state.isBusy,
                 busy = state.isBusy,
                 modifier = Modifier.testTag(AddServerTags.SAVE)

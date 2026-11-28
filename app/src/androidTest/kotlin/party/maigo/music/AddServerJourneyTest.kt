@@ -1,5 +1,6 @@
 package party.maigo.music
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -113,8 +114,21 @@ class AddServerJourneyTest {
 
     private fun clickWhenEnabled(tag: String) {
         composeRule.waitUntilAtLeastOneExists(hasTestTag(tag) and isEnabled(), TIMEOUT_MILLIS)
-        composeRule.waitForIdle()
+        waitForStableBounds(tag)
         composeRule.onNodeWithTag(tag).performClick()
+    }
+
+    /** The keyboard inset animation is not tracked by Compose idling: click only once the node stopped moving. */
+    private fun waitForStableBounds(tag: String) {
+        var last: Rect? = null
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.waitForIdle()
+            val now = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+            val stable = now == last
+            last = now
+            Thread.sleep(BOUNDS_POLL_MILLIS)
+            stable
+        }
     }
 
     private fun confirmCleartextDialog() {
@@ -175,6 +189,7 @@ class AddServerJourneyTest {
         val FULL_USER_AGENT =
             Regex("""^maigo/\d+\.\d+\.\d+\+\d+ \(Android [^;)]+; API \d+; debug\) okhttp/\d+\.\d+\.\d+$""")
         const val TIMEOUT_MILLIS = 10_000L
+        const val BOUNDS_POLL_MILLIS = 100L
         const val REQUEST_TIMEOUT_SECONDS = 5L
         const val OK_PING = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome",""" +
             """"serverVersion":"0.54.0","openSubsonic":true}}"""

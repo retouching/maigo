@@ -12,6 +12,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -95,6 +96,24 @@ class AddServerScreenTest {
         assertEquals("minami", username.text.toString())
         composeRule.onNodeWithTag(AddServerTags.CONNECT).assertIsEnabled().performClick()
         assertEquals(listOf<AddServerAction>(AddServerAction.Connect), actions)
+    }
+
+    @Test
+    fun `connect clears the focus so the keyboard closes before the dialog`() {
+        show(AddServerUiState(canSubmit = true))
+        field(AddServerTags.ADDRESS).assertIsFocused()
+        composeRule.onNodeWithTag(AddServerTags.CONNECT).performClick()
+        field(AddServerTags.ADDRESS).assertIsNotFocused()
+        assertEquals(listOf<AddServerAction>(AddServerAction.Connect), actions)
+    }
+
+    @Test
+    fun `save clears the focus`() {
+        show(AddServerUiState(step = AddServerStep.Naming, canSubmit = true))
+        field(AddServerTags.NAME).assertIsFocused()
+        composeRule.onNodeWithTag(AddServerTags.SAVE).performClick()
+        field(AddServerTags.NAME).assertIsNotFocused()
+        assertEquals(listOf<AddServerAction>(AddServerAction.Save), actions)
     }
 
     @Test
