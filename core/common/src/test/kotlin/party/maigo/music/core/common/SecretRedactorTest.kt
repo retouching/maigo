@@ -19,4 +19,24 @@ class SecretRedactorTest {
             redacted
         )
     }
+
+    @Test
+    fun `redacts t, s and p in a full server url`() {
+        val redacted =
+            SecretRedactor().redact(
+                "https://music.example/rest/ping.view?u=alice&v=1.16.1&t=tok&s=salt&p=hunter2&f=json"
+            )
+
+        assertEquals(
+            "https://music.example/rest/ping.view?u=alice&v=1.16.1&t=[REDACTED]&s=[REDACTED]&p=[REDACTED]&f=json",
+            redacted
+        )
+    }
+
+    @Test
+    fun `redacts a server url registered as a literal secret`() {
+        val redactor = SecretRedactor { listOf("https://music.example") }
+
+        assertEquals("Connecting to [REDACTED]/rest", redactor.redact("Connecting to https://music.example/rest"))
+    }
 }

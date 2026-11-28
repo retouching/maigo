@@ -15,4 +15,14 @@ sealed interface DomainError {
     data object StorageError : DomainError
 
     data object InvalidConfig : DomainError
+
+    data object InvalidUrl : DomainError
+
+    data object Unreachable : DomainError
+
+    data object UntrustedCertificate : DomainError
+
+    data object UnsupportedServer : DomainError
+
+    data object Timeout : DomainError
 }
