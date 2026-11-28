@@ -33,6 +33,7 @@ android {
         applicationId = "party.maigo.music"
         versionCode = 1
         versionName = "0.1.0"
+        testInstrumentationRunner = "party.maigo.music.HiltTestRunner"
     }
 
     val releaseSigningConfig =
@@ -108,6 +109,21 @@ dependencies {
     testImplementation(libs.robolectric)
     // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
     testRuntimeOnly(libs.junit.vintage.engine)
+
+    // Reuses FakeSecretStore: :core:testing brings JUnit Jupiter without a version, so its BOM comes along.
+    androidTestImplementation(platform(libs.junit.bom))
+    androidTestImplementation(projects.core.testing)
+    androidTestImplementation(libs.hilt.android.testing)
+    androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.androidx.room.runtime)
+    kspAndroidTest(libs.hilt.compiler)
+}
+
+// The JUnit Jupiter jars of :core:testing both ship META-INF/LICENSE-notice.md: drop it from the test APK only.
+androidComponents {
+    onVariants { variant ->
+        variant.androidTest?.packaging?.resources?.excludes?.add("META-INF/LICENSE*.md")
+    }
 }
 
 // Konsist (ArchitectureTest) reads every module's sources at run time: declare them as inputs so the test

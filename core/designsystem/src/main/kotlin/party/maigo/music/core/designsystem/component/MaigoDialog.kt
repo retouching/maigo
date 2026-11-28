@@ -48,7 +48,9 @@ fun MaigoDialog(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     iconTint: Color = MaigoTheme.colors.warning,
-    destructive: Boolean = false
+    destructive: Boolean = false,
+    confirmModifier: Modifier = Modifier,
+    dismissModifier: Modifier = Modifier
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     Dialog(
@@ -103,11 +105,21 @@ fun MaigoDialog(
                 Spacer(Modifier.height(MaigoTheme.spacing.s22))
                 Column(verticalArrangement = Arrangement.spacedBy(MaigoTheme.spacing.s4)) {
                     if (destructive) {
-                        MaigoDestructiveButton(text = confirmText, onClick = onConfirm, compact = true)
+                        MaigoDestructiveButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            modifier = confirmModifier,
+                            compact = true
+                        )
                     } else {
-                        MaigoPrimaryButton(text = confirmText, onClick = onConfirm, compact = true)
+                        MaigoPrimaryButton(
+                            text = confirmText,
+                            onClick = onConfirm,
+                            modifier = confirmModifier,
+                            compact = true
+                        )
                     }
-                    MaigoTextButton(text = dismissText, onClick = onDismiss)
+                    MaigoTextButton(text = dismissText, onClick = onDismiss, modifier = dismissModifier)
                 }
             }
         }

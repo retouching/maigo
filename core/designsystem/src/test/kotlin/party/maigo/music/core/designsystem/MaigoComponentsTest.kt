@@ -1,7 +1,9 @@
 package party.maigo.music.core.designsystem
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,6 +14,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -76,6 +79,30 @@ class MaigoComponentsTest {
         composeRule.setContent { MaigoTheme { MaigoAlert("Server unreachable.") } }
         val node = composeRule.onNodeWithText("Server unreachable.").fetchSemanticsNode()
         assertEquals(LiveRegionMode.Polite, node.config.getOrNull(SemanticsProperties.LiveRegion))
+    }
+
+    @Test
+    fun `dialog applies the confirm and dismiss modifiers to its buttons`() {
+        var confirmed = 0
+        var dismissed = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoDialog(
+                    title = "Title",
+                    body = "Body",
+                    confirmText = "Continue",
+                    onConfirm = { confirmed++ },
+                    dismissText = "Cancel",
+                    onDismiss = { dismissed++ },
+                    confirmModifier = Modifier.testTag("confirm"),
+                    dismissModifier = Modifier.testTag("dismiss")
+                )
+            }
+        }
+        composeRule.onNodeWithTag("confirm").performClick()
+        composeRule.onNodeWithTag("dismiss").performClick()
+        assertEquals(1, confirmed)
+        assertEquals(1, dismissed)
     }
 
     @Test

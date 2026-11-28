@@ -5,40 +5,39 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
-import java.io.File
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import javax.inject.Inject
 import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.feature.server.AddServerTags
-import party.maigo.music.feature.server.R as ServerR
 
+/** The Hilt test modules give every test an empty in-memory database and secret store: a fresh install. */
+@HiltAndroidTest
 @RunWith(AndroidJUnit4::class)
 class MainActivitySmokeTest {
-    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+    private val hiltRule = HiltAndroidRule(this)
+
+    @Inject
+    lateinit var holder: MaigoDatabaseHolder
+
     private val composeRule = createAndroidComposeRule<MainActivity>()
 
-    /** Deletes the database and the secrets before the activity starts, like a fresh install. */
-    private val freshInstall = object : ExternalResource() {
-        override fun before() {
-            listOf("", "-wal", "-shm", "-journal").forEach { context.getDatabasePath("maigo.db$it").delete() }
-            File(context.filesDir, "secrets.bin").delete()
-        }
-    }
-
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(freshInstall).around(composeRule)
+    val rules: RuleChain = RuleChain.outerRule(hiltRule)
+        .around(InjectAndCloseDatabaseRule(hiltRule) { holder })
+        .around(composeRule)
 
     @OptIn(ExperimentalTestApi::class)
     @Test
     fun aFreshInstallOpensTheAddServerScreen() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(AddServerTags.CONNECT), timeoutMillis = 10_000)
 
-        composeRule.onNodeWithText(context.getString(ServerR.string.add_server_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag(AddServerTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(AddServerTags.ADDRESS).assertIsDisplayed()
     }
 }

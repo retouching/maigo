@@ -122,7 +122,9 @@ fun AddServerScreen(
             dismissText = stringResource(R.string.add_server_cleartext_cancel),
             onDismiss = { onAction(AddServerAction.DismissCleartext) },
             modifier = Modifier.testTag(AddServerTags.CLEARTEXT_DIALOG),
-            icon = MaigoIcons.LockOpen
+            icon = MaigoIcons.LockOpen,
+            confirmModifier = Modifier.testTag(AddServerTags.CLEARTEXT_CONFIRM),
+            dismissModifier = Modifier.testTag(AddServerTags.CLEARTEXT_CANCEL)
         )
     }
 }
@@ -155,7 +157,7 @@ private fun CredentialsContent(
             modifier = Modifier.size(MaigoTheme.sizes.brandIcon)
         )
         Spacer(Modifier.height(spacing.s14))
-        ScreenTitle(stringResource(R.string.add_server_title))
+        ScreenTitle(stringResource(R.string.add_server_title), Modifier.testTag(AddServerTags.TITLE))
         Spacer(Modifier.height(spacing.s16))
         MaigoTabs(
             tabs = tabs,
@@ -258,12 +260,12 @@ private fun NamingContent(state: AddServerUiState, nameState: TextFieldState, on
 }
 
 @Composable
-private fun ScreenTitle(text: String) {
+private fun ScreenTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaigoTheme.typography.headlineSmall,
         color = MaigoTheme.colors.text,
         textAlign = TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().semantics { heading() }
+        modifier = modifier.fillMaxWidth().semantics { heading() }
     )
 }

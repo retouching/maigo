@@ -1,11 +1,14 @@
 package party.maigo.music.core.designsystem
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -74,6 +77,27 @@ class MaigoDestructiveComponentsTest {
         assertTrue(bounds.height >= with(composeRule.density) { 48.dp.toPx() })
         composeRule.onNodeWithText("Reset maigo").performClick()
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `destructive dialog applies the confirm modifier to the destructive button`() {
+        var confirmed = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoDialog(
+                    title = "Reset maigo?",
+                    body = "Body",
+                    confirmText = "Reset",
+                    onConfirm = { confirmed++ },
+                    dismissText = "Cancel",
+                    onDismiss = {},
+                    destructive = true,
+                    confirmModifier = Modifier.testTag("confirm")
+                )
+            }
+        }
+        composeRule.onNodeWithTag("confirm").performClick()
+        assertEquals(1, confirmed)
     }
 
     @Test
