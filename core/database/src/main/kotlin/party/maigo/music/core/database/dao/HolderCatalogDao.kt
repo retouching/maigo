@@ -1,8 +1,6 @@
 package party.maigo.music.core.database.dao
 
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flatMapLatest
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
@@ -12,10 +10,10 @@ import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.database.entity.TrackGenreEntity
+import party.maigo.music.core.database.observe
 
 /** [CatalogDao] bound to whatever database [holder] currently holds. Flows restart on its generation. */
 @Suppress("TooManyFunctions") // mirrors every CatalogDao method
-@OptIn(ExperimentalCoroutinesApi::class)
 class HolderCatalogDao(private val holder: MaigoDatabaseHolder) : CatalogDao() {
     private val delegate: CatalogDao get() = holder.database.catalogDao()
 
@@ -42,7 +40,7 @@ class HolderCatalogDao(private val holder: MaigoDatabaseHolder) : CatalogDao() {
     ) = delegate.replaceAlbumLinks(serverId, ownerIds, artists, genres)
 
     override fun observeCountRows(serverId: String): Flow<CatalogCountsRow> =
-        holder.generation.flatMapLatest { holder.database.catalogDao().observeCountRows(serverId) }
+        holder.observe { it.catalogDao().observeCountRows(serverId) }
 
     override suspend fun getArtists(serverId: String) = delegate.getArtists(serverId)
 
