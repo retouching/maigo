@@ -16,8 +16,15 @@ import party.maigo.music.core.database.DatabasePassphrase
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.PassphraseOpenHelperFactory
+import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.HolderCatalogDao
+import party.maigo.music.core.database.dao.HolderPlaylistDao
 import party.maigo.music.core.database.dao.HolderServerDao
+import party.maigo.music.core.database.dao.HolderSyncStateDao
+import party.maigo.music.core.database.dao.PlaylistDao
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.dao.SyncStateDao
+import party.maigo.music.core.database.migrations.MIGRATION_1_2
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -35,6 +42,7 @@ object DatabaseModule {
         return MaigoDatabaseHolder(file) {
             Room.databaseBuilder(context, MaigoDatabase::class.java, MaigoDatabase.FILE_NAME)
                 .openHelperFactory(factory)
+                .addMigrations(MIGRATION_1_2)
                 .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
         }
@@ -44,4 +52,16 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideServerDao(holder: MaigoDatabaseHolder): ServerDao = HolderServerDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideCatalogDao(holder: MaigoDatabaseHolder): CatalogDao = HolderCatalogDao(holder)
+
+    @Provides
+    @Singleton
+    fun providePlaylistDao(holder: MaigoDatabaseHolder): PlaylistDao = HolderPlaylistDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideSyncStateDao(holder: MaigoDatabaseHolder): SyncStateDao = HolderSyncStateDao(holder)
 }

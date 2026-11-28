@@ -5,6 +5,10 @@ plugins {
 
 android {
     namespace = "party.maigo.music.core.database"
+
+    // MigrationTestHelper reads the exported schemas as assets.
+    sourceSets["test"].assets.directories.add("$projectDir/schemas")
+    sourceSets["androidTest"].assets.directories.add("$projectDir/schemas")
 }
 
 ksp {
@@ -27,4 +31,5 @@ dependencies {
     testRuntimeOnly(libs.junit.vintage.engine)
 
     androidTestImplementation(libs.kotlinx.coroutines.core)
+    androidTestImplementation(libs.androidx.room.testing)
 }

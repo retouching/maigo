@@ -2,6 +2,7 @@ package party.maigo.music.core.database
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.Dispatchers
@@ -16,12 +17,15 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.TrackEntity
+import party.maigo.music.core.database.migrations.MIGRATION_1_2
 import party.maigo.music.core.model.DomainError
 
 class EncryptedDatabaseTest {
@@ -45,6 +49,14 @@ class EncryptedDatabaseTest {
         override val mainImmediate = Dispatchers.Main.immediate
     }
 
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        MaigoDatabase::class.java,
+        emptyList(),
+        PassphraseOpenHelperFactory(DatabasePassphrase(store, file, logger), dispatchers)
+    )
+
     private val entity = ServerEntity("s1", "OPEN_SUBSONIC", "Home", "navidrome", "0.55.0", "1.16.1", true, 1L)
 
     @Before
@@ -61,6 +73,7 @@ class EncryptedDatabaseTest {
         val passphrase = DatabasePassphrase(store, file, logger)
         return Room.databaseBuilder(context, MaigoDatabase::class.java, dbName)
             .openHelperFactory(PassphraseOpenHelperFactory(passphrase, dispatchers))
+            .addMigrations(MIGRATION_1_2)
             .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
     }
@@ -78,6 +91,36 @@ class EncryptedDatabaseTest {
         assertEquals(entity, runBlocking { db.serverDao().observeFirst().first() })
         db.close()
     }
+
+    @Test
+    fun aVersion1EncryptedDatabaseMigratesToVersion2AndKeepsItsServer() {
+        migrationHelper.createDatabase(dbName, 1).apply {
+            execSQL(
+                "INSERT INTO servers (id, type, name, server_type, server_version, api_version, open_subsonic, " +
+                    "created_at) VALUES ('s1', 'OPEN_SUBSONIC', 'Home', 'navidrome', '0.55.0', '1.16.1', 1, 1)"
+            )
+            close()
+        }
+
+        val db = openDatabase()
+        runBlocking {
+            assertEquals(entity, db.serverDao().observeFirst().first())
+            db.catalogDao().upsertTracks(listOf(track()))
+            assertEquals(1, db.catalogDao().observeCounts("s1").first().tracks)
+        }
+        db.close()
+        val header = file.inputStream().use { input -> ByteArray(16).also { input.read(it) } }
+        assertNotEquals("SQLite format 3\u0000", String(header, Charsets.ISO_8859_1))
+    }
+
+    private fun track() = TrackEntity(
+        serverId = "s1", id = "t1", albumId = null, title = "Track", titleNorm = "track", sortTitle = null,
+        displayArtist = "Artist", displayArtistNorm = "artist", trackNumber = null, discNumber = null, year = null,
+        genre = null, durationMs = 1000, bitRate = null, suffix = null, contentType = null, sizeBytes = null,
+        playCount = 0, playedAt = null, starredAt = null, coverArtId = null, replayGainTrackDb = null,
+        replayGainAlbumDb = null, replayGainTrackPeak = null, replayGainAlbumPeak = null, musicBrainzId = null,
+        createdAt = null, syncGeneration = 1
+    )
 
     @Test
     fun openingWithAnotherKeyFails() {

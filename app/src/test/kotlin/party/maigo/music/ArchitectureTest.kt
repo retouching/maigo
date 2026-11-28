@@ -81,7 +81,7 @@ class ArchitectureTest {
 
     @Test
     fun `room entities never hold a server address or credentials`() {
-        val forbidden = setOf("baseUrl", "username", "password")
+        val forbidden = setOf("baseUrl", "username", "password", "path", "comment", "artistImageUrl")
         val entities = Konsist.scopeFromModule("core/database").classes().filter { it.hasAnnotationWithName("Entity") }
         assertTrue(entities.isNotEmpty())
         entities.assertFalse { entity ->
