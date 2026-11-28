@@ -66,13 +66,13 @@ class MaigoDestructiveComponentsTest {
     fun `destructive text button writes in error and keeps a 48dp touch target`() {
         var clicks = 0
         composeRule.setContent {
-            MaigoTheme { MaigoTextButton("Reset Maigo", onClick = { clicks++ }, destructive = true) }
+            MaigoTheme { MaigoTextButton("Reset maigo", onClick = { clicks++ }, destructive = true) }
         }
-        assertTrue(colors.error in pixels("Reset Maigo"))
-        assertTrue(colors.primary !in pixels("Reset Maigo"))
-        val bounds = composeRule.onNodeWithText("Reset Maigo").fetchSemanticsNode().touchBoundsInRoot
+        assertTrue(colors.error in pixels("Reset maigo"))
+        assertTrue(colors.primary !in pixels("Reset maigo"))
+        val bounds = composeRule.onNodeWithText("Reset maigo").fetchSemanticsNode().touchBoundsInRoot
         assertTrue(bounds.height >= with(composeRule.density) { 48.dp.toPx() })
-        composeRule.onNodeWithText("Reset Maigo").performClick()
+        composeRule.onNodeWithText("Reset maigo").performClick()
         assertEquals(1, clicks)
     }
 
@@ -82,7 +82,7 @@ class MaigoDestructiveComponentsTest {
         composeRule.setContent {
             MaigoTheme {
                 MaigoDialog(
-                    title = "Reset Maigo?",
+                    title = "Reset maigo?",
                     body = "Body",
                     confirmText = "Reset",
                     onConfirm = { confirmed++ },

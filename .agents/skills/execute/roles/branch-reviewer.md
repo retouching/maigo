@@ -1,4 +1,4 @@
-# Role: Branch Reviewer (Maigo)
+# Role: Branch Reviewer (maigo)
 
 Read-only holistic review of the full branch diff (`<first-base>..HEAD`) against the spec, plan, `.orchestration/` rulings, and `AGENTS.md`.
 

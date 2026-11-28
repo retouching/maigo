@@ -1,4 +1,4 @@
-# Role: Fix Reviewer (Maigo)
+# Role: Fix Reviewer (maigo)
 
 Read-only verification of the updated diff against the previous reviewer findings.
 

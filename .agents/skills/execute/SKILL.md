@@ -7,7 +7,7 @@ description: >-
   owner's explicit request for subagents).
 ---
 
-# Execute (Maigo)
+# Execute (maigo)
 
 Runtime-agnostic controller workflow using role names (`implementer`, `task-reviewer`, `fix-reviewer`, `branch-reviewer`) and abstract tiers (`fast`, `standard`, `strong`). Full role instructions live in `.agents/skills/execute/roles/<role>.md`.
 

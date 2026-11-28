@@ -6,7 +6,7 @@ description: >-
   remove a feature, or says "esquisse", "sketch", "spec" or "design".
 ---
 
-# Sketch (Maigo)
+# Sketch (maigo)
 
 1. **Understand**: read relevant modules and `docs/agents/*.md`. Ask one question per message with clear options and a recommendation. Stop when every section can be written without guessing.
 2. **Write the spec**: write in French to `~/.cache/maigo/scratchpad/specs/<YYYY-MM-DD>-<subject>.md` (never inside the repository). Include sections:

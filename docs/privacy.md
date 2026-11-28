@@ -1,17 +1,17 @@
 # Privacy
 
-Maigo is designed to keep your listening habits and server credentials strictly under your control.
+maigo is designed to keep your listening habits and server credentials strictly under your control.
 
 ## Guarantees
 
-- **Zero telemetry and zero analytics**: Maigo includes no analytics, crash-reporting, advertising, or tracking SDKs.
+- **Zero telemetry and zero analytics**: maigo includes no analytics, crash-reporting, advertising, or tracking SDKs.
 - **No Google Play Services**: works on stock Android, GrapheneOS, LineageOS, and F-Droid builds without proprietary Google libraries.
 - **Encrypted storage at rest**: the local SQLite database is encrypted with SQLCipher using a randomly generated 256-bit key protected by Android Keystore. Server credentials and tokens are also encrypted via Android Keystore.
 - **Private listening mode**: suppresses `Now Playing` broadcasts, scrobbles, and local history entries.
-- **Trusted certificates only**: Maigo accepts the certificate authorities built into Android. Certificate authorities you install yourself in Android settings are not trusted, so a server with a certificate from a private authority will not connect. Plain `http://` addresses work for home servers, after an explicit confirmation.
-- **No backups**: Android cloud backup and device-to-device transfer are turned off for Maigo's data, so the encrypted database and credentials stay on this device.
+- **Trusted certificates only**: maigo accepts the certificate authorities built into Android. Certificate authorities you install yourself in Android settings are not trusted, so a server with a certificate from a private authority will not connect. Plain `http://` addresses work for home servers, after an explicit confirmation.
+- **No backups**: Android cloud backup and device-to-device transfer are turned off for maigo's data, so the encrypted database and credentials stay on this device.
 
-## What Maigo sends in the User-Agent
+## What maigo sends in the User-Agent
 
 Every HTTP request carries a `User-Agent` header, in one of two forms.
 
@@ -29,7 +29,7 @@ For any other destination (lyrics, external metadata, radio streams), it is only
 maigo/0.1 (Android)
 ```
 
-Maigo never sends your device model, a device or advertising identifier, or your account name in this header.
+maigo never sends your device model, a device or advertising identifier, or your account name in this header.
 
 ## Permissions
 

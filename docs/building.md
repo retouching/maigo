@@ -1,4 +1,4 @@
-# Building Maigo from Source
+# Building maigo from Source
 
 ## Prerequisites
 

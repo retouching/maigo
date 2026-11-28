@@ -1,4 +1,4 @@
-# Role: Task Reviewer (Maigo)
+# Role: Task Reviewer (maigo)
 
 Read-only review of the staged diff package against the task brief, `constraints.md`, and `AGENTS.md`.
 

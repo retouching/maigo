@@ -93,10 +93,10 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - **Secondary note**: 12sp `textSecondary`, centered, pushed to the bottom just above the primary button (12dp gap). Never a floating line between the header and the content.
 - **Key/value card** (read-only info): `surface` card, rows with key in `textSecondary` on the left and value in `text` on the right, 1dp dividers.
 - **Top bar for sub-steps**: back arrow icon button only, no title in the bar; the screen title stays in the content.
-- **Destructive actions** (pattern): never offered first. A destructive action appears only after a retry has failed, as a destructive text button 4dp under the primary button (plus the 48dp touch area), and it always opens a `MaigoDialog` with `destructive = true` before running. Example: « Reset Maigo » on the startup failure screen.
+- **Destructive actions** (pattern): never offered first. A destructive action appears only after a retry has failed, as a destructive text button 4dp under the primary button (plus the 48dp touch area), and it always opens a `MaigoDialog` with `destructive = true` before running. Example: « Reset maigo » on the startup failure screen.
 
 ### Screens
-- **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds the reset sentence and the destructive text button « Reset Maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») always shows « free up some space, then try again » and never offers the reset.
+- **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds the reset sentence and the destructive text button « Reset maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») always shows « free up some space, then try again » and never offers the reset.
 - **Provisional home** (`ProvisionalHomeScreen`, `:app`): top-level page. Server name as the page title (`displaySmall`, left aligned, 18dp above and below, 4dp inset), then a key/value card: Address (host only), Username, Version (« Navidrome 0.58.0 »). Rows without a value are hidden. Replaced by the real home in a later plan.
 
 ### Deliberate roundings and behaviors
@@ -118,6 +118,7 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - No em dash (`—`) and no decorative separator (`·`, `•`) in UI copy. No "Coming soon", no invented numbers, no dev or debug mention.
 - Every element must earn its place: show exceptions, not normal states.
 - Copy follows the owner's "no AI slop" rules.
+- The app name is written "maigo", always lowercase, even at the start of a sentence or in a title. Code identifiers (`MaigoTheme`, `Theme.Maigo`) keep their casing.
 
 ### Accessibility
 - Localized `contentDescription` on every actionable icon; `null` on decorative ones (logo next to a title, alert icon next to its text).

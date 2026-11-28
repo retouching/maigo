@@ -10,9 +10,9 @@ style:
       - value: "kotlinx.coroutines.GlobalScope"
         reason: "Use structured concurrency with an injected CoroutineScope."
       - value: "com.google.firebase.*"
-        reason: "Maigo ships with zero telemetry and zero Firebase SDKs."
+        reason: "maigo ships with zero telemetry and zero Firebase SDKs."
       - value: "com.google.android.gms.*"
-        reason: "Maigo has zero Google Play Services dependencies."
+        reason: "maigo has zero Google Play Services dependencies."
   MagicNumber:
     active: false
   MaxLineLength:

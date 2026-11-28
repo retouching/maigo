@@ -3,7 +3,7 @@ package party.maigo.music.core.data.reset
 import party.maigo.music.core.common.AppResult
 
 /**
- * Erases everything Maigo stores on the device, so the next start behaves like a fresh install.
+ * Erases everything maigo stores on the device, so the next start behaves like a fresh install.
  * Every new persistent store (DataStore, media cache, downloads) must be erased here too, with a test.
  */
 interface AppDataResetter {

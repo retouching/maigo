@@ -6,7 +6,7 @@ description: >-
   execute. Use after the sketch skill, or when the owner asks for a plan.
 ---
 
-# Plan (Maigo)
+# Plan (maigo)
 
 1. One spec → one plan covering the whole spec; one plan at a time.
 2. Write in French to `~/.cache/maigo/scratchpad/plans/<YYYY-MM-DD>-<subject>.md` (never inside the repository).

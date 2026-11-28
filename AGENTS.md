@@ -1,6 +1,8 @@
 # AGENTS.md
 
-Maigo (`party.maigo.music`, `minSdk 26`) is a fast, private, offline-first Navidrome / OpenSubsonic Android client built in native Kotlin with Jetpack Compose, Material 3, Hilt, encrypted Room (SQLCipher + Android Keystore), OkHttp + `kotlinx.serialization`, Coil 3, and Jetpack Media3. It ships with **zero telemetry, zero analytics, and zero Google Play Services**.
+maigo (`party.maigo.music`, `minSdk 26`) is a fast, private, offline-first Navidrome / OpenSubsonic Android client built in native Kotlin with Jetpack Compose, Material 3, Hilt, encrypted Room (SQLCipher + Android Keystore), OkHttp + `kotlinx.serialization`, Coil 3, and Jetpack Media3. It ships with **zero telemetry, zero analytics, and zero Google Play Services**.
+
+The app name is written "maigo", always lowercase, even at the start of a sentence or in a title, in every human-readable text (UI strings, docs, comments). Code identifiers (`MaigoTheme`, `MaigoDatabase`, `Theme.Maigo`) keep their casing.
 
 ## Definition of Done
 

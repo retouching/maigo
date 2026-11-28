@@ -20,7 +20,7 @@ private val LocalMaigoSpacing = staticCompositionLocalOf { MaigoSpacing() }
 private val LocalMaigoSizes = staticCompositionLocalOf { MaigoSizes() }
 private val LocalMaigoShapes = staticCompositionLocalOf { MaigoShapes() }
 
-/** Accessors for the Maigo design tokens. */
+/** Accessors for the maigo design tokens. */
 object MaigoTheme {
     val colors: MaigoColors
         @Composable @ReadOnlyComposable

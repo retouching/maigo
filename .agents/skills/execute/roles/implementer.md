@@ -1,4 +1,4 @@
-# Role: Implementer (Maigo)
+# Role: Implementer (maigo)
 
 Read `AGENTS.md`, the assigned task brief, and `.orchestration/<plan-name>/constraints.md` before editing.
 
