@@ -47,6 +47,47 @@ object MaigoIcons {
         lucide("CircleCheck", CIRCLE_R10, "m9 12 2 2 4-4")
     }
 
+    val WifiOff: ImageVector by lazy {
+        lucide(
+            "WifiOff",
+            "M12 20h.01",
+            "M8.5 16.429a5 5 0 0 1 7 0",
+            "M5 12.859a10 10 0 0 1 5.17-2.69",
+            "M19 12.859a10 10 0 0 0-2.007-1.523",
+            "M2 8.82a15 15 0 0 1 4.177-2.643",
+            "M22 8.82a15 15 0 0 0-11.288-3.764",
+            "m2 2 20 20"
+        )
+    }
+
+    val Disc: ImageVector by lazy {
+        lucide("Disc", CIRCLE_R10, "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
+    }
+
+    val X: ImageVector by lazy {
+        lucide("X", "M18 6 6 18", "m6 6 12 12")
+    }
+
+    val Check: ImageVector by lazy {
+        lucide("Check", "M20 6 9 17l-5-5")
+    }
+
+    val House: ImageVector by lazy {
+        lucide(
+            "House",
+            "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8",
+            "M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"
+        )
+    }
+
+    val Heart: ImageVector by lazy {
+        lucide(
+            "Heart",
+            "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 " +
+                "5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5"
+        )
+    }
+
     val ArrowLeft: ImageVector by lazy {
         lucide("ArrowLeft", "m12 19-7-7 7-7", "M19 12H5")
     }

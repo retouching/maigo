@@ -12,11 +12,11 @@
 - `MaigoFieldRow` takes a `TextFieldState` (the value-based `BasicTextField` is deprecated); password rows use `BasicSecureTextField` through `isPassword` / `passwordVisible`. The optional `autofill: ContentType?` is set with `Modifier.semantics { contentType = it }` on the editable field (null by default: no type, password managers ignore the row). Add-server uses `ContentType.Username` and `ContentType.Password`; address and server name stay unmarked (the API has no URL type). After a successful connection the ViewModel sets the one-shot `connected` flag (like `saved`), and `AddServerRoute` calls `LocalAutofillManager.current?.commit()` then sends `ConnectedConsumed`, so the password manager offers to save once per connection. Font and icon licenses (OFL, ISC) ship in `src/main/assets/licenses/`.
 
 ## Design Rules
-Sources: the validated add-server mockup and the startup failure mockup (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.
+Sources: the validated add-server mockup, the startup failure mockup and the home mockup with its connectivity variant B (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.
 
 ### Principles
 - **Dark only.** One dark scheme, no light theme, no dynamic color (Material You). System bars use `background`.
-- **Flat.** No shadow, elevation, tonal tint (`surfaceTint` transparent), halo, glow, or blur anywhere, and no gradient except the cover placeholder (`MaigoCover`). Depth comes only from surface color steps.
+- **Flat.** No shadow, elevation, tonal tint (`surfaceTint` transparent), halo, glow, or blur anywhere, and no gradient. Depth comes only from surface color steps. The only exceptions, each validated in the home mockup: the cover placeholder (`MaigoCover`), the favorites tile gradient, the skeleton shimmer, and the light upward shadow of `MaigoBottomBar` (owner correction).
 - **Soft and rounded.** Large radii, pill-shaped buttons and tabs, related fields grouped in one card.
 - **Quiet chrome.** One primary action per screen, at the bottom. Secondary information is short, muted, and placed where it does not compete with the title.
 - The brand icon (`docs/assets/icon.svg`, `ic_maigo` in `:core:designsystem`) is a compass with a faceted 5-point star, tilted 10.5°. It is shown as is: no background tile, no tint, no effect. Launcher: `ic_launcher_foreground` (logo inside the 66dp safe zone of the 108dp canvas) on `background`, plus `ic_launcher_monochrome` for themed icons.
@@ -31,10 +31,16 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 | Screen title, top-level page (`displaySmall`) | Sora | 26sp | 700 | `text` |
 | Screen title, setup and form screens (`headlineSmall`) | Sora | 22sp | 700 | `text` |
 | Dialog title (`titleLarge`) | Sora | 19sp | 600 | `text` |
+| Section header, empty-state title (`titleMedium`) | Sora | 17sp | 700 | `text` |
+| Home greeting (`MaigoGreetingTitle`) | Sora | 26sp stepping down to 20sp | 700 | `text`, name in `primary` |
 | Primary button | Outfit | 15sp | 700 | `onPrimary` |
 | Body, field value, list row (`bodyLarge`) | Outfit | 14sp | 400 | `text` |
 | Tab, dialog button (`labelLarge`) | Outfit | 13–14sp | 500 / 700 | `textSecondary` / `text` |
 | Alert, dialog body, inline status (`bodyMedium`) | Outfit | 13sp | 400 | per component |
+| Filter chip (`chip`) | Outfit | 12.5sp | 400 (500 selected) | `text` / `onPrimary` |
+| Quick tile title (`tileTitle`) | Outfit | 13sp | 700 | `text` |
+| Album card title (`cardTitle`) | Outfit | 13sp | 500 | `text` |
+| Connectivity banner (`banner`) | Outfit | 12sp | 500 | `textSecondary` / `success` |
 | Secondary note, field error (`bodySmall`) | Outfit | 12sp | 400 | `textSecondary` / `error` |
 | Field label inside a row (`labelSmall`) | Outfit | 11sp | 500 | `label` |
 
@@ -57,10 +63,12 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 | `error` | `#FF8F8A` | error text, invalid field label, alert text and icon, destructive button and destructive text button text |
 | `errorSurface` | `#3A1E27` | error alert background, destructive button background |
 | `warning` | `#F5C77A` | warning icon (unencrypted connection dialog) |
-| `success` | `#6FD3A0` | inline success icon |
+| `success` | `#6FD3A0` | inline success icon, back-online banner text and icon |
+| `successSurface` | `#213A3A` | back-online banner background (`success` at 18% over `background`) |
+| `favoritesGradientEnd` | `#3388BB` | end of the favorites tile gradient (`primary` to this), nowhere else |
 | `scrim` | `#05090F` at 72% | behind dialogs |
 
-- The logo (v2, validated 2026-11-28) uses `#3388BB` for the outer ring, star tips and shaded facets, plus `text` (light ring and facets), `primary` (inner ring, grooves, hub dot), `background` (disc) and `surface` (hub). `#3388BB` lives only in the icon; UI accents use `primary`.
+- The logo (v2, validated 2026-11-28) uses `#3388BB` for the outer ring, star tips and shaded facets, plus `text` (light ring and facets), `primary` (inner ring, grooves, hub dot), `background` (disc) and `surface` (hub). `#3388BB` lives in the icon and, as the `favoritesGradientEnd` token, in the favorites tile gradient only (the one exception); UI accents use `primary`.
 - Never use a raw color outside `MaigoColors`. New hues (offline, live, quality badges) are added here with the mockup that introduces them.
 
 ### Shapes
@@ -70,6 +78,8 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 | Dialogs | 28dp |
 | Grouped field card, list card | 22dp |
 | Alerts, popovers | 16dp |
+| Quick tiles (`tile`) | 8dp |
+| Inline error line, album covers, bottom bar tab ripple (`line`) | 12dp |
 
 ### Sizes & Spacing
 - Spacing scale (`MaigoSpacing`): 4, 8, 12, 14, 16, 18, 22, 24dp.
@@ -81,6 +91,7 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - Tab: 7dp × 16dp padding inside a 4dp track padding; touch area extended to 48dp with `minimumInteractiveComponentSize()`.
 - Icons (Lucide, 2dp stroke): 20dp in rows (eye toggle), 22dp in top bars, 16dp in alerts and inline status, 26dp at the top of dialogs. Icon buttons keep a 48dp touch area.
 - Every interactive element has a touch target of at least 48dp.
+- Home measures: chip 30dp high / 12dp side padding / 6dp gap; quick tile 48dp high, 2 columns, 8dp gap; album card cover 128dp, 12dp between cards; section header 22dp above / 10dp below; inline error bar 40dp; banner 26dp with a 16dp icon; empty-state icon 40dp; bottom bar icon 22dp. The full table lives in `MaigoSizes`.
 
 ### Components
 - **`MaigoFieldGroup` / `MaigoFieldRow`**: related fields stacked in one `surface` card, 1dp `divider` between rows, label (11sp `label`) above the value inside the row. Focused row: label turns `primary`, `primary` caret. Optional trailing icon button (password visibility, `contentDescription` "Show password" / "Afficher le mot de passe").
@@ -95,6 +106,17 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - **Key/value card** (read-only info): `surface` card, rows with key in `textSecondary` on the left and value in `text` on the right, 1dp dividers.
 - **Top bar for sub-steps**: back arrow icon button only, no title in the bar; the screen title stays in the content.
 - **Destructive actions** (pattern): never offered first. A destructive action appears only after a retry has failed, as a destructive text button 4dp under the primary button (plus the 48dp touch area), and it always opens a `MaigoDialog` with `destructive = true` before running. Example: « Reset maigo » on the startup failure screen.
+
+- **`MaigoGreetingTitle(greeting, name)`**: `BasicText` with `TextAutoSize.StepBased(20sp..26sp)`, one line, « … » at the minimum size. The `AnnotatedString` (name in `primary`) is built in a `remember(greeting, name)`. `lineHeight` is unspecified so it follows the resolved size. Announced as a heading.
+- **`MaigoFilterChip(text, selected, onClick)`**: pill, 30dp high, 12dp side padding, 12.5sp. Selected: `primary` / `onPrimary` 500; otherwise `surface` / `text`. `Role.RadioButton` selectable, placed in `MaigoFilterChipRow` (a `selectableGroup` row, 6dp gap). The 48dp touch area is added by `minimumInteractiveComponentSize()`, so a chip row is 48dp high (6dp visible gap between chips, 30dp pill centered).
+- **`MaigoQuickTile(title, onClick, cover)`** / **`MaigoFavoritesTile(title, onClick)`**: `surface`, 48dp high, 8dp radius; the `cover` slot is the 48dp square (pass a `RectangleShape` `MaigoCover`: the tile rounds its corners); title 13sp 700, 8dp each side, one line « … ». The favorites tile's cover is a `primary` to `favoritesGradientEnd` 135° gradient with a 22dp `onPrimary` Lucide heart. Grid: 2 columns, 8dp gap (task-side layout).
+- **`MaigoAlbumCard(title, subtitle, onClick, cover)`**: 128dp wide; the `cover` slot is clipped to 12dp and alone shows the press ripple; the text area stays square (pass a 128dp `RectangleShape` `MaigoCover`); title 13sp 500 8dp under it, subtitle 12sp `textSecondary`, one line each. Rows: 12dp between cards.
+- **`MaigoSectionHeader(title)`**: Sora 17sp 700, 22dp above, 10dp below, announced as a heading.
+- **`MaigoSkeleton(modifier, shape)`**: block painted `surface` to `surfaceHigh` to `surface`, the light band sweeping in 1.3s (`LinearEasing`; one brush three times the block width built in `drawWithCache`, only translated per frame, no recomposition and no per-frame allocation). Still (band centered) when the system animator duration scale is 0 (`rememberAnimationsEnabled()`, kept current by a `ContentObserver`). Size comes from the caller.
+- **`MaigoInlineError(text, actionLabel, onAction, onDismiss)`**: `errorSurface` bar, 40dp high, 12dp radius, message 13sp `error` (`liveRegion = Polite`, on the message only so the two actions stay separate nodes), action 13sp 700 `text`, 8dp gaps, 16dp close cross in a 28dp box 6dp from the end (inside a 48dp touch area), `textSecondary`, with the « Close » / « Fermer » description from `:core:designsystem` resources. Both actions have a 48dp touch area: the layout is 48dp high (the bar is drawn 40dp, centered, and grows with the text at large font scales; the message is never cut), so callers use 4dp less vertical margin than the mockup.
+- **`MaigoConnectivityBanner(state, offlineText, backOnlineText)`** with `MaigoConnectivityState { Hidden, Offline, BackOnline }`: full-width strip, 26dp high, 12sp 500, 16dp icon (`wifi-off` / `check`) 6dp before the text, centered. `Offline`: `surfaceHigh` / `textSecondary`; `BackOnline`: `successSurface` / `success`. Expands and collapses in height (`AnimatedVisibility`, instant when animations are off), keeps the last state's texts while collapsing, `liveRegion = Polite`. Sits at the very top of the screen.
+- **`MaigoEmptyState(icon, title, body?, actionLabel?, onAction?)`**: centered column, 40dp `textSecondary` icon, Sora 17sp title, 14sp `textSecondary` body capped at 240dp, optional primary pill (40dp high, 20dp side padding, 14sp 700, 48dp touch area) shown only when both `actionLabel` and `onAction` are given. 8dp between elements.
+- **`MaigoBottomBar(items)`** with `MaigoBottomBarItem(label, icon, selected, onClick)`: `background`, 1dp `divider` top border, light shadow cast upward (10dp gradient of `scrim` at 28%, the only shadow in the app, drawn above the bar's bounds: the host must not clip it), extends under the system navigation bar. Tab: 22dp icon over an 11sp label, 3dp apart; active `text`, others `textSecondary`; `Role.Tab`. One tab sits 36dp from the start (validated mockup), several share the width.
 
 ### Screens
 - **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds a factual sentence about what a reset erases and the destructive text button « Reset maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») never offers the reset.
@@ -128,7 +150,7 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - Errors and alerts are announced (`liveRegion = Polite`).
 - Visible focus for keyboard and D-pad: 2dp `primary` outline on the focused control.
 - Disabled content keeps its layout and drops to 50% opacity (locked fields) or the disabled button colors.
-- Respect the system "Remove animations" setting: skip non-essential motion.
+- Respect the system "Remove animations" setting: skip non-essential motion (`rememberAnimationsEnabled()` in `:core:designsystem`: skeleton shimmer static, banner height change instant).
 
 ## UDF Feature Contract
 - Every feature splits into `<Feature>Route` (injects `ViewModel` via `hiltViewModel()`, collects `uiState.collectAsStateWithLifecycle()`) and stateless `<Feature>Screen(state, onAction)`.

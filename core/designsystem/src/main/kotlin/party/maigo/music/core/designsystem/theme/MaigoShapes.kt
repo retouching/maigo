@@ -13,5 +13,9 @@ data class MaigoShapes(
     /** Grouped field card and list card. */
     val card: RoundedCornerShape = RoundedCornerShape(22.dp),
     /** Alerts and popovers. */
-    val alert: RoundedCornerShape = RoundedCornerShape(16.dp)
+    val alert: RoundedCornerShape = RoundedCornerShape(16.dp),
+    /** Quick-access tiles. */
+    val tile: RoundedCornerShape = RoundedCornerShape(8.dp),
+    /** Inline error line and album covers. */
+    val line: RoundedCornerShape = RoundedCornerShape(12.dp)
 )

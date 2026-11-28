@@ -20,6 +20,10 @@ data class MaigoColors(
     val errorSurface: Color = Color(0xFF3A1E27),
     val warning: Color = Color(0xFFF5C77A),
     val success: Color = Color(0xFF6FD3A0),
+    /** `success` at 18% over `background`: back-online banner. */
+    val successSurface: Color = Color(0xFF213A3A),
+    /** End of the favorites tile gradient (`primary` to this). The logo's blue, used nowhere else in the UI. */
+    val favoritesGradientEnd: Color = Color(0xFF3388BB),
     val scrim: Color = Color(0xFF05090F).copy(alpha = SCRIM_ALPHA)
 ) {
     private companion object {

@@ -24,6 +24,8 @@ class MaigoColorsTest {
         assertEquals(Color(0xFF3A1E27), colors.errorSurface)
         assertEquals(Color(0xFFF5C77A), colors.warning)
         assertEquals(Color(0xFF6FD3A0), colors.success)
+        assertEquals(Color(0xFF213A3A), colors.successSurface)
+        assertEquals(Color(0xFF3388BB), colors.favoritesGradientEnd)
     }
 
     @Test

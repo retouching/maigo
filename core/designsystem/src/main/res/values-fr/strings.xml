@@ -4,4 +4,5 @@
     <string name="maigo_hide_password">Masquer le mot de passe</string>
     <string name="maigo_back">Retour</string>
     <string name="maigo_loading">Chargement</string>
+    <string name="maigo_close">Fermer</string>
 </resources>

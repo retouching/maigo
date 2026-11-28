@@ -1,0 +1,74 @@
+package party.maigo.music.core.designsystem.component
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import party.maigo.music.core.designsystem.theme.MaigoTheme
+
+/**
+ * Compact filter pill, 30dp high with 12dp side padding. Selected: `primary` with `onPrimary` text (weight 500);
+ * otherwise `surface` with `text`. The touch area is extended to 48dp.
+ */
+@Composable
+fun MaigoFilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaigoTheme.colors
+    val shape = MaigoTheme.shapes.pill
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .heightIn(min = MaigoTheme.sizes.chipHeight)
+            .clip(shape)
+            .background(if (selected) colors.primary else colors.surface)
+            .maigoFocusRing(interactionSource, shape)
+            .selectable(
+                selected = selected,
+                interactionSource = interactionSource,
+                indication = ripple(),
+                role = Role.RadioButton,
+                onClick = onClick
+            )
+            .padding(horizontal = MaigoTheme.sizes.chipHorizontalPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = if (selected) {
+                MaigoTheme.typography.chip.copy(fontWeight = FontWeight.Medium)
+            } else {
+                MaigoTheme.typography.chip
+            },
+            color = if (selected) colors.onPrimary else colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Row of [MaigoFilterChip]s: 6dp between chips, one selectable group so the selected state is announced. */
+@Composable
+fun MaigoFilterChipRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = modifier.selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(MaigoTheme.sizes.chipGap),
+        content = content
+    )
+}

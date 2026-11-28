@@ -1,0 +1,423 @@
+package party.maigo.music.core.designsystem
+
+import android.provider.Settings
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.persistentListOf
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
+import party.maigo.music.core.designsystem.component.MaigoAlbumCard
+import party.maigo.music.core.designsystem.component.MaigoBottomBar
+import party.maigo.music.core.designsystem.component.MaigoBottomBarItem
+import party.maigo.music.core.designsystem.component.MaigoConnectivityBanner
+import party.maigo.music.core.designsystem.component.MaigoConnectivityState
+import party.maigo.music.core.designsystem.component.MaigoEmptyState
+import party.maigo.music.core.designsystem.component.MaigoFavoritesTile
+import party.maigo.music.core.designsystem.component.MaigoFilterChip
+import party.maigo.music.core.designsystem.component.MaigoFilterChipRow
+import party.maigo.music.core.designsystem.component.MaigoGreetingTitle
+import party.maigo.music.core.designsystem.component.MaigoInlineError
+import party.maigo.music.core.designsystem.component.MaigoQuickTile
+import party.maigo.music.core.designsystem.component.MaigoSectionHeader
+import party.maigo.music.core.designsystem.component.MaigoSkeleton
+import party.maigo.music.core.designsystem.icon.MaigoIcons
+import party.maigo.music.core.designsystem.theme.MaigoColors
+import party.maigo.music.core.designsystem.theme.MaigoTheme
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MaigoHomeComponentsTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val colors = MaigoColors()
+
+    // Line heights (px at density 1) measured for Sora 700 at 26sp and 20sp: the resolved auto size is not
+    // exposed by the layout input, the line height follows it.
+    private companion object {
+        const val SIZE_26_LINE = 33f
+        const val SIZE_20_LINE = 25f
+    }
+
+    private fun layoutOf(tag: String): TextLayoutResult {
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult]
+            .action?.invoke(results)
+        return results.first()
+    }
+
+    private fun showGreeting(name: String, tag: String) = composeRule.setContent {
+        MaigoTheme {
+            Box(Modifier.width(280.dp)) {
+                MaigoGreetingTitle("Bonjour", name, Modifier.testTag(tag))
+            }
+        }
+    }
+
+    @Test
+    fun `greeting keeps 26sp for a short name on one line`() {
+        showGreeting("alice", "g")
+
+        val layout = layoutOf("g")
+        assertEquals(SIZE_26_LINE, layout.getLineBottom(0), 0.5f)
+        assertEquals(1, layout.lineCount)
+        assertFalse(layout.isLineEllipsized(0))
+    }
+
+    @Test
+    fun `greeting shrinks a medium name to fit on one line`() {
+        showGreeting("jean-baptiste", "g")
+
+        val layout = layoutOf("g")
+        val line = layout.getLineBottom(0)
+        assertTrue("line height $line is below the 26sp one", line < SIZE_26_LINE - 1f)
+        assertTrue("line height $line is above the 20sp one", line > SIZE_20_LINE + 1f)
+        assertEquals(1, layout.lineCount)
+        assertFalse(layout.isLineEllipsized(0))
+    }
+
+    @Test
+    fun `greeting stops at 20sp then ellipsizes a very long name`() {
+        showGreeting("maximilien.delacroix-montbrun.de-la-tour-d-argent", "g")
+
+        val layout = layoutOf("g")
+        assertEquals(SIZE_20_LINE, layout.getLineBottom(0), 0.5f)
+        assertEquals(1, layout.lineCount)
+        assertTrue(layout.isLineEllipsized(0))
+    }
+
+    @Test
+    fun `greeting colors only the name with primary`() {
+        showGreeting("alice", "g")
+
+        val text = composeRule.onNodeWithTag("g").fetchSemanticsNode().config[SemanticsProperties.Text].first()
+        assertEquals("Bonjour alice", text.text)
+        val span = text.spanStyles.single()
+        assertEquals(colors.primary, span.item.color)
+        assertEquals("alice", text.text.substring(span.start, span.end))
+    }
+
+    @Test
+    fun `greeting is a heading`() {
+        showGreeting("alice", "g")
+
+        assertTrue(composeRule.onNodeWithTag("g").fetchSemanticsNode().config.contains(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun `inline error never cuts a long message`() {
+        composeRule.setContent {
+            MaigoTheme {
+                Box(Modifier.width(240.dp)) {
+                    MaigoInlineError(
+                        text = "Actualisation impossible, le serveur ne répond pas depuis plusieurs minutes déjà",
+                        actionLabel = "Réessayer",
+                        onAction = {},
+                        onDismiss = {}
+                    )
+                }
+            }
+        }
+
+        val results = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText("Actualisation", substring = true, useUnmergedTree = true)
+            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertTrue(results.first().lineCount > 2)
+        assertFalse(results.first().isLineEllipsized(results.first().lineCount - 1))
+    }
+
+    @Test
+    fun `selected chip is selected and unselected is not`() {
+        var clicks = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoFilterChipRow {
+                    MaigoFilterChip("Tout", selected = true, onClick = { clicks++ })
+                    MaigoFilterChip("Albums", selected = false, onClick = {})
+                }
+            }
+        }
+
+        composeRule.onNodeWithText("Tout").assertIsSelected()
+        composeRule.onNodeWithText("Albums").assertIsNotSelected()
+        composeRule.onNodeWithText("Tout").performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `quick tile cuts a long title with the same 8dp on both sides`() {
+        composeRule.setContent {
+            MaigoTheme {
+                Box(Modifier.width(170.dp)) {
+                    MaigoQuickTile(
+                        title = "A very long playlist name that cannot fit on one line at all",
+                        onClick = {},
+                        modifier = Modifier.testTag("tile"),
+                        cover = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("tile").assertHeightIsEqualTo(48.dp)
+        val tile = composeRule.onNodeWithTag("tile").getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("A very long", substring = true, useUnmergedTree = true)
+        val bounds = title.getUnclippedBoundsInRoot()
+        assertEquals(56.dp.value, (bounds.left - tile.left).value, 0.6f)
+        assertEquals(8.dp.value, (tile.right - bounds.right).value, 0.6f)
+        val results = mutableListOf<TextLayoutResult>()
+        title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertEquals(1, results.first().lineCount)
+        assertTrue(results.first().isLineEllipsized(0))
+    }
+
+    @Test
+    fun `favorites tile shows its title and clicks`() {
+        var clicks = 0
+        composeRule.setContent {
+            MaigoTheme { MaigoFavoritesTile("Favoris", onClick = { clicks++ }, modifier = Modifier.testTag("fav")) }
+        }
+
+        composeRule.onNodeWithTag("fav").assertHeightIsEqualTo(48.dp).performClick()
+        composeRule.onNodeWithText("Favoris").assertExists()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `album card is 128dp wide with a one line title and subtitle`() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoAlbumCard(
+                    title = "A long album title that has to be cut somewhere",
+                    subtitle = "An artist with a very long name too",
+                    onClick = {},
+                    modifier = Modifier.testTag("card"),
+                    cover = { Box(Modifier.fillMaxSize()) }
+                )
+            }
+        }
+
+        val card = composeRule.onNodeWithTag("card").getUnclippedBoundsInRoot()
+        assertEquals(128f, (card.right - card.left).value, 0.6f)
+        listOf("A long album", "An artist").forEach {
+            val results = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(it, substring = true, useUnmergedTree = true).fetchSemanticsNode()
+                .config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+            assertEquals(1, results.first().lineCount)
+            assertTrue(results.first().isLineEllipsized(0))
+        }
+    }
+
+    @Test
+    fun `section header is a heading`() {
+        composeRule.setContent { MaigoTheme { MaigoSectionHeader("Récents", Modifier.testTag("h")) } }
+
+        val node = composeRule.onNodeWithTag("h").fetchSemanticsNode()
+        assertTrue(node.config.contains(SemanticsProperties.Heading))
+    }
+
+    @Test
+    fun `inline error offers retry and close with a polite live region`() {
+        var retries = 0
+        var closes = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoInlineError(
+                    text = "Actualisation impossible",
+                    actionLabel = "Réessayer",
+                    onAction = { retries++ },
+                    onDismiss = { closes++ },
+                    modifier = Modifier.testTag("err")
+                )
+            }
+        }
+
+        val message = composeRule.onNodeWithText("Actualisation impossible").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, message.config.getOrNull(SemanticsProperties.LiveRegion))
+        composeRule.onNodeWithText("Réessayer").performClick()
+        composeRule.onNodeWithContentDescription("Close").performClick()
+        assertEquals(1, retries)
+        assertEquals(1, closes)
+        composeRule.onNodeWithText("Réessayer").assertTouchHeightIsEqualTo(48.dp)
+        composeRule.onNodeWithContentDescription("Close")
+            .assertTouchHeightIsEqualTo(48.dp)
+            .assertTouchWidthIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun `banner shows nothing when hidden`() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoConnectivityBanner(MaigoConnectivityState.Hidden, "Hors connexion", "Connexion rétablie")
+            }
+        }
+
+        composeRule.onNodeWithText("Hors connexion").assertDoesNotExist()
+        composeRule.onNodeWithText("Connexion rétablie").assertDoesNotExist()
+    }
+
+    @Test
+    fun `banner shows the offline then the back online state`() {
+        var state by mutableStateOf(MaigoConnectivityState.Offline)
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoConnectivityBanner(state, "Hors connexion", "Connexion rétablie", Modifier.testTag("b"))
+            }
+        }
+
+        val offline = composeRule.onNodeWithText("Hors connexion").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, offline.config.getOrNull(SemanticsProperties.LiveRegion))
+        composeRule.onNodeWithTag("b").assertHeightIsEqualTo(26.dp)
+        composeRule.onNodeWithText("Connexion rétablie").assertDoesNotExist()
+
+        state = MaigoConnectivityState.BackOnline
+        composeRule.waitForIdle()
+
+        val online = composeRule.onNodeWithText("Connexion rétablie").fetchSemanticsNode()
+        assertEquals(LiveRegionMode.Polite, online.config.getOrNull(SemanticsProperties.LiveRegion))
+        composeRule.onNodeWithText("Hors connexion").assertDoesNotExist()
+    }
+
+    @Test
+    fun `banner paints surfaceHigh offline and successSurface back online`() {
+        var state by mutableStateOf(MaigoConnectivityState.Offline)
+        composeRule.setContent {
+            MaigoTheme { MaigoConnectivityBanner(state, "off", "on", Modifier.testTag("b")) }
+        }
+
+        assertEquals(colors.surfaceHigh, edgePixel("b"))
+        state = MaigoConnectivityState.BackOnline
+        composeRule.waitForIdle()
+        assertEquals(colors.successSurface, edgePixel("b"))
+    }
+
+    private fun edgePixel(tag: String): Color {
+        val image = composeRule.onNodeWithTag(tag).captureToImage().toPixelMap()
+        return image[2, 2]
+    }
+
+    @Test
+    fun `empty state shows icon title body and an optional action`() {
+        var clicks = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoEmptyState(
+                    icon = MaigoIcons.Disc,
+                    title = "Bibliothèque vide",
+                    body = "Aucune musique sur le serveur pour l'instant.",
+                    actionLabel = "Actualiser",
+                    onAction = { clicks++ }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Bibliothèque vide").assertExists()
+        composeRule.onNodeWithText("Aucune musique sur le serveur pour l'instant.").assertExists()
+        composeRule.onNodeWithText("Actualiser").performClick()
+        assertEquals(1, clicks)
+    }
+
+    @Test
+    fun `empty state without body or action shows only the title`() {
+        composeRule.setContent { MaigoTheme { MaigoEmptyState(MaigoIcons.WifiOff, "Pas de connexion") } }
+
+        composeRule.onNodeWithText("Pas de connexion").assertExists()
+        composeRule.onNodeWithText("Actualiser").assertDoesNotExist()
+    }
+
+    @Test
+    fun `bottom bar marks the active tab and clicks`() {
+        var clicks = 0
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoBottomBar(
+                    persistentListOf(MaigoBottomBarItem("Accueil", MaigoIcons.House, selected = true) { clicks++ })
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Accueil").assertIsSelected().performClick()
+        assertEquals(1, clicks)
+    }
+
+    private fun showSkeleton() {
+        composeRule.mainClock.autoAdvance = false
+        setSkeletonContent()
+    }
+
+    private fun setSkeletonContent() = composeRule.setContent {
+        MaigoTheme { MaigoSkeleton(Modifier.width(120.dp).testTag("sk").fillMaxSize(), RectangleShape) }
+    }
+
+    private fun skeletonFrames(): Pair<List<Color>, List<Color>> {
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.mainClock.advanceTimeByFrame()
+        val first = composeRule.onNodeWithTag("sk").captureToImage().toPixelMap().let { row(it) }
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.mainClock.advanceTimeByFrame()
+        val second = composeRule.onNodeWithTag("sk").captureToImage().toPixelMap().let { row(it) }
+        return first to second
+    }
+
+    private fun row(map: PixelMap) = (0 until map.width step 4).map { map[it, map.height / 2] }
+
+    @Test
+    fun `skeleton shimmers when animations are on`() {
+        showSkeleton()
+
+        val (first, second) = skeletonFrames()
+
+        assertNotEquals(first, second)
+    }
+
+    @Test
+    fun `skeleton stays still when the animation scale is zero`() {
+        Settings.Global.putFloat(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            0f
+        )
+        showSkeleton()
+
+        val (first, second) = skeletonFrames()
+
+        assertEquals(first, second)
+        assertTrue(first.distinct().size > 1)
+    }
+}

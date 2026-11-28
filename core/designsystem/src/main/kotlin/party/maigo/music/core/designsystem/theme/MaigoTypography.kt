@@ -60,6 +60,14 @@ data class MaigoTypography(
         lineHeight = 25.sp,
         letterSpacing = TitleLetterSpacing
     ),
+    /** Section header and empty-state title. */
+    val titleMedium: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Sora,
+        fontWeight = FontWeight.Bold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
+        letterSpacing = TitleLetterSpacing
+    ),
     val button: TextStyle = TextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Bold,
@@ -87,6 +95,34 @@ data class MaigoTypography(
     val bodySmall: TextStyle = TextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 17.sp
+    ),
+    /** Filter chip label (selected: weight 500). */
+    val chip: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.5.sp,
+        lineHeight = 17.sp
+    ),
+    /** Quick-access tile title. */
+    val tileTitle: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        lineHeight = 18.sp
+    ),
+    /** Album card title. */
+    val cardTitle: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 13.sp,
+        lineHeight = 18.sp
+    ),
+    /** Connectivity banner. */
+    val banner: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 17.sp
     ),
