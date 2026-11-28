@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="maigo_show_password">Afficher le mot de passe</string>
+    <string name="maigo_hide_password">Masquer le mot de passe</string>
+    <string name="maigo_back">Retour</string>
+    <string name="maigo_loading">Chargement</string>
+</resources>

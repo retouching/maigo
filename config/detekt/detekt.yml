@@ -36,3 +36,13 @@ naming:
     active: true
     ignoreAnnotated:
       - "Composable"
+
+complexity:
+  LongParameterList:
+    active: true
+    ignoreAnnotated:
+      - "Composable"
+  LongMethod:
+    active: true
+    ignoreAnnotated:
+      - "Composable"

@@ -8,6 +8,8 @@
 ## Design System (`:core:designsystem`)
 - Owns `MaigoTheme` (colors, typography, shapes, spacing), Lucide icons, and the stateless components listed in « Design Rules ».
 - Depends only on `:core:model` — never `:core:data`, `:core:database`, or `:core:network`.
+- Token files live in `theme/` (`MaigoColors`, `MaigoTypography`, `MaigoShapes`, `MaigoSpacing`, `MaigoSizes`); read them through `MaigoTheme.colors` / `.typography` / `.shapes` / `.spacing` / `.sizes`. Raw colors and dimensions never appear outside them.
+- `MaigoFieldRow` takes a `TextFieldState` (the value-based `BasicTextField` is deprecated); password rows use `BasicSecureTextField` through `isPassword` / `passwordVisible`. Font and icon licenses (OFL, ISC) ship in `src/main/assets/licenses/`.
 
 ## Design Rules
 Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.
@@ -92,8 +94,22 @@ Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`.
 - **Key/value card** (read-only info): `surface` card, rows with key in `textSecondary` on the left and value in `text` on the right, 1dp dividers.
 - **Top bar for sub-steps**: back arrow icon button only, no title in the bar; the screen title stays in the content.
 
+### Deliberate roundings and behaviors
+- Mockup gaps of 10px and 6px (alert icon → text, inline status icon → text, dialog title → body) snap to 8dp; dialog body → buttons is 22dp (mockup 20px); dialog buttons are 4dp apart plus the 48dp touch area of each.
+- Buttons and tabs have a minimum height (50dp, 44dp, pill) so labels survive large font scales; the 48dp touch area is added around them.
+- Pressed feedback is the Material ripple, bounded to the pill or circle shape, on buttons, tabs and icon buttons.
+- The password eye button follows the row: disabled when the row is locked.
+- Dialog content scrolls vertically when it does not fit.
+
+### Deliberate roundings and behaviors
+- Mockup gaps of 10px and 6px (alert icon → text, inline status icon → text, dialog title → body) snap to 8dp; dialog body → buttons is 22dp (mockup 20px); dialog buttons are 4dp apart plus the 48dp touch area of each.
+- Buttons and tabs have a minimum height (50dp, 44dp, pill) so labels survive large font scales; the 48dp touch area is added around them.
+- Pressed feedback is the Material ripple, bounded to the pill or circle shape, on buttons, tabs and icon buttons.
+- The password eye button follows the row: disabled when the row is locked.
+- Dialog content scrolls vertically when it does not fit.
+
 ### Loading
-- **Cold start**: system splash (Android 12+ API, `core-splashscreen` below): `background` + brand icon, nothing else. Then an identical in-app screen takes over and, only if startup exceeds 400ms, shows an indeterminate bar under the icon (120dp × 4dp, 2dp radius, track `surface`, indicator `primary`). The bar never flashes on a normal start.
+- **Cold start**: system splash (Android 12+ API, `core-splashscreen` below): `background` + brand icon, nothing else. Then an identical in-app screen takes over and, only if startup exceeds 400ms, shows an indeterminate bar 32dp under the icon (120dp × 4dp, 2dp radius, no gap, track `surface`, indicator `primary`). The bar never flashes on a normal start.
 - **Action in progress**: spinner inside the button, never a full-screen loader.
 - Later in-shell content loading uses skeletons in `surface` (defined with the first list mockup).
 

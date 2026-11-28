@@ -1,0 +1,73 @@
+package party.maigo.music.core.designsystem.icon
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+private const val VIEWPORT = 24f
+private const val STROKE_WIDTH = 2f
+
+/** Lucide icons (ISC license, see assets/licenses/LICENSE-lucide.txt): 24 viewport, 2 stroke, round caps and joins. */
+object MaigoIcons {
+    val Eye: ImageVector by lazy {
+        lucide(
+            "Eye",
+            "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0"
+        )
+    }
+
+    val EyeOff: ImageVector by lazy {
+        lucide(
+            "EyeOff",
+            "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+            "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+            "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+            "m2 2 20 20"
+        )
+    }
+
+    val CircleAlert: ImageVector by lazy {
+        lucide("CircleAlert", CIRCLE_R10, "M12 8v4", "M12 16h.01")
+    }
+
+    val LockOpen: ImageVector by lazy {
+        lucide(
+            "LockOpen",
+            "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
+            "M7 11V7a5 5 0 0 1 9.9-1"
+        )
+    }
+
+    val CircleCheck: ImageVector by lazy {
+        lucide("CircleCheck", CIRCLE_R10, "m9 12 2 2 4-4")
+    }
+
+    val ArrowLeft: ImageVector by lazy {
+        lucide("ArrowLeft", "m12 19-7-7 7-7", "M19 12H5")
+    }
+}
+
+private const val CIRCLE_R10 = "M2 12a10 10 0 1 0 20 0a10 10 0 1 0-20 0"
+
+private fun lucide(name: String, vararg paths: String): ImageVector = ImageVector.Builder(
+    name = name,
+    defaultWidth = 24.dp,
+    defaultHeight = 24.dp,
+    viewportWidth = VIEWPORT,
+    viewportHeight = VIEWPORT
+).apply {
+    paths.forEach { data ->
+        addPath(
+            pathData = addPathNodes(data),
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = STROKE_WIDTH,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        )
+    }
+}.build()

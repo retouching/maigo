@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme: dark only, system bars on the app background. -->
+    <style name="Theme.Maigo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/maigo_background</item>
+        <item name="android:statusBarColor">@color/maigo_background</item>
+        <item name="android:navigationBarColor">@color/maigo_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Cold start: system splash with the brand icon on the background color, then Theme.Maigo. -->
+    <style name="Theme.Maigo.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/maigo_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Maigo</item>
+    </style>
+</resources>

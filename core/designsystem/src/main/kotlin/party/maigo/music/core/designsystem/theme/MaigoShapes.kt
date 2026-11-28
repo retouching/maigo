@@ -1,0 +1,17 @@
+package party.maigo.music.core.designsystem.theme
+
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.unit.dp
+
+/** Corner radii of the « Design Rules ». */
+@Immutable
+data class MaigoShapes(
+    /** Buttons, tabs and tab track. */
+    val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
+    val dialog: RoundedCornerShape = RoundedCornerShape(28.dp),
+    /** Grouped field card and list card. */
+    val card: RoundedCornerShape = RoundedCornerShape(22.dp),
+    /** Alerts and popovers. */
+    val alert: RoundedCornerShape = RoundedCornerShape(16.dp)
+)
