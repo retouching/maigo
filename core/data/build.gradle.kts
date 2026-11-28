@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.maigo.android.library)
     alias(libs.plugins.maigo.android.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -17,4 +18,16 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.hilt.work)
+    implementation(libs.kotlinx.coroutines.core)
+    implementation(libs.kotlinx.serialization.json)
+    compileOnly(libs.androidx.compose.runtime.annotation)
+
+    testImplementation(projects.core.testing)
+    testImplementation(libs.androidx.room.runtime)
+    testImplementation(libs.androidx.room.ktx)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
+    testRuntimeOnly(libs.junit.vintage.engine)
 }
