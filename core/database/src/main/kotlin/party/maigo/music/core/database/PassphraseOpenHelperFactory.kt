@@ -15,7 +15,11 @@ import party.maigo.music.core.common.DispatcherProvider
  *
  * Room opens the database from its own query executor thread, never the main thread. The helper
  * hands the read to the IO dispatcher and waits on a `CompletableFuture`, so only that background
- * thread blocks, once per process.
+ * thread blocks, once per successful open.
+ *
+ * Nothing is cached after a failed open: a missing key, a wrong key or a damaged file leaves the helper
+ * unopened, so the next query resolves the passphrase and opens the file again (a retry, or a fresh
+ * database after a reset).
  *
  * The passphrase array is not zeroed right after the first open: SQLCipher keeps the reference in
  * its configuration and keys every later pooled connection from it. It is zeroed when the helper
@@ -59,16 +63,21 @@ class PassphraseOpenHelperFactory(
             delegate?.let { return it }
             val bytes = resolvePassphrase()
             key = bytes
+            var created: SupportSQLiteOpenHelper? = null
             var opened = false
             try {
                 System.loadLibrary("sqlcipher")
-                return SupportOpenHelperFactory(bytes, null, walEnabled).create(configuration).also {
-                    it.setWriteAheadLoggingEnabled(walEnabled)
-                    delegate = it
-                    opened = true
-                }
+                val helper = SupportOpenHelperFactory(bytes, null, walEnabled).create(configuration)
+                created = helper
+                helper.setWriteAheadLoggingEnabled(walEnabled)
+                // Opens the file now, so a wrong key or a damaged file fails here and is never cached.
+                check(helper.writableDatabase.isOpen) { "SQLCipher did not open the database" }
+                delegate = helper
+                opened = true
+                return helper
             } finally {
                 if (!opened) {
+                    created?.close()
                     bytes.fill(0)
                     key = null
                 }

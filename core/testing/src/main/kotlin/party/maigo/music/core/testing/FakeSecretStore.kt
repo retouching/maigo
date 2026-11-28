@@ -27,4 +27,8 @@ class FakeSecretStore : SecretStore {
     override suspend fun delete(key: String) {
         entries.remove(key)
     }
+
+    override suspend fun clear() {
+        entries.clear()
+    }
 }

@@ -14,7 +14,9 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.database.DatabasePassphrase
 import party.maigo.music.core.database.MaigoDatabase
+import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.PassphraseOpenHelperFactory
+import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.dao.ServerDao
 
 @Module
@@ -22,20 +24,24 @@ import party.maigo.music.core.database.dao.ServerDao
 object DatabaseModule {
     @Provides
     @Singleton
-    fun provideDatabase(
+    fun provideDatabaseHolder(
         @ApplicationContext context: Context,
         secretStore: SecretStore,
         dispatchers: DispatcherProvider,
         logger: AppLogger
-    ): MaigoDatabase {
+    ): MaigoDatabaseHolder {
         val file = context.getDatabasePath(MaigoDatabase.FILE_NAME)
-        val passphrase = DatabasePassphrase(secretStore, file, logger)
-        return Room.databaseBuilder(context, MaigoDatabase::class.java, MaigoDatabase.FILE_NAME)
-            .openHelperFactory(PassphraseOpenHelperFactory(passphrase, dispatchers))
-            .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .build()
+        val factory = PassphraseOpenHelperFactory(DatabasePassphrase(secretStore, file, logger), dispatchers)
+        return MaigoDatabaseHolder(file) {
+            Room.databaseBuilder(context, MaigoDatabase::class.java, MaigoDatabase.FILE_NAME)
+                .openHelperFactory(factory)
+                .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
+                .build()
+        }
     }
 
+    /** Never inject `MaigoDatabase` directly: it is rebuilt after a reset. DAOs go through the holder. */
     @Provides
-    fun provideServerDao(database: MaigoDatabase): ServerDao = database.serverDao()
+    @Singleton
+    fun provideServerDao(holder: MaigoDatabaseHolder): ServerDao = HolderServerDao(holder)
 }

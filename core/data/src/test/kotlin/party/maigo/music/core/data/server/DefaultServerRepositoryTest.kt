@@ -1,6 +1,8 @@
 package party.maigo.music.core.data.server
 
 import android.database.sqlite.SQLiteConstraintException
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import app.cash.turbine.test
 import java.io.IOException
@@ -182,7 +184,7 @@ class DefaultServerRepositoryTest {
         }
         repository(lost).observeCurrentServer().test {
             assertEquals(ServerState.Loading, awaitItem())
-            assertEquals(ServerState.Failed(DomainError.StorageError), awaitItem())
+            assertEquals(ServerState.Failed(DomainError.StorageKeyLost), awaitItem())
             awaitComplete()
         }
         assertNoSecretInLogs()
@@ -201,6 +203,24 @@ class DefaultServerRepositoryTest {
     }
 
     @Test
+    fun `observeCurrentServer reports a damaged database and a full disk by cause`() = runTest {
+        val causes = mapOf(
+            SQLiteDatabaseCorruptException("corrupt") to DomainError.StorageCorrupted,
+            SQLiteFullException("full") to DomainError.StorageFull
+        )
+        for ((exception, expected) in causes) {
+            val broken = object : ServerDao by database.serverDao() {
+                override fun observeFirst(): Flow<ServerEntity?> = flow { throw exception }
+            }
+            repository(broken).observeCurrentServer().test {
+                assertEquals(ServerState.Loading, awaitItem())
+                assertEquals(ServerState.Failed(expected), awaitItem())
+                awaitComplete()
+            }
+        }
+    }
+
+    @Test
     fun `credentials fail with StorageError when missing or unreadable`() = runTest {
         val repo = repository()
         assertEquals(AppResult.Failure(DomainError.StorageError), repo.credentials("nope"))
@@ -215,6 +235,8 @@ class DefaultServerRepositoryTest {
             override suspend fun read(key: String): ByteArray? = throw IOException("keystore gone")
             override suspend fun write(key: String, value: ByteArray) = Unit
             override suspend fun delete(key: String) = Unit
+
+            override suspend fun clear() = Unit
         }
         val repo = DefaultServerRepository(
             database.serverDao(),
@@ -268,6 +290,8 @@ class DefaultServerRepositoryTest {
             }
 
             override suspend fun delete(key: String) = secrets.delete(key)
+
+            override suspend fun clear() = secrets.clear()
         }
         val repo = DefaultServerRepository(
             database.serverDao(),
@@ -313,6 +337,8 @@ class DefaultServerRepositoryTest {
             }
 
             override suspend fun delete(key: String) = secrets.delete(key)
+
+            override suspend fun clear() = secrets.clear()
         }
         val repo = DefaultServerRepository(
             database.serverDao(),

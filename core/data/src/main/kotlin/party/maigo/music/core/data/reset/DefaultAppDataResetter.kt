@@ -1,0 +1,56 @@
+package party.maigo.music.core.data.reset
+
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import party.maigo.music.core.common.AppLogger
+import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.common.DispatcherProvider
+import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.database.MaigoDatabaseHolder
+import party.maigo.music.core.model.DomainError
+
+/**
+ * Deletes the database before the secrets: if clearing the secrets fails, the old key simply keys a new,
+ * empty database. The reverse order could leave a database file without its key, a lost key again. The
+ * database is deleted once more after the secrets, in case a query recreated it in between. The work is
+ * not cancellable, so a reset never stops halfway.
+ */
+class DefaultAppDataResetter @Inject constructor(
+    private val holder: MaigoDatabaseHolder,
+    private val secretStore: SecretStore,
+    private val dispatchers: DispatcherProvider,
+    private val logger: AppLogger
+) : AppDataResetter {
+    override suspend fun reset(): AppResult<Unit> = withContext(dispatchers.io + NonCancellable) {
+        try {
+            if (holder.closeAndDeleteFiles()) {
+                secretStore.clear()
+                // A query made meanwhile recreated a database keyed by the deleted key: remove it too.
+                if (holder.closeAndDeleteFiles()) {
+                    AppResult.Success(Unit)
+                } else {
+                    logger.error(TAG, "Cannot delete the database files")
+                    AppResult.Failure(DomainError.StorageError)
+                }
+            } else {
+                logger.error(TAG, "Cannot delete the database files")
+                AppResult.Failure(DomainError.StorageError)
+            }
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            rethrowCancellation(e)
+            // The exception type only: storage messages can carry paths.
+            logger.error(TAG, "Cannot reset the app data (${e::class.java.simpleName})")
+            AppResult.Failure(DomainError.StorageError)
+        }
+    }
+
+    private fun rethrowCancellation(e: Exception) {
+        if (e is CancellationException) throw e
+    }
+
+    private companion object {
+        const val TAG = "AppDataResetter"
+    }
+}

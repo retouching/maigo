@@ -13,13 +13,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.model.DomainError
 
 class EncryptedDatabaseTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
@@ -120,6 +123,74 @@ class EncryptedDatabaseTest {
         assertFalse(store.entries.containsKey(DatabasePassphrase.KEY))
         db.close()
     }
+
+    @Test
+    fun aFailedOpenIsRetriedWithTheSameRoomInstance() {
+        writeThenClose()
+        val saved = store.entries.getValue(DatabasePassphrase.KEY).copyOf()
+        runBlocking { store.delete(DatabasePassphrase.KEY) }
+        val db = openDatabase()
+        assertThrows(DatabaseKeyLostException::class.java) {
+            runBlocking { db.serverDao().observeFirst().first() }
+        }
+
+        runBlocking { store.write(DatabasePassphrase.KEY, saved) }
+
+        assertEquals(entity, runBlocking { db.serverDao().observeFirst().first() })
+        db.close()
+    }
+
+    @Test
+    fun aResetAfterALostKeyOpensAFreshDatabaseInTheSameProcess() {
+        writeThenClose()
+        runBlocking { store.delete(DatabasePassphrase.KEY) }
+        val holder = MaigoDatabaseHolder(file) { openDatabase() }
+        val dao = HolderServerDao(holder)
+        assertThrows(DatabaseKeyLostException::class.java) { runBlocking { dao.observeFirst().first() } }
+
+        assertTrue(holder.closeAndDeleteFiles())
+        runBlocking { store.clear() }
+
+        assertEquals(null, runBlocking { dao.observeFirst().first() })
+        runBlocking { dao.insert(entity) }
+        assertEquals(entity, runBlocking { dao.observeFirst().first() })
+        assertTrue(store.entries.containsKey(DatabasePassphrase.KEY))
+        holder.close()
+    }
+
+    private fun failureOf(db: MaigoDatabase): Throwable {
+        try {
+            runBlocking { db.serverDao().observeFirst().first() }
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            return e
+        } finally {
+            db.close()
+        }
+        fail("Expected the open to fail")
+        error("unreachable")
+    }
+
+    @Test
+    fun aWrongKeyIsReportedAsCorrupted() {
+        writeThenClose()
+        runBlocking { store.write(DatabasePassphrase.KEY, ByteArray(32) { 7 }) }
+        assertEquals(DomainError.StorageCorrupted, failureOf(openDatabase()).toStorageError())
+    }
+
+    @Test
+    fun aDamagedFileIsReportedAsCorrupted() {
+        writeThenClose()
+        context.deleteDatabase(dbName)
+        file.writeBytes(ByteArray(8192) { (it % 251).toByte() })
+        assertEquals(DomainError.StorageCorrupted, failureOf(openDatabase()).toStorageError())
+    }
+
+    @Test
+    fun aLostKeyIsReportedAsKeyLost() {
+        writeThenClose()
+        runBlocking { store.delete(DatabasePassphrase.KEY) }
+        assertEquals(DomainError.StorageKeyLost, failureOf(openDatabase()).toStorageError())
+    }
 }
 
 private class MapSecretStore : SecretStore {
@@ -133,5 +204,9 @@ private class MapSecretStore : SecretStore {
 
     override suspend fun delete(key: String) {
         entries.remove(key)
+    }
+
+    override suspend fun clear() {
+        entries.clear()
     }
 }

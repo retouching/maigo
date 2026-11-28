@@ -11,7 +11,10 @@ internal fun DomainError.messageRes(): Int = when (this) {
     DomainError.Unreachable, DomainError.Timeout -> R.string.add_server_error_unreachable
     DomainError.UntrustedCertificate -> R.string.add_server_error_certificate
     DomainError.Unauthorized -> R.string.add_server_error_credentials
-    DomainError.StorageError -> R.string.add_server_error_storage
+    DomainError.StorageError,
+    DomainError.StorageKeyLost,
+    DomainError.StorageCorrupted,
+    DomainError.StorageFull -> R.string.add_server_error_storage
     DomainError.InvalidConfig -> R.string.add_server_error_name
     DomainError.UnsupportedServer -> R.string.add_server_error_unsupported
     DomainError.ServerTooOld -> R.string.add_server_error_too_old

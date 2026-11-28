@@ -77,6 +77,50 @@ class FileSecretStoreTest {
     }
 
     @Test
+    fun `clear removes every entry, the file and its corrupt copy`() = runTest {
+        val store = store()
+        store.write("a", byteArrayOf(1))
+        store.write("b", byteArrayOf(2))
+        val corrupt = File(file.parentFile, "secrets.bin.corrupt").apply { writeBytes(byteArrayOf(9)) }
+
+        store.clear()
+
+        assertNull(store.read("a"))
+        assertNull(store.read("b"))
+        assertFalse(file.exists())
+        assertFalse(corrupt.exists())
+        store.write("c", byteArrayOf(3))
+        assertArrayEquals(byteArrayOf(3), store().read("c"))
+    }
+
+    @Test
+    fun `clear on an empty store deletes nothing but still destroys the key`() = runTest {
+        store().clear()
+        assertFalse(file.exists())
+        assertEquals(1, cipher.destroyedKeys)
+    }
+
+    @Test
+    fun `clear destroys the cipher key`() = runTest {
+        val store = store()
+        store.write("a", byteArrayOf(1))
+        store.clear()
+        assertEquals(1, cipher.destroyedKeys)
+    }
+
+    @Test
+    fun `clear throws when a file cannot be deleted`() = runTest {
+        val corrupt = File(file.parentFile, "secrets.bin.corrupt")
+        corrupt.mkdirs()
+        File(corrupt, "child").writeBytes(byteArrayOf(1))
+        try {
+            assertFailsIo { store().clear() }
+        } finally {
+            corrupt.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `values persist across instances`() = runTest {
         store().write("k", "v".toByteArray())
         assertArrayEquals("v".toByteArray(), store().read("k"))

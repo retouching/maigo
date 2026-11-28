@@ -7,7 +7,8 @@ import party.maigo.music.core.model.ServerCredentials
 
 interface ServerRepository {
     /**
-     * Starts with [ServerState.Loading]. Storage failures arrive as [ServerState.Failed], never as exceptions.
+     * Starts with [ServerState.Loading]. Storage failures arrive as [ServerState.Failed], never as exceptions,
+     * with their cause: `StorageKeyLost`, `StorageCorrupted`, `StorageFull` or `StorageError` for anything else.
      * Failed is terminal: the flow completes, so a retry must collect this flow again.
      */
     fun observeCurrentServer(): Flow<ServerState>

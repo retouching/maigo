@@ -12,7 +12,17 @@ sealed interface DomainError {
 
     data class ServerError(val code: Int? = null) : DomainError
 
+    /** Local storage failed for a reason not covered by the cases below. */
     data object StorageError : DomainError
+
+    /** The key that encrypts the local data is gone while the data is still there. */
+    data object StorageKeyLost : DomainError
+
+    /** The local data cannot be read: damaged file, or a file that does not match its key. */
+    data object StorageCorrupted : DomainError
+
+    /** The device has no space left to open or write the local data. */
+    data object StorageFull : DomainError
 
     data object InvalidConfig : DomainError
 

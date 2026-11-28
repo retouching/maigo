@@ -17,7 +17,8 @@ Before executing any plan or running E2E verification:
 ## Instrumented Test Setup
 - Convention plugins add `androidx.test:runner` and `androidx.test.ext:junit` to every Android module's `androidTestImplementation`; `maigo.android.compose` adds `ui-test-junit4` (plus `ui-test-manifest` in debug). Never drop them: without the runner, every test APK crashes at startup.
 - Use the v2 Compose test API (`androidx.compose.ui.test.junit4.v2.createAndroidComposeRule`); the v1 rule is deprecated and fails `-Werror`.
-- `:app` keeps `MainActivitySmokeTest`, which launches `MainActivity` and checks the app name renders.
+- `:app` keeps `MainActivitySmokeTest`: it deletes the database and the secrets file before launching `MainActivity` (real Hilt graph, no Hilt test runner), then checks that the add-server screen shows.
+- Konsist rules (`:app` `ArchitectureTest`): no Firebase/GMS, `android.util.Log` only in `:core:security`, `:core:model` free of Android/OkHttp/Room, `feature/*` never imports `core.network`, `core.database` or another feature, `@Entity` classes never declare `baseUrl`/`username`/`password`, `Dispatchers.` only in `DefaultDispatcherProvider` (and `:core:testing`), `currentTimeMillis` only in `SystemClock`, no `SavedStateHandle` in `feature/server`.
 - A physical device works like an AVD: enable USB debugging, authorize the computer, and confirm it shows as `device` in `adb devices`. With several targets attached, pick one with `ANDROID_SERIAL=<serial>`.
 
 ## Commands

@@ -35,6 +35,17 @@ class FakeSecretStoreTest {
     }
 
     @Test
+    fun `clear removes every entry`() = runTest {
+        store.write("a", byteArrayOf(1))
+        store.write("b", byteArrayOf(2))
+
+        store.clear()
+
+        assertEquals(emptySet<String>(), store.keys)
+        assertNull(store.read("a"))
+    }
+
+    @Test
     fun `stored bytes are copied on write and on read`() = runTest {
         val input = byteArrayOf(1, 2)
         store.write("k", input)

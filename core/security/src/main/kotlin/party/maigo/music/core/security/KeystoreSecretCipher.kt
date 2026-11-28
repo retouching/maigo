@@ -2,7 +2,9 @@ package party.maigo.music.core.security
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import java.io.IOException
 import java.security.KeyStore
+import java.security.KeyStoreException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -23,6 +25,15 @@ class KeystoreSecretCipher(private val keyAlias: String = KEY_ALIAS) : SecretCip
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, encrypted.iv))
         return cipher.doFinal(encrypted.data)
+    }
+
+    @Synchronized
+    override fun destroyKey() {
+        try {
+            KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.deleteEntry(keyAlias)
+        } catch (e: KeyStoreException) {
+            throw IOException("Cannot delete the Keystore key", e)
+        }
     }
 
     @Synchronized

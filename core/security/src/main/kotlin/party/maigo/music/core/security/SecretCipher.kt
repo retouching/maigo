@@ -18,4 +18,10 @@ interface SecretCipher {
 
     /** @throws java.security.GeneralSecurityException when the data was tampered with or the key is gone. */
     fun decrypt(encrypted: Encrypted): ByteArray
+
+    /**
+     * Deletes the key, so the next [encrypt] creates a new one and nothing encrypted before can be decrypted.
+     * @throws java.io.IOException when the key store refuses the deletion.
+     */
+    fun destroyKey()
 }

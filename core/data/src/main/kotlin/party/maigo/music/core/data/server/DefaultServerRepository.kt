@@ -19,6 +19,7 @@ import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.common.flatMap
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.toStorageError
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
@@ -42,7 +43,7 @@ constructor(
         .onStart { emit(ServerState.Loading) }
         .catch { e ->
             logFailure("Cannot read the current server", e)
-            emit(ServerState.Failed(DomainError.StorageError))
+            emit(ServerState.Failed(e.toStorageError()))
         }
 
     override suspend fun credentials(serverId: String): AppResult<ServerCredentials> = withContext(dispatchers.io) {

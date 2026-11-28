@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Cleartext is allowed because self-hosted servers often run on plain HTTP on a home network; the add-server
+    screen asks for an explicit confirmation before using an http:// address. Only the system certificate store
+    is trusted: no user-installed CA, no pinning override.
+-->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

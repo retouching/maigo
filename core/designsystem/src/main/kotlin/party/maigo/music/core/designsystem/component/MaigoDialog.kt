@@ -35,6 +35,7 @@ import party.maigo.music.core.designsystem.theme.MaigoTheme
 /**
  * Confirmation that needs an explicit choice: optional centered icon, centered title and body, then the
  * primary action on top and the text action below. Dismissing (back, tap outside) calls [onDismiss].
+ * A [destructive] dialog confirms with a [MaigoDestructiveButton] instead of the primary button.
  */
 @Composable
 fun MaigoDialog(
@@ -46,7 +47,8 @@ fun MaigoDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    iconTint: Color = MaigoTheme.colors.warning
+    iconTint: Color = MaigoTheme.colors.warning,
+    destructive: Boolean = false
 ) {
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     Dialog(
@@ -100,7 +102,11 @@ fun MaigoDialog(
                 )
                 Spacer(Modifier.height(MaigoTheme.spacing.s22))
                 Column(verticalArrangement = Arrangement.spacedBy(MaigoTheme.spacing.s4)) {
-                    MaigoPrimaryButton(text = confirmText, onClick = onConfirm, compact = true)
+                    if (destructive) {
+                        MaigoDestructiveButton(text = confirmText, onClick = onConfirm, compact = true)
+                    } else {
+                        MaigoPrimaryButton(text = confirmText, onClick = onConfirm, compact = true)
+                    }
                     MaigoTextButton(text = dismissText, onClick = onDismiss)
                 }
             }

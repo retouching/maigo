@@ -39,6 +39,6 @@ Prerequisites: Android SDK (`ANDROID_HOME` configured) and JDK 21+ (Gradle auto-
 
 ## Documentation
 
-- [Usage](docs/usage.md): server connection, Online/Offline toggle, downloads vs cache, and private listening mode.
+- [Usage](docs/usage.md): server connection, startup data errors and reset, Online/Offline toggle, downloads vs cache, and private listening mode.
 - [Building from source](docs/building.md): SDK setup, debug/release builds, and signing.
 - [Privacy](docs/privacy.md): zero-telemetry guarantees, encrypted local storage, and permissions.

@@ -38,12 +38,60 @@ fun MaigoPrimaryButton(
     busy: Boolean = false,
     compact: Boolean = false
 ) {
+    MaigoFilledButton(
+        text = text,
+        onClick = onClick,
+        background = MaigoTheme.colors.primary,
+        contentColor = MaigoTheme.colors.onPrimary,
+        modifier = modifier,
+        enabled = enabled,
+        busy = busy,
+        compact = compact
+    )
+}
+
+/**
+ * Filled destructive pill: `errorSurface` background, `error` text. Same sizes, disabled and busy behavior as
+ * [MaigoPrimaryButton]. Only for the confirm action of a dialog that asks before erasing data.
+ */
+@Composable
+fun MaigoDestructiveButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    busy: Boolean = false,
+    compact: Boolean = false
+) {
+    MaigoFilledButton(
+        text = text,
+        onClick = onClick,
+        background = MaigoTheme.colors.errorSurface,
+        contentColor = MaigoTheme.colors.error,
+        modifier = modifier,
+        enabled = enabled,
+        busy = busy,
+        compact = compact
+    )
+}
+
+@Composable
+private fun MaigoFilledButton(
+    text: String,
+    onClick: () -> Unit,
+    background: Color,
+    contentColor: Color,
+    modifier: Modifier,
+    enabled: Boolean,
+    busy: Boolean,
+    compact: Boolean
+) {
     val colors = MaigoTheme.colors
     val shape = MaigoTheme.shapes.pill
     val interactionSource = remember { MutableInteractionSource() }
     val height = if (compact) MaigoTheme.sizes.dialogButtonHeight else MaigoTheme.sizes.primaryButtonHeight
-    val background = if (enabled) colors.primary else colors.surface
-    val contentColor = if (enabled) colors.onPrimary else colors.placeholder
+    val containerColor = if (enabled) background else colors.surface
+    val textColor = if (enabled) contentColor else colors.placeholder
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -51,7 +99,7 @@ fun MaigoPrimaryButton(
             .heightIn(min = height)
             .alpha(if (busy) BUSY_ALPHA else 1f)
             .clip(shape)
-            .background(background)
+            .background(containerColor)
             .maigoFocusRing(interactionSource, shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -66,7 +114,7 @@ fun MaigoPrimaryButton(
         if (busy) {
             CircularProgressIndicator(
                 modifier = Modifier.size(MaigoTheme.sizes.spinner),
-                color = contentColor,
+                color = textColor,
                 strokeWidth = MaigoTheme.sizes.spinnerStroke,
                 trackColor = Color.Transparent
             )
@@ -74,14 +122,24 @@ fun MaigoPrimaryButton(
         Text(
             text = text,
             style = if (compact) MaigoTheme.typography.dialogButton else MaigoTheme.typography.button,
-            color = contentColor
+            color = textColor
         )
     }
 }
 
-/** Borderless pill with `primary` text, for secondary choices such as « Cancel » in dialogs. */
+/**
+ * Borderless pill with `primary` text, for secondary choices such as « Cancel » in dialogs. A [destructive]
+ * text button uses `error` text: it offers an action that erases data, which a dialog then confirms.
+ */
 @Composable
-fun MaigoTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun MaigoTextButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    destructive: Boolean = false
+) {
+    val colors = MaigoTheme.colors
     val shape = MaigoTheme.shapes.pill
     val interactionSource = remember { MutableInteractionSource() }
     Row(
@@ -104,7 +162,11 @@ fun MaigoTextButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         Text(
             text = text,
             style = MaigoTheme.typography.dialogButton,
-            color = if (enabled) MaigoTheme.colors.primary else MaigoTheme.colors.placeholder
+            color = when {
+                !enabled -> colors.placeholder
+                destructive -> colors.error
+                else -> colors.primary
+            }
         )
     }
 }

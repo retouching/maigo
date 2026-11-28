@@ -48,6 +48,24 @@ class KeystoreSecretCipherTest {
         }
     }
 
+    @Test
+    fun destroyKeyMakesOldDataUnreadableAndTheNextEncryptionUsesANewKey() {
+        val old = cipher.encrypt("old".toByteArray())
+
+        cipher.destroyKey()
+
+        assertFalse(KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(TEST_ALIAS))
+        val plain = "new".toByteArray()
+        assertArrayEquals(plain, cipher.decrypt(cipher.encrypt(plain)))
+        assertThrows(GeneralSecurityException::class.java) { cipher.decrypt(old) }
+    }
+
+    @Test
+    fun destroyKeyWithoutAKeyDoesNothing() {
+        cipher.destroyKey()
+        cipher.destroyKey()
+    }
+
     private companion object {
         const val TEST_ALIAS = "maigo_secret_key_test"
     }

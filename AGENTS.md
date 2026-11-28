@@ -30,13 +30,13 @@ Maigo (`party.maigo.music`, `minSdk 26`) is a fast, private, offline-first Navid
 - `:core:model` — pure JVM domain models, enums, sealed errors. Depends on nothing else.
 - `:core:common` — `Clock`, `DispatcherProvider`, `AppLogger`, `SecretRedactor`, `AppResult`. Depends on `:core:model` only.
 - `:core:security` — Android Keystore `SecretStore` (credentials + 256-bit DB passphrase), `AndroidAppLogger` (sole production caller of `android.util.Log`).
-- `:core:database` — SQLCipher-encrypted Room database, entities (`*Entity`), DAOs, FTS tables, exported schemas, explicit migrations.
+- `:core:database` — SQLCipher-encrypted Room database behind `MaigoDatabaseHolder` (rebuilt after a reset; inject DAOs, never the database), entities (`*Entity`), DAOs, FTS tables, exported schemas, explicit migrations.
 - `:core:network` — OkHttp, `kotlinx.serialization`, `MusicProvider` interface + `OpenSubsonicProvider`, DTOs (`*Dto`).
 - `:core:media` — Media3 (`ExoPlayer`, `MediaSessionService`, `DownloadManager`, `SimpleCache`, ReplayGain, EQ, live radio).
 - `:core:data` — offline-first repositories (Room SSOT), incremental sync, offline outbox, DataStore preferences, Online/Offline and Private session states.
 - `:core:designsystem` — Material 3 theme, typography, shared dumb Compose primitives, Coil 3 wrapper. Depends on `:core:model` only.
 - `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherRule`.
-- `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
+- `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `server`, `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
 - `:app` — `@HiltAndroidApp`, `MainActivity`, root `NavHost`, ProGuard/R8 rules.
 
 ## Kotlin, Compose, Performance & Privacy Rules

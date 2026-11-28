@@ -71,6 +71,23 @@ class FileSecretStore(
         }
     }
 
+    /**
+     * Deletes the secrets file, its atomic-write leftovers and the quarantined copy, then destroys the cipher key,
+     * so a broken Keystore key is replaced on the next write.
+     * @throws IOException when a file is still there afterwards or the key cannot be destroyed.
+     */
+    override suspend fun clear() {
+        withContext(dispatchers.io) {
+            mutex.withLock {
+                val corrupt = File(file.parentFile, file.name + CORRUPT_SUFFIX)
+                AtomicFile(file).delete()
+                corrupt.delete()
+                cipher.destroyKey()
+                if (file.exists() || corrupt.exists()) throw IOException("Cannot delete the secrets file")
+            }
+        }
+    }
+
     private fun load(): Map<String, SecretCipher.Encrypted> {
         if (!file.exists()) return emptyMap()
         val bytes = AtomicFile(file).readFully()

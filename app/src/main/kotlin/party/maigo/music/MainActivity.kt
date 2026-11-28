@@ -1,34 +1,40 @@
 package party.maigo.music
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.activity.viewModels
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import party.maigo.music.core.designsystem.theme.MaigoTheme
+import party.maigo.music.startup.StartupViewModel
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val startupViewModel: StartupViewModel by viewModels()
+
+    // Set by the first composition. The in-app loader then takes over from the system splash.
+    private var composed = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen().setKeepOnScreenCondition { !composed }
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // Dark only: light icons on transparent bars over the `background` canvas.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
+        )
         setContent {
-            MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(text = stringResource(id = R.string.app_name))
-                    }
-                }
+            SideEffect { composed = true }
+            MaigoTheme {
+                val state by startupViewModel.uiState.collectAsStateWithLifecycle()
+                MaigoApp(state = state, onRetry = startupViewModel::retry, onReset = startupViewModel::reset)
             }
         }
     }

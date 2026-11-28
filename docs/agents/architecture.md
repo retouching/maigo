@@ -4,7 +4,7 @@
 
 ```text
 :app
- ├── :feature:{home,search,library,player,history,radio,settings}
+ ├── :feature:{home,search,library,player,history,radio,server,settings}
  │    ├── :core:designsystem ── :core:model
  │    ├── :core:data
  │    ├── :core:common ── :core:model
@@ -17,6 +17,12 @@
       ├── :core:security ── :core:common
       └── :core:testing (testImplementation / androidTestImplementation only)
 ```
+
+## App Wiring (`:app`)
+- `di/AppModule` binds `DispatcherProvider` (`DefaultDispatcherProvider`) and `Clock` (`SystemClock`). `SecretRedactor` and `AppLogger` come from `SecurityModule` in `:core:security`.
+- `MainActivity` installs the splash, then shows `MaigoApp`: the startup loader while `StartupState.Loading`, `StartupFailureScreen` on `Failed`, otherwise `MaigoNavHost`. The host stays composed when the state moves from `NeedsServer` to `Ready`; its start destination is read once.
+- Routes are `@Serializable` objects: `AddServerDestination` (`:feature:server`) and `HomeDestination` (provisional home in `:app`). Saving a server navigates to the home with `popUpTo(AddServerDestination) { inclusive = true }`, so Back on the home closes the app.
+- `res/xml/network_security_config.xml` allows cleartext (home servers on `http://`, confirmed in the add-server dialog) and trusts the system CAs only. `generateLocaleConfig = true` with `res/resources.properties` (`unqualifiedResLocale=en`) gives per-app language support for `en` and `fr`.
 
 ## Convention Plugins (`build-logic/`)
 - `maigo.jvm.library` — pure Kotlin JVM module (`allWarningsAsErrors`, JUnit 5).

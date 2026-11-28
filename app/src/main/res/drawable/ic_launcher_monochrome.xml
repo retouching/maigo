@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed launcher icon: single-color logo v2, tinted by the system. Same canvas as the foreground. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M53.622,27.233 L60.014,21.553 L63.946,29.146 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M79.34,45.369 L86.718,49.693 L80.711,55.779 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M70.039,75.433 L68.207,83.785 L60.562,79.953 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M38.573,75.878 L30.063,76.716 L31.345,68.261 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M28.426,46.088 L24.999,38.254 L33.436,36.861 Z" />
+    <path
+        android:pathData="M27.6,54 A26.4,26.4 0 1,0 80.4,54 A26.4,26.4 0 1,0 27.6,54 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.95" />
+    <path
+        android:pathData="M32.25,54 A21.75,21.75 0 1,0 75.75,54 A21.75,21.75 0 1,0 32.25,54 Z"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="1.95" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M58.1,31.877 L59.655,48.183 L54,54 L50.805,46.543 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M76.308,51.063 L61.28,57.58 L54,54 L60.105,48.657 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M63.686,74.308 L52.844,62.03 L54,54 L60.968,58.155 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M37.679,69.488 L46.006,55.382 L54,54 L52.201,61.911 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M34.227,43.264 L50.215,46.825 L54,54 L45.921,54.734 Z" />
+</vector>

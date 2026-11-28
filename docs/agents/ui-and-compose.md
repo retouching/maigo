@@ -12,14 +12,14 @@
 - `MaigoFieldRow` takes a `TextFieldState` (the value-based `BasicTextField` is deprecated); password rows use `BasicSecureTextField` through `isPassword` / `passwordVisible`. Font and icon licenses (OFL, ISC) ship in `src/main/assets/licenses/`.
 
 ## Design Rules
-Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.
+Sources: the validated add-server mockup and the startup failure mockup (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.
 
 ### Principles
 - **Dark only.** One dark scheme, no light theme, no dynamic color (Material You). System bars use `background`.
 - **Flat.** No shadow, elevation, tonal tint (`surfaceTint` transparent), gradient, halo, glow, or blur anywhere. Depth comes only from surface color steps.
 - **Soft and rounded.** Large radii, pill-shaped buttons and tabs, related fields grouped in one card.
 - **Quiet chrome.** One primary action per screen, at the bottom. Secondary information is short, muted, and placed where it does not compete with the title.
-- The brand icon (`docs/assets/icon.svg`, vector drawable in `:core:designsystem`) is shown as is: no background tile, no tint, no effect.
+- The brand icon (`docs/assets/icon.svg`, `ic_maigo` in `:core:designsystem`) is a compass with a faceted 5-point star, tilted 10.5°. It is shown as is: no background tile, no tint, no effect. Launcher: `ic_launcher_foreground` (logo inside the 66dp safe zone of the 108dp canvas) on `background`, plus `ic_launcher_monochrome` for themed icons.
 
 ### Typography
 - Two families (SIL OFL), bundled as variable fonts in `:core:designsystem/src/main/res/font/`. Never use downloadable fonts (they require Google Play Services).
@@ -54,13 +54,13 @@ Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`.
 | `placeholder` | `#5F738C` | placeholders, disabled button text |
 | `primary` | `#5FB0EA` | primary button, focused label, caret, links, progress indicator |
 | `onPrimary` | `#0B1420` | text and spinner on `primary` |
-| `error` | `#FF8F8A` | error text, invalid field label, alert text and icon |
-| `errorSurface` | `#3A1E27` | error alert background |
+| `error` | `#FF8F8A` | error text, invalid field label, alert text and icon, destructive button and destructive text button text |
+| `errorSurface` | `#3A1E27` | error alert background, destructive button background |
 | `warning` | `#F5C77A` | warning icon (unencrypted connection dialog) |
 | `success` | `#6FD3A0` | inline success icon |
 | `scrim` | `#05090F` at 72% | behind dialogs |
 
-- The raw logo blue `#267FB6` lives only in the icon; UI accents use `primary`.
+- The logo (v2, validated 2026-11-28) uses `#3388BB` for the outer ring, star tips and shaded facets, plus `text` (light ring and facets), `primary` (inner ring, grooves, hub dot), `background` (disc) and `surface` (hub). `#3388BB` lives only in the icon; UI accents use `primary`.
 - Never use a raw color outside `MaigoColors`. New hues (offline, live, quality badges) are added here with the mockup that introduces them.
 
 ### Shapes
@@ -85,21 +85,19 @@ Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`.
 ### Components
 - **`MaigoFieldGroup` / `MaigoFieldRow`**: related fields stacked in one `surface` card, 1dp `divider` between rows, label (11sp `label`) above the value inside the row. Focused row: label turns `primary`, `primary` caret. Optional trailing icon button (password visibility, `contentDescription` "Show password" / "Afficher le mot de passe").
 - **`MaigoTabs`**: pill track in `surface`, selected tab in `surfaceHigh` with `text`, others `textSecondary`. Centered under the title. Shown even with a single tab when more options are planned (server type: Subsonic now, Jellyfin later). No subtitle inside a tab (it gets truncated).
-- **`MaigoButton`**: `Primary` (filled `primary`, pill, 50dp), `Text` (no background, `primary` text, used for « Cancel » in dialogs). Disabled primary: `surface` background, `placeholder` text. Busy: spinner (16dp, 2dp stroke, `onPrimary`) + verb label (« Connecting » / « Connexion »), 70% opacity, fields locked.
+- **`MaigoButton`**: `Primary` (`MaigoPrimaryButton`, filled `primary`, pill, 50dp), `Destructive` (`MaigoDestructiveButton`, filled `errorSurface` with `error` text, same sizes, disabled and busy behavior), `Text` (`MaigoTextButton`, no background, `primary` text, used for « Cancel » in dialogs) and destructive text (`MaigoTextButton(destructive = true)`, `error` text). Disabled filled buttons: `surface` background, `placeholder` text. Busy: spinner (16dp, 2dp stroke, in the text color) + verb label (« Connecting » / « Connexion »), 70% opacity, fields locked.
 - **`MaigoAlert`**: full-width block above the content it concerns, `errorSurface` background, `error` text, 16dp alert-circle icon, 16dp radius, 12dp × 14dp padding. For errors not tied to a field (network, certificate, server version, local storage).
 - **Field errors**: invalid rows get an `error` label; the message (12sp `error`) sits 8dp under the card, indented 18dp. Editing a field clears its error.
-- **`MaigoDialog`**: `surface`, 28dp radius, 24dp × 22dp padding, optional centered 26dp icon, centered title and body, actions stacked full width: primary button on top, text button below. Used for confirmations that need an explicit choice (unencrypted HTTP connection, destructive actions).
+- **`MaigoDialog`**: `surface`, 28dp radius, 24dp × 22dp padding, optional centered 26dp icon, centered title and body, actions stacked full width: primary button on top, text button below. Used for confirmations that need an explicit choice (unencrypted HTTP connection, destructive actions). `destructive = true` puts a 44dp `MaigoDestructiveButton` on top instead of the primary button; « Cancel » stays a `primary` text button. The reset dialog has no icon.
 - **Inline success**: centered 13sp `textSecondary` line with a 15dp `success` check-circle, right under the title. Never a success banner.
 - **Secondary note**: 12sp `textSecondary`, centered, pushed to the bottom just above the primary button (12dp gap). Never a floating line between the header and the content.
 - **Key/value card** (read-only info): `surface` card, rows with key in `textSecondary` on the left and value in `text` on the right, 1dp dividers.
 - **Top bar for sub-steps**: back arrow icon button only, no title in the bar; the screen title stays in the content.
+- **Destructive actions** (pattern): never offered first. A destructive action appears only after a retry has failed, as a destructive text button 4dp under the primary button (plus the 48dp touch area), and it always opens a `MaigoDialog` with `destructive = true` before running. Example: « Reset Maigo » on the startup failure screen.
 
-### Deliberate roundings and behaviors
-- Mockup gaps of 10px and 6px (alert icon → text, inline status icon → text, dialog title → body) snap to 8dp; dialog body → buttons is 22dp (mockup 20px); dialog buttons are 4dp apart plus the 48dp touch area of each.
-- Buttons and tabs have a minimum height (50dp, 44dp, pill) so labels survive large font scales; the 48dp touch area is added around them.
-- Pressed feedback is the Material ripple, bounded to the pill or circle shape, on buttons, tabs and icon buttons.
-- The password eye button follows the row: disabled when the row is locked.
-- Dialog content scrolls vertically when it does not fit.
+### Screens
+- **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds the reset sentence and the destructive text button « Reset Maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») always shows « free up some space, then try again » and never offers the reset.
+- **Provisional home** (`ProvisionalHomeScreen`, `:app`): top-level page. Server name as the page title (`displaySmall`, left aligned, 18dp above and below, 4dp inset), then a key/value card: Address (host only), Username, Version (« Navidrome 0.58.0 »). Rows without a value are hidden. Replaced by the real home in a later plan.
 
 ### Deliberate roundings and behaviors
 - Mockup gaps of 10px and 6px (alert icon → text, inline status icon → text, dialog title → body) snap to 8dp; dialog body → buttons is 22dp (mockup 20px); dialog buttons are 4dp apart plus the 48dp touch area of each.
@@ -109,7 +107,7 @@ Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`.
 - Dialog content scrolls vertically when it does not fit.
 
 ### Loading
-- **Cold start**: system splash (Android 12+ API, `core-splashscreen` below): `background` + brand icon, nothing else. Then an identical in-app screen takes over and, only if startup exceeds 400ms, shows an indeterminate bar 32dp under the icon (120dp × 4dp, 2dp radius, no gap, track `surface`, indicator `primary`). The bar never flashes on a normal start.
+- **Cold start**: system splash (Android 12+ API, `core-splashscreen` below; activity theme `Theme.Maigo.Starting`, icon `ic_splash` at 110dp): `background` + brand icon, nothing else. The splash is kept only until the first Compose composition. Then an identical in-app screen (`MaigoStartupLoader`, while `StartupState.Loading`) takes over and, only if startup exceeds 400ms, shows an indeterminate bar 32dp under the icon (120dp × 4dp, 2dp radius, no gap, track `surface`, indicator `primary`). The bar never flashes on a normal start.
 - **Action in progress**: spinner inside the button, never a full-screen loader.
 - Later in-shell content loading uses skeletons in `surface` (defined with the first list mockup).
 

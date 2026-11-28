@@ -56,6 +56,10 @@ android {
             null
         }
 
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     buildTypes {
         release {
             if (releaseSigningConfig != null) {
@@ -81,6 +85,7 @@ dependencies {
     implementation(projects.feature.player)
     implementation(projects.feature.history)
     implementation(projects.feature.radio)
+    implementation(projects.feature.server)
     implementation(projects.feature.settings)
 
     implementation(libs.androidx.activity.compose)
@@ -93,4 +98,21 @@ dependencies {
 
     testImplementation(projects.core.testing)
     testImplementation(libs.konsist)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
+    testRuntimeOnly(libs.junit.vintage.engine)
+}
+
+// Konsist (ArchitectureTest) reads every module's sources at run time: declare them as inputs so the test
+// task is not up to date when another module changes.
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        rootProject.fileTree(rootDir) {
+            include("**/src/main/**/*.kt", "feature/*/build.gradle.kts")
+            exclude("**/build/**", "build-logic/**", ".orchestration/**")
+        }
+    ).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("konsistSources")
 }
