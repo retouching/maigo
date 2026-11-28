@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "ccd66573c2238b49ec0951098ea1940e",
+    "identityHash": "3e086032703f3d4e52bbaf9a4d8afad4",
     "entities": [
       {
         "tableName": "servers",
@@ -64,7 +64,7 @@
       },
       {
         "tableName": "artists",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `name_norm` TEXT NOT NULL, `sort_name` TEXT, `album_count` INTEGER NOT NULL, `starred_at` INTEGER, `cover_art_id` TEXT, `music_brainz_id` TEXT, `roles` TEXT NOT NULL, `sync_generation` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `name_norm` TEXT NOT NULL, `sort_name` TEXT, `album_count` INTEGER NOT NULL, `starred_at` INTEGER, `cover_art_id` TEXT, `music_brainz_id` TEXT, `roles` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -123,8 +123,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "syncGeneration",
-            "columnName": "sync_generation",
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -137,16 +137,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_artists_server_id_sync_generation",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "sync_generation"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_artists_server_id_sync_generation` ON `${TABLE_NAME}` (`server_id`, `sync_generation`)"
-          },
           {
             "name": "index_artists_server_id_name_norm",
             "unique": false,
@@ -184,7 +174,7 @@
       },
       {
         "tableName": "albums",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `name_norm` TEXT NOT NULL, `sort_name` TEXT, `display_artist` TEXT NOT NULL, `display_artist_norm` TEXT NOT NULL, `year` INTEGER, `genre` TEXT, `song_count` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `play_count` INTEGER NOT NULL, `played_at` INTEGER, `created_at` INTEGER, `starred_at` INTEGER, `cover_art_id` TEXT, `music_brainz_id` TEXT, `is_compilation` INTEGER NOT NULL, `sync_generation` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `name_norm` TEXT NOT NULL, `sort_name` TEXT, `display_artist` TEXT NOT NULL, `display_artist_norm` TEXT NOT NULL, `year` INTEGER, `genre` TEXT, `song_count` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `play_count` INTEGER NOT NULL, `played_at` INTEGER, `created_at` INTEGER, `starred_at` INTEGER, `cover_art_id` TEXT, `music_brainz_id` TEXT, `is_compilation` INTEGER NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -287,8 +277,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "syncGeneration",
-            "columnName": "sync_generation",
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -301,16 +291,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_albums_server_id_sync_generation",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "sync_generation"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_sync_generation` ON `${TABLE_NAME}` (`server_id`, `sync_generation`)"
-          },
           {
             "name": "index_albums_server_id_name_norm",
             "unique": false,
@@ -378,7 +358,7 @@
       },
       {
         "tableName": "tracks",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `album_id` TEXT, `title` TEXT NOT NULL, `title_norm` TEXT NOT NULL, `sort_title` TEXT, `display_artist` TEXT NOT NULL, `display_artist_norm` TEXT NOT NULL, `track_number` INTEGER, `disc_number` INTEGER, `year` INTEGER, `genre` TEXT, `duration_ms` INTEGER NOT NULL, `bit_rate` INTEGER, `suffix` TEXT, `content_type` TEXT, `size_bytes` INTEGER, `play_count` INTEGER NOT NULL, `played_at` INTEGER, `starred_at` INTEGER, `cover_art_id` TEXT, `replay_gain_track_db` REAL, `replay_gain_album_db` REAL, `replay_gain_track_peak` REAL, `replay_gain_album_peak` REAL, `music_brainz_id` TEXT, `created_at` INTEGER, `sync_generation` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `album_id` TEXT, `title` TEXT NOT NULL, `title_norm` TEXT NOT NULL, `sort_title` TEXT, `display_artist` TEXT NOT NULL, `display_artist_norm` TEXT NOT NULL, `track_number` INTEGER, `disc_number` INTEGER, `year` INTEGER, `genre` TEXT, `duration_ms` INTEGER NOT NULL, `bit_rate` INTEGER, `suffix` TEXT, `content_type` TEXT, `size_bytes` INTEGER, `play_count` INTEGER NOT NULL, `played_at` INTEGER, `starred_at` INTEGER, `cover_art_id` TEXT, `replay_gain_track_db` REAL, `replay_gain_album_db` REAL, `replay_gain_track_peak` REAL, `replay_gain_album_peak` REAL, `music_brainz_id` TEXT, `created_at` INTEGER, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -524,8 +504,8 @@
             "affinity": "INTEGER"
           },
           {
-            "fieldPath": "syncGeneration",
-            "columnName": "sync_generation",
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -538,16 +518,6 @@
           ]
         },
         "indices": [
-          {
-            "name": "index_tracks_server_id_sync_generation",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "sync_generation"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_sync_generation` ON `${TABLE_NAME}` (`server_id`, `sync_generation`)"
-          },
           {
             "name": "index_tracks_server_id_album_id",
             "unique": false,
@@ -765,7 +735,7 @@
       },
       {
         "tableName": "genres",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `sync_generation` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -778,12 +748,6 @@
             "columnName": "id",
             "affinity": "TEXT",
             "notNull": true
-          },
-          {
-            "fieldPath": "syncGeneration",
-            "columnName": "sync_generation",
-            "affinity": "INTEGER",
-            "notNull": true
           }
         ],
         "primaryKey": {
@@ -793,18 +757,6 @@
             "id"
           ]
         },
-        "indices": [
-          {
-            "name": "index_genres_server_id_sync_generation",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "sync_generation"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_genres_server_id_sync_generation` ON `${TABLE_NAME}` (`server_id`, `sync_generation`)"
-          }
-        ],
         "foreignKeys": [
           {
             "table": "servers",
@@ -935,7 +887,7 @@
       },
       {
         "tableName": "playlists",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `owner_name` TEXT, `is_public` INTEGER NOT NULL, `song_count` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `changed_at` INTEGER, `cover_art_id` TEXT, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, `owner_name` TEXT, `is_public` INTEGER NOT NULL, `song_count` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `changed_at` INTEGER, `cover_art_id` TEXT, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -987,6 +939,12 @@
             "fieldPath": "coverArtId",
             "columnName": "cover_art_id",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -1087,8 +1045,8 @@
         ]
       },
       {
-        "tableName": "sync_state",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `last_full_sync_at` INTEGER, `last_scan` INTEGER, `server_version` TEXT, `extensions_hash` TEXT, `full_sync_generation` INTEGER NOT NULL, `album_fallback` INTEGER NOT NULL, `full_sync_complete` INTEGER NOT NULL, PRIMARY KEY(`server_id`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "tableName": "home_lists",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `list` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, PRIMARY KEY(`server_id`, `list`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "serverId",
@@ -1097,40 +1055,14 @@
             "notNull": true
           },
           {
-            "fieldPath": "lastFullSyncAt",
-            "columnName": "last_full_sync_at",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "lastScan",
-            "columnName": "last_scan",
-            "affinity": "INTEGER"
-          },
-          {
-            "fieldPath": "serverVersion",
-            "columnName": "server_version",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "extensionsHash",
-            "columnName": "extensions_hash",
-            "affinity": "TEXT"
-          },
-          {
-            "fieldPath": "fullSyncGeneration",
-            "columnName": "full_sync_generation",
-            "affinity": "INTEGER",
+            "fieldPath": "list",
+            "columnName": "list",
+            "affinity": "TEXT",
             "notNull": true
           },
           {
-            "fieldPath": "albumFallback",
-            "columnName": "album_fallback",
-            "affinity": "INTEGER",
-            "notNull": true
-          },
-          {
-            "fieldPath": "fullSyncComplete",
-            "columnName": "full_sync_complete",
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -1138,9 +1070,73 @@
         "primaryKey": {
           "autoGenerate": false,
           "columnNames": [
-            "server_id"
+            "server_id",
+            "list"
           ]
         },
+        "foreignKeys": [
+          {
+            "table": "servers",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "server_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "home_list_entries",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`server_id` TEXT NOT NULL, `list` TEXT NOT NULL, `position` INTEGER NOT NULL, `album_id` TEXT NOT NULL, PRIMARY KEY(`server_id`, `list`, `position`), FOREIGN KEY(`server_id`) REFERENCES `servers`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "serverId",
+            "columnName": "server_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "list",
+            "columnName": "list",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "albumId",
+            "columnName": "album_id",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "server_id",
+            "list",
+            "position"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_home_list_entries_server_id_album_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "album_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_home_list_entries_server_id_album_id` ON `${TABLE_NAME}` (`server_id`, `album_id`)"
+          }
+        ],
         "foreignKeys": [
           {
             "table": "servers",
@@ -1158,7 +1154,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ccd66573c2238b49ec0951098ea1940e')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '3e086032703f3d4e52bbaf9a4d8afad4')"
     ]
   }
 }

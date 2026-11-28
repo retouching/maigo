@@ -13,8 +13,8 @@ import party.maigo.music.core.common.text.SearchNormalizer
  * Each `*_fts` table is an external-content index (`content='tracks'`, ...) over the `*_norm` columns, with the
  * `trigram` tokenizer (accents are removed in Kotlin by `SearchNormalizer`). Triggers on the catalog tables keep
  * it in step with every insert, update and delete, including `@Upsert` updates (the row keeps its rowid), the
- * generation sweep and the cascade from a deleted server. The explicit-refresh alternative would need every
- * writer to remember the index, and a missed path leaves stale rows that external content cannot detect.
+ * cascade from a deleted server. The explicit-refresh alternative would need every writer to remember the
+ * index, and a missed path leaves stale rows that external content cannot detect.
  *
  * On every open the tables and triggers are created if missing, and an index with no entry while its table has
  * rows is rebuilt. That covers the first open after the 1 to 2 migration and any database rebuilt after a reset.

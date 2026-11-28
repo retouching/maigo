@@ -1,0 +1,371 @@
+package party.maigo.music.core.database
+
+import androidx.room.Room
+import app.cash.turbine.test
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import party.maigo.music.core.database.dao.HolderHomeDao
+import party.maigo.music.core.database.dao.HomeDao
+import party.maigo.music.core.database.dao.HomeListWrite
+import party.maigo.music.core.database.dao.HomeStarredWrite
+import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.ArtistEntity
+import party.maigo.music.core.database.entity.HomeListEntity
+import party.maigo.music.core.database.entity.HomeListEntryEntity
+import party.maigo.music.core.database.entity.HomeListType
+import party.maigo.music.core.database.entity.PlaylistEntity
+import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.TrackEntity
+
+@RunWith(RobolectricTestRunner::class)
+class HomeDaoTest {
+    private lateinit var database: MaigoDatabase
+    private lateinit var dao: HomeDao
+
+    @Before
+    fun setUp() = runTest {
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MaigoDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        dao = database.homeDao()
+        database.serverDao().insert(server("a"))
+        database.serverDao().insert(server("b"))
+    }
+
+    @After
+    fun tearDown() = database.close()
+
+    private fun server(id: String) = ServerEntity(id, "OPEN_SUBSONIC", id, "navidrome", "0.58.0", "1.16.1", true, 1L)
+
+    private fun album(server: String, id: String, starred: Long? = null) = AlbumEntity(
+        serverId = server, id = id, name = "Album $id", nameNorm = "album $id", sortName = null,
+        displayArtist = "Artist", displayArtistNorm = "artist", year = 2020, genre = null, songCount = 1,
+        durationMs = 1000, playCount = 0, playedAt = null, createdAt = 1, starredAt = starred, coverArtId = null,
+        musicBrainzId = null, isCompilation = false, fetchedAt = 1
+    )
+
+    private fun artist(server: String, id: String, starred: Long? = null) = ArtistEntity(
+        serverId = server, id = id, name = "Artist $id", nameNorm = "artist $id", sortName = null, albumCount = 1,
+        starredAt = starred, coverArtId = null, musicBrainzId = null, roles = "albumartist", fetchedAt = 1
+    )
+
+    private fun track(server: String, id: String, starred: Long? = null) = TrackEntity(
+        serverId = server, id = id, albumId = "al", title = "Track $id", titleNorm = "track $id", sortTitle = null,
+        displayArtist = "Artist", displayArtistNorm = "artist", trackNumber = 1, discNumber = null, year = null,
+        genre = null, durationMs = 1000, bitRate = 320, suffix = "mp3", contentType = "audio/mpeg", sizeBytes = 10,
+        playCount = 0, playedAt = null, starredAt = starred, coverArtId = null, replayGainTrackDb = null,
+        replayGainAlbumDb = null, replayGainTrackPeak = null, replayGainAlbumPeak = null, musicBrainzId = null,
+        createdAt = 1, fetchedAt = 1
+    )
+
+    private fun playlist(server: String, id: String, changedAt: Long?) = PlaylistEntity(
+        serverId = server, id = id, name = "Playlist $id", ownerName = null, isPublic = false, songCount = 2,
+        durationMs = 5000, changedAt = changedAt, coverArtId = null, fetchedAt = 1
+    )
+
+    private fun entries(server: String, list: String, vararg ids: String) =
+        ids.mapIndexed { index, id -> HomeListEntryEntity(server, list, index, id) }
+
+    private suspend fun replace(server: String, list: String, fetchedAt: Long, vararg ids: String) =
+        dao.replaceList(server, list, fetchedAt, ids.map { album(server, it) }, entries(server, list, *ids))
+
+    @Test
+    fun `a list is read back in position order, not id order`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "z", "m", "a1")
+
+        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("z", "m", "a1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the limit keeps the first positions`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
+
+        dao.observeListAlbums("a", HomeListType.RECENT, 2).test {
+            assertEquals(listOf("x1", "x2"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replacing a list drops the old entries and updates its fetch time`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
+        replace("a", HomeListType.RECENT, 20, "x3", "x4")
+
+        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("x3", "x4"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeLists("a").test {
+            assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 20)), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `replacing one list leaves the other lists alone`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1")
+        replace("a", HomeListType.NEWEST, 11, "n1", "n2")
+        replace("a", HomeListType.RECENT, 12, "x2")
+
+        dao.observeListAlbums("a", HomeListType.NEWEST, 10).test {
+            assertEquals(listOf("n1", "n2"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeLists("a").test {
+            assertEquals(
+                listOf(HomeListEntity("a", HomeListType.NEWEST, 11), HomeListEntity("a", HomeListType.RECENT, 12)),
+                awaitItem().sortedBy { it.list }
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `servers are isolated`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1")
+        replace("b", HomeListType.RECENT, 11, "y1", "y2")
+
+        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("x1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeLists("b").test {
+            assertEquals(listOf(HomeListEntity("b", HomeListType.RECENT, 11)), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `deleting a server removes its lists and entries`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1")
+        replace("b", HomeListType.RECENT, 10, "y1")
+
+        database.openHelper.writableDatabase.execSQL("DELETE FROM servers WHERE id = 'a'")
+
+        dao.observeLists("a").test {
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeListAlbums("b", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("y1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        val remaining = database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM home_list_entries").use {
+            it.moveToFirst()
+            it.getInt(0)
+        }
+        assertEquals(1, remaining)
+    }
+
+    @Test
+    fun `recent playlists are sorted by change time then id and limited`() = runTest {
+        dao.writeHome(
+            serverId = "a",
+            fetchedAt = 5,
+            lists = emptyList(),
+            playlists = listOf(
+                playlist("a", "p2", 10),
+                playlist("a", "p1", 10),
+                playlist("a", "p3", 30),
+                playlist("a", "p0", null)
+            ),
+            starred = HomeStarredWrite(emptyList(), emptyList(), emptyList())
+        )
+
+        dao.observeRecentPlaylists("a", 3).test {
+            assertEquals(listOf("p3", "p1", "p2"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `writeHome writes lists, playlists and favorites in one go`() = runTest {
+        dao.writeHome(
+            serverId = "a",
+            fetchedAt = 5,
+            lists = listOf(
+                HomeListWrite(HomeListType.RECENT, listOf(album("a", "x1")), entries("a", HomeListType.RECENT, "x1"))
+            ),
+            playlists = listOf(playlist("a", "p1", 1)),
+            starred = HomeStarredWrite(
+                artists = listOf(artist("a", "r1", 7)),
+                albums = listOf(album("a", "x2", 7)),
+                tracks = listOf(track("a", "t1", 7), track("a", "t2", 7))
+            )
+        )
+
+        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("x1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeStarredTrackCount("a").test {
+            assertEquals(2, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
+        assertEquals(listOf("x1", "x2"), database.catalogDao().getAlbums("a").map { it.id })
+        assertEquals(7L, database.catalogDao().getArtists("a").single().starredAt)
+    }
+
+    @Test
+    fun `writeHome clears a removed favorite and deletes missing playlists`() = runTest {
+        dao.writeHome(
+            "a",
+            5,
+            emptyList(),
+            listOf(playlist("a", "p1", 1), playlist("a", "p2", 2)),
+            HomeStarredWrite(
+                listOf(artist("a", "r1", 7)),
+                listOf(album("a", "x1", 7)),
+                listOf(track("a", "t1", 7), track("a", "t2", 7))
+            )
+        )
+        dao.writeHome(
+            "a",
+            6,
+            emptyList(),
+            listOf(playlist("a", "p2", 2)),
+            HomeStarredWrite(emptyList(), emptyList(), listOf(track("a", "t2", 8)))
+        )
+
+        val catalog = database.catalogDao()
+        assertNull(catalog.getTracks("a").single { it.id == "t1" }.starredAt)
+        assertEquals(8L, catalog.getTracks("a").single { it.id == "t2" }.starredAt)
+        assertNull(catalog.getArtists("a").single().starredAt)
+        assertNull(catalog.getAlbums("a").single().starredAt)
+        assertEquals(listOf("p2"), database.playlistDao().getPlaylists("a").map { it.id })
+        dao.observeStarredTrackCount("a").test {
+            assertEquals(1, awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `writeHome with no playlists removes the playlists of that server only`() = runTest {
+        dao.writeHome(
+            "a",
+            5,
+            emptyList(),
+            listOf(playlist("a", "p1", 1)),
+            HomeStarredWrite(emptyList(), emptyList(), emptyList())
+        )
+        dao.writeHome(
+            "b",
+            5,
+            emptyList(),
+            listOf(playlist("b", "p1", 1)),
+            HomeStarredWrite(emptyList(), emptyList(), emptyList())
+        )
+
+        dao.writeHome("a", 6, emptyList(), emptyList(), HomeStarredWrite(emptyList(), emptyList(), emptyList()))
+
+        assertTrue(database.playlistDao().getPlaylists("a").isEmpty())
+        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("b").map { it.id })
+    }
+
+    @Test
+    fun `a failing writeHome leaves favorites, playlists and lists unchanged`() = runTest {
+        dao.writeHome(
+            "a",
+            5,
+            listOf(
+                HomeListWrite(HomeListType.RECENT, listOf(album("a", "x1")), entries("a", HomeListType.RECENT, "x1"))
+            ),
+            listOf(playlist("a", "p1", 1)),
+            HomeStarredWrite(emptyList(), emptyList(), listOf(track("a", "t1", 7)))
+        )
+
+        try {
+            dao.writeHome(
+                "a",
+                6,
+                listOf(
+                    HomeListWrite(
+                        HomeListType.RECENT,
+                        listOf(album("a", "x2")),
+                        entries("unknown", HomeListType.RECENT, "x2")
+                    )
+                ),
+                listOf(playlist("a", "p2", 2)),
+                HomeStarredWrite(emptyList(), emptyList(), emptyList())
+            )
+            fail("the foreign key violation must fail the write")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // expected: the whole transaction rolls back
+        }
+
+        assertEquals(7L, database.catalogDao().getTracks("a").single().starredAt)
+        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
+        assertEquals(listOf("x1"), database.catalogDao().getAlbums("a").map { it.id })
+        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
+            assertEquals(listOf("x1"), awaitItem().map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+        dao.observeLists("a").test {
+            assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 5)), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `clearStarred touches only the given server`() = runTest {
+        database.catalogDao().upsertTracks(listOf(track("a", "t1", 7), track("b", "t1", 7)))
+        database.catalogDao().upsertAlbums(listOf(album("a", "x1", 7), album("b", "x1", 7)))
+        database.catalogDao().upsertArtists(listOf(artist("a", "r1", 7), artist("b", "r1", 7)))
+
+        dao.clearStarred("a")
+
+        assertNull(database.catalogDao().getTracks("a").single().starredAt)
+        assertNotNull(database.catalogDao().getTracks("b").single().starredAt)
+        assertNotNull(database.catalogDao().getAlbums("b").single().starredAt)
+        assertNotNull(database.catalogDao().getArtists("b").single().starredAt)
+        assertNull(database.catalogDao().getAlbums("a").single().starredAt)
+    }
+
+    @Test
+    fun `the holder delegate reaches the database and flows follow a rebuild`() = runTest {
+        val context = RuntimeEnvironment.getApplication()
+        val name = "holder-home-test.db"
+        context.deleteDatabase(name)
+        val holder = MaigoDatabaseHolder(context.getDatabasePath(name)) {
+            Room.databaseBuilder(context, MaigoDatabase::class.java, name).allowMainThreadQueries().build()
+        }
+        holder.database.serverDao().insert(server("a"))
+        val holderDao = HolderHomeDao(holder)
+        holderDao.replaceList(
+            "a",
+            HomeListType.RECENT,
+            1,
+            listOf(album("a", "x1")),
+            entries("a", HomeListType.RECENT, "x1")
+        )
+        holderDao.writeHome(
+            "a",
+            2,
+            emptyList(),
+            listOf(playlist("a", "p1", 1)),
+            HomeStarredWrite(emptyList(), emptyList(), emptyList())
+        )
+
+        holderDao.observeListAlbums("a", HomeListType.RECENT, 5).test {
+            assertEquals(listOf("x1"), awaitItem().map { it.id })
+            holder.closeAndDeleteFiles()
+            assertTrue(awaitItem().isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+        holder.close()
+    }
+}

@@ -119,7 +119,7 @@ class EncryptedDatabaseTest {
         genre = null, durationMs = 1000, bitRate = null, suffix = null, contentType = null, sizeBytes = null,
         playCount = 0, playedAt = null, starredAt = null, coverArtId = null, replayGainTrackDb = null,
         replayGainAlbumDb = null, replayGainTrackPeak = null, replayGainAlbumPeak = null, musicBrainzId = null,
-        createdAt = null, syncGeneration = 1
+        createdAt = null, fetchedAt = 1
     )
 
     @Test

@@ -16,12 +16,11 @@ private val STATEMENTS = listOf(
             cover_art_id TEXT,
             music_brainz_id TEXT,
             roles TEXT NOT NULL,
-            sync_generation INTEGER NOT NULL,
+            fetched_at INTEGER NOT NULL,
             PRIMARY KEY(server_id, id),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
     """.trimIndent(),
-    "CREATE INDEX IF NOT EXISTS index_artists_server_id_sync_generation ON artists (server_id, sync_generation)",
     "CREATE INDEX IF NOT EXISTS index_artists_server_id_name_norm ON artists (server_id, name_norm)",
     "CREATE INDEX IF NOT EXISTS index_artists_server_id_starred_at ON artists (server_id, starred_at)",
     """
@@ -44,12 +43,11 @@ private val STATEMENTS = listOf(
             cover_art_id TEXT,
             music_brainz_id TEXT,
             is_compilation INTEGER NOT NULL,
-            sync_generation INTEGER NOT NULL,
+            fetched_at INTEGER NOT NULL,
             PRIMARY KEY(server_id, id),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
     """.trimIndent(),
-    "CREATE INDEX IF NOT EXISTS index_albums_server_id_sync_generation ON albums (server_id, sync_generation)",
     "CREATE INDEX IF NOT EXISTS index_albums_server_id_name_norm ON albums (server_id, name_norm)",
     "CREATE INDEX IF NOT EXISTS index_albums_server_id_starred_at ON albums (server_id, starred_at)",
     "CREATE INDEX IF NOT EXISTS index_albums_server_id_created_at ON albums (server_id, created_at)",
@@ -84,12 +82,11 @@ private val STATEMENTS = listOf(
             replay_gain_album_peak REAL,
             music_brainz_id TEXT,
             created_at INTEGER,
-            sync_generation INTEGER NOT NULL,
+            fetched_at INTEGER NOT NULL,
             PRIMARY KEY(server_id, id),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
     """.trimIndent(),
-    "CREATE INDEX IF NOT EXISTS index_tracks_server_id_sync_generation ON tracks (server_id, sync_generation)",
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_album_id ON tracks (server_id, album_id)",
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_title_norm ON tracks (server_id, title_norm)",
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_starred_at ON tracks (server_id, starred_at)",
@@ -124,12 +121,10 @@ private val STATEMENTS = listOf(
         CREATE TABLE IF NOT EXISTS genres (
             server_id TEXT NOT NULL,
             id TEXT NOT NULL,
-            sync_generation INTEGER NOT NULL,
             PRIMARY KEY(server_id, id),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
     """.trimIndent(),
-    "CREATE INDEX IF NOT EXISTS index_genres_server_id_sync_generation ON genres (server_id, sync_generation)",
     """
         CREATE TABLE IF NOT EXISTS track_genres (
             server_id TEXT NOT NULL,
@@ -161,6 +156,7 @@ private val STATEMENTS = listOf(
             duration_ms INTEGER NOT NULL,
             changed_at INTEGER,
             cover_art_id TEXT,
+            fetched_at INTEGER NOT NULL,
             PRIMARY KEY(server_id, id),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
@@ -178,25 +174,31 @@ private val STATEMENTS = listOf(
     """.trimIndent(),
     "CREATE INDEX IF NOT EXISTS index_playlist_tracks_server_id_track_id ON playlist_tracks (server_id, track_id)",
     """
-        CREATE TABLE IF NOT EXISTS sync_state (
+        CREATE TABLE IF NOT EXISTS home_lists (
             server_id TEXT NOT NULL,
-            last_full_sync_at INTEGER,
-            last_scan INTEGER,
-            server_version TEXT,
-            extensions_hash TEXT,
-            full_sync_generation INTEGER NOT NULL,
-            album_fallback INTEGER NOT NULL,
-            full_sync_complete INTEGER NOT NULL,
-            PRIMARY KEY(server_id),
+            list TEXT NOT NULL,
+            fetched_at INTEGER NOT NULL,
+            PRIMARY KEY(server_id, list),
             FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
         )
-    """.trimIndent()
+    """.trimIndent(),
+    """
+        CREATE TABLE IF NOT EXISTS home_list_entries (
+            server_id TEXT NOT NULL,
+            list TEXT NOT NULL,
+            position INTEGER NOT NULL,
+            album_id TEXT NOT NULL,
+            PRIMARY KEY(server_id, list, position),
+            FOREIGN KEY(server_id) REFERENCES servers(id) ON UPDATE NO ACTION ON DELETE CASCADE
+        )
+    """.trimIndent(),
+    "CREATE INDEX IF NOT EXISTS index_home_list_entries_server_id_album_id ON home_list_entries (server_id, album_id)"
 )
 
 /**
- * Adds the library catalog: artists, albums, tracks, their artist and genre links, playlists and the per-server
- * sync state. The statements match the exported `2.json` schema. FTS5 search tables are not part of the Room
- * schema: a production database callback creates them on open.
+ * Adds the library catalog: artists, albums, tracks, their artist and genre links, playlists and the home lists.
+ * The statements match the exported `2.json` schema. FTS5 search tables are not part of the Room schema: a
+ * production database callback creates them on open.
  */
 val MIGRATION_1_2: Migration = object : Migration(1, 2) {
     override fun migrate(db: SupportSQLiteDatabase) {

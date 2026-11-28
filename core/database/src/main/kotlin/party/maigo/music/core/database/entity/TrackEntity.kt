@@ -21,7 +21,6 @@ import androidx.room.Index
         )
     ],
     indices = [
-        Index(value = ["server_id", "sync_generation"]),
         Index(value = ["server_id", "album_id"]),
         Index(value = ["server_id", "title_norm"]),
         Index(value = ["server_id", "starred_at"]),
@@ -58,5 +57,5 @@ data class TrackEntity(
     @ColumnInfo(name = "replay_gain_album_peak") val replayGainAlbumPeak: Double?,
     @ColumnInfo(name = "music_brainz_id") val musicBrainzId: String?,
     @ColumnInfo(name = "created_at") val createdAt: Long?,
-    @ColumnInfo(name = "sync_generation") val syncGeneration: Long
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
 )

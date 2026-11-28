@@ -30,7 +30,8 @@ data class PlaylistEntity(
     @ColumnInfo(name = "song_count") val songCount: Int,
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
     @ColumnInfo(name = "changed_at") val changedAt: Long?,
-    @ColumnInfo(name = "cover_art_id") val coverArtId: String?
+    @ColumnInfo(name = "cover_art_id") val coverArtId: String?,
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
 )
 
 /** One entry of a playlist, in order. Removed with its playlist. */

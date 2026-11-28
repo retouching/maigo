@@ -18,14 +18,14 @@ import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.PassphraseOpenHelperFactory
 import party.maigo.music.core.database.dao.CatalogDao
 import party.maigo.music.core.database.dao.HolderCatalogDao
+import party.maigo.music.core.database.dao.HolderHomeDao
 import party.maigo.music.core.database.dao.HolderPlaylistDao
 import party.maigo.music.core.database.dao.HolderSearchDao
 import party.maigo.music.core.database.dao.HolderServerDao
-import party.maigo.music.core.database.dao.HolderSyncStateDao
+import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.PlaylistDao
 import party.maigo.music.core.database.dao.SearchDao
 import party.maigo.music.core.database.dao.ServerDao
-import party.maigo.music.core.database.dao.SyncStateDao
 import party.maigo.music.core.database.migrations.MIGRATION_1_2
 import party.maigo.music.core.database.search.SearchIndexCallback
 
@@ -67,7 +67,7 @@ object DatabaseModule {
 
     @Provides
     @Singleton
-    fun provideSyncStateDao(holder: MaigoDatabaseHolder): SyncStateDao = HolderSyncStateDao(holder)
+    fun provideHomeDao(holder: MaigoDatabaseHolder): HomeDao = HolderHomeDao(holder)
 
     @Provides
     @Singleton

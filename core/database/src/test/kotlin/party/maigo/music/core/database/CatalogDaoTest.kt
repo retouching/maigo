@@ -14,7 +14,6 @@ import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.database.dao.CatalogDao
 import party.maigo.music.core.database.dao.HolderCatalogDao
 import party.maigo.music.core.database.dao.HolderPlaylistDao
-import party.maigo.music.core.database.dao.HolderSyncStateDao
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
@@ -23,7 +22,6 @@ import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.PlaylistTrackEntity
 import party.maigo.music.core.database.entity.ServerEntity
-import party.maigo.music.core.database.entity.SyncStateEntity
 import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.database.entity.TrackGenreEntity
@@ -49,25 +47,25 @@ class CatalogDaoTest {
 
     private fun server(id: String) = ServerEntity(id, "OPEN_SUBSONIC", id, "navidrome", "0.58.0", "1.16.1", true, 1L)
 
-    private fun artist(server: String, id: String, generation: Long, starred: Long? = null) = ArtistEntity(
+    private fun artist(server: String, id: String, fetchedAt: Long, starred: Long? = null) = ArtistEntity(
         serverId = server, id = id, name = "Artist $id", nameNorm = "artist $id", sortName = null, albumCount = 1,
-        starredAt = starred, coverArtId = null, musicBrainzId = null, roles = "albumartist", syncGeneration = generation
+        starredAt = starred, coverArtId = null, musicBrainzId = null, roles = "albumartist", fetchedAt = fetchedAt
     )
 
-    private fun album(server: String, id: String, generation: Long, starred: Long? = null) = AlbumEntity(
+    private fun album(server: String, id: String, fetchedAt: Long, starred: Long? = null) = AlbumEntity(
         serverId = server, id = id, name = "Album $id", nameNorm = "album $id", sortName = null,
         displayArtist = "Artist", displayArtistNorm = "artist", year = 2020, genre = null, songCount = 1,
         durationMs = 1000, playCount = 0, playedAt = null, createdAt = 1, starredAt = starred, coverArtId = null,
-        musicBrainzId = null, isCompilation = false, syncGeneration = generation
+        musicBrainzId = null, isCompilation = false, fetchedAt = fetchedAt
     )
 
-    private fun track(server: String, id: String, generation: Long, starred: Long? = null) = TrackEntity(
+    private fun track(server: String, id: String, fetchedAt: Long, starred: Long? = null) = TrackEntity(
         serverId = server, id = id, albumId = "al", title = "Track $id", titleNorm = "track $id", sortTitle = null,
         displayArtist = "Artist", displayArtistNorm = "artist", trackNumber = 1, discNumber = null, year = null,
         genre = null, durationMs = 1000, bitRate = 320, suffix = "mp3", contentType = "audio/mpeg", sizeBytes = 10,
         playCount = 0, playedAt = null, starredAt = starred, coverArtId = null, replayGainTrackDb = null,
         replayGainAlbumDb = null, replayGainTrackPeak = null, replayGainAlbumPeak = null, musicBrainzId = null,
-        createdAt = 1, syncGeneration = generation
+        createdAt = 1, fetchedAt = fetchedAt
     )
 
     private fun trackArtist(server: String, owner: String, artist: String, position: Int = 0) =
@@ -89,14 +87,14 @@ class CatalogDaoTest {
     }
 
     @Test
-    fun `upserting an existing id updates its row and its generation`() = runTest {
+    fun `upserting an existing id updates its row and its fetch time`() = runTest {
         dao.upsertTracks(listOf(track("a", "t1", 1)))
         dao.upsertTracks(listOf(track("a", "t1", 2).copy(title = "New")))
 
         val rows = dao.getTracks("a")
         assertEquals(1, rows.size)
         assertEquals("New", rows.single().title)
-        assertEquals(2L, rows.single().syncGeneration)
+        assertEquals(2L, rows.single().fetchedAt)
     }
 
     @Test
@@ -139,98 +137,11 @@ class CatalogDaoTest {
     }
 
     @Test
-    fun `sweep deletes only older generations of the given server`() = runTest {
-        for (server in listOf("a", "b")) {
-            dao.upsertTracks(listOf(track(server, "old", 1), track(server, "new", 2)))
-            dao.upsertAlbums(listOf(album(server, "old", 1), album(server, "new", 2)))
-            dao.upsertArtists(listOf(artist(server, "old", 1), artist(server, "new", 2)))
-            dao.upsertGenres(listOf(GenreEntity(server, "Old", 1), GenreEntity(server, "New", 2)))
-        }
-
-        dao.sweep("a", 2)
-
-        assertEquals(listOf("new"), dao.getTracks("a").map { it.id })
-        assertEquals(listOf("new"), dao.getAlbums("a").map { it.id })
-        assertEquals(listOf("new"), dao.getArtists("a").map { it.id })
-        assertEquals(listOf("New"), dao.getGenres("a").map { it.id })
-        assertEquals(listOf("new", "old"), dao.getTracks("b").map { it.id })
-        assertEquals(2, dao.getAlbums("b").size)
-        assertEquals(2, dao.getArtists("b").size)
-        assertEquals(2, dao.getGenres("b").size)
-    }
-
-    @Test
-    fun `sweep with the current generation deletes nothing`() = runTest {
-        dao.upsertTracks(listOf(track("a", "t1", 1)))
-        dao.upsertAlbums(listOf(album("a", "al1", 1)))
-        dao.upsertArtists(listOf(artist("a", "r1", 1)))
-        dao.upsertGenres(listOf(GenreEntity("a", "Rock", 1)))
-        dao.replaceTrackLinks(
-            "a",
-            listOf("t1"),
-            listOf(trackArtist("a", "t1", "r1")),
-            listOf(TrackGenreEntity("a", "t1", "Rock"))
-        )
-        dao.replaceAlbumLinks(
-            "a",
-            listOf("al1"),
-            listOf(AlbumArtistEntity("a", "al1", "r1", "album_artist", 0)),
-            listOf(AlbumGenreEntity("a", "al1", "Rock"))
-        )
-
-        dao.sweep("a", 1)
-
-        assertEquals(1, dao.getTracks("a").size)
-        assertEquals(1, dao.getAlbums("a").size)
-        assertEquals(1, dao.getArtists("a").size)
-        assertEquals(1, dao.getGenres("a").size)
-        assertEquals(1, dao.getTrackArtists("a").size)
-        assertEquals(1, dao.getTrackGenres("a").size)
-        assertEquals(1, dao.getAlbumArtists("a").size)
-        assertEquals(1, dao.getAlbumGenres("a").size)
-
-        dao.sweep("a", 2)
-
-        assertTrue(dao.getTracks("a").isEmpty())
-        assertTrue(dao.getTrackArtists("a").isEmpty())
-    }
-
-    @Test
-    fun `sweep clears the links of the deleted owners and keeps the others`() = runTest {
-        dao.upsertTracks(listOf(track("a", "old", 1), track("a", "new", 2)))
-        dao.upsertAlbums(listOf(album("a", "old", 1), album("a", "new", 2)))
-        dao.replaceTrackLinks(
-            "a",
-            listOf("old", "new"),
-            listOf(trackArtist("a", "old", "r1"), trackArtist("a", "new", "r1")),
-            listOf(TrackGenreEntity("a", "old", "Rock"), TrackGenreEntity("a", "new", "Rock"))
-        )
-        dao.replaceAlbumLinks(
-            "a",
-            listOf("old", "new"),
-            listOf(
-                AlbumArtistEntity("a", "old", "r1", "album_artist", 0),
-                AlbumArtistEntity("a", "new", "r1", "album_artist", 0)
-            ),
-            listOf(AlbumGenreEntity("a", "old", "Rock"), AlbumGenreEntity("a", "new", "Rock"))
-        )
-        dao.replaceTrackLinks("b", listOf("old"), listOf(trackArtist("b", "old", "r1")), emptyList())
-
-        dao.sweep("a", 2)
-
-        assertEquals(listOf("new"), dao.getTrackArtists("a").map { it.ownerId })
-        assertEquals(listOf("new"), dao.getTrackGenres("a").map { it.ownerId })
-        assertEquals(listOf("new"), dao.getAlbumArtists("a").map { it.ownerId })
-        assertEquals(listOf("new"), dao.getAlbumGenres("a").map { it.ownerId })
-        assertEquals(1, dao.getTrackArtists("b").size)
-    }
-
-    @Test
     fun `deleting a server removes its whole catalog`() = runTest {
         dao.upsertTracks(listOf(track("a", "t1", 1), track("b", "t1", 1)))
         dao.upsertAlbums(listOf(album("a", "al1", 1)))
         dao.upsertArtists(listOf(artist("a", "r1", 1)))
-        dao.upsertGenres(listOf(GenreEntity("a", "Rock", 1)))
+        dao.upsertGenres(listOf(GenreEntity("a", "Rock")))
         dao.replaceTrackLinks(
             "a",
             listOf("t1"),
@@ -238,7 +149,6 @@ class CatalogDaoTest {
             listOf(TrackGenreEntity("a", "t1", "Rock"))
         )
         database.playlistDao().replacePlaylist(playlist("a", "p1"), listOf(PlaylistTrackEntity("a", "p1", 0, "t1")))
-        database.syncStateDao().upsert(syncState("a"))
 
         database.openHelper.writableDatabase.execSQL("DELETE FROM servers WHERE id = 'a'")
 
@@ -250,7 +160,6 @@ class CatalogDaoTest {
         assertTrue(dao.getTrackGenres("a").isEmpty())
         assertTrue(database.playlistDao().getPlaylists("a").isEmpty())
         assertTrue(database.playlistDao().getTracks("a", "p1").isEmpty())
-        assertEquals(null, database.syncStateDao().get("a"))
         assertEquals(1, dao.getTracks("b").size)
     }
 
@@ -293,10 +202,8 @@ class CatalogDaoTest {
 
     private fun playlist(server: String, id: String) = PlaylistEntity(
         serverId = server, id = id, name = "Playlist $id", ownerName = "owner", isPublic = false, songCount = 2,
-        durationMs = 5000, changedAt = 3, coverArtId = null
+        durationMs = 5000, changedAt = 3, coverArtId = null, fetchedAt = 1
     )
-
-    private fun syncState(server: String) = SyncStateEntity(server, 1, 2, "0.58.0", "hash", 3, false, true)
 
     @Test
     fun `playlists replace their entries and delete the missing ones`() = runTest {
@@ -323,20 +230,7 @@ class CatalogDaoTest {
     }
 
     @Test
-    fun `sync state is read back and overwritten`() = runTest {
-        val states = database.syncStateDao()
-        assertEquals(null, states.get("a"))
-
-        states.upsert(syncState("a"))
-        assertEquals(syncState("a"), states.get("a"))
-
-        states.upsert(syncState("a").copy(fullSyncGeneration = 4, fullSyncComplete = false))
-        assertEquals(4L, states.get("a")?.fullSyncGeneration)
-        assertEquals(null, states.get("b"))
-    }
-
-    @Test
-    fun `holder playlist and sync state delegates reach the database`() = runTest {
+    fun `holder playlist delegate reaches the database`() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val name = "holder-delegates-test.db"
         context.deleteDatabase(name)
@@ -347,11 +241,8 @@ class CatalogDaoTest {
 
         val playlists = HolderPlaylistDao(holder)
         playlists.replacePlaylist(playlist("a", "p1"), listOf(PlaylistTrackEntity("a", "p1", 0, "t1")))
-        val states = HolderSyncStateDao(holder)
-        states.upsert(syncState("a"))
 
         assertEquals(1, playlists.getTracks("a", "p1").size)
-        assertEquals(syncState("a"), states.get("a"))
         holder.close()
     }
 }

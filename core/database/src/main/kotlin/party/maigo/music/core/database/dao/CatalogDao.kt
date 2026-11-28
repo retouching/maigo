@@ -19,20 +19,19 @@ import party.maigo.music.core.model.library.LibraryCounts
 
 /**
  * Writes and reads of the synced catalog. Every write method runs in a single transaction: the batch
- * `upsert*` methods are one Room `@Upsert` each, [replaceTrackLinks], [replaceAlbumLinks] and [sweep] are
+ * `upsert*` methods are one Room `@Upsert` each, [replaceTrackLinks] and [replaceAlbumLinks] are
  * `@Transaction` methods. Every row is scoped by its `server_id`.
  *
  * Batch size: one call is one transaction of any size. Keep batches at or below about 500 rows (the sync calls
  * them once per `search3` page); the `IN` lists of the link replacement are chunked at 500.
  *
- * Link targets: links have no foreign key to artists, genres, tracks or albums. The sweep removes the links of
- * swept owners only, so every link target of a current-generation owner must be stamped with the current
- * generation in the same pass, or the sweep leaves dangling links.
+ * Link targets: links have no foreign key to artists, genres, tracks or albums, so the writer keeps them
+ * consistent with the rows it upserts.
  *
  * Genre ids are the raw genre names as the server sends them: `Rock` and `rock` are two genres. The sync mapper
  * decides whether to trim or fold case.
  */
-@Suppress("TooManyFunctions") // one Room DAO, with one statement per table, kind of row and sweep step
+@Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of row
 @Dao
 abstract class CatalogDao {
     @Upsert
@@ -77,25 +76,6 @@ abstract class CatalogDao {
         }
         insertAlbumArtists(artists)
         insertAlbumGenres(genres)
-    }
-
-    /**
-     * Deletes the rows of [serverId] stamped with a generation older than [generation], and the link rows of
-     * the deleted tracks and albums. Other servers and rows of the current generation are left alone.
-     *
-     * The sweep trusts its caller: a [generation] above the one of the current pass deletes the whole catalog of
-     * the server. It must only be called after a complete pass.
-     */
-    @Transaction
-    open suspend fun sweep(serverId: String, generation: Long) {
-        deleteStaleTrackArtists(serverId, generation)
-        deleteStaleTrackGenres(serverId, generation)
-        deleteStaleAlbumArtists(serverId, generation)
-        deleteStaleAlbumGenres(serverId, generation)
-        deleteStaleTracks(serverId, generation)
-        deleteStaleAlbums(serverId, generation)
-        deleteStaleArtists(serverId, generation)
-        deleteStaleGenres(serverId, generation)
     }
 
     /** Counts of the catalog of [serverId]. [LibraryCounts.favorites] sums starred tracks, albums and artists. */
@@ -164,50 +144,6 @@ abstract class CatalogDao {
 
     @Query("DELETE FROM album_genres WHERE server_id = :serverId AND owner_id IN (:ownerIds)")
     protected abstract suspend fun deleteAlbumGenresOf(serverId: String, ownerIds: List<String>)
-
-    @Query(
-        """
-        DELETE FROM track_artists WHERE server_id = :serverId AND owner_id IN
-            (SELECT id FROM tracks WHERE server_id = :serverId AND sync_generation < :generation)
-        """
-    )
-    protected abstract suspend fun deleteStaleTrackArtists(serverId: String, generation: Long)
-
-    @Query(
-        """
-        DELETE FROM track_genres WHERE server_id = :serverId AND owner_id IN
-            (SELECT id FROM tracks WHERE server_id = :serverId AND sync_generation < :generation)
-        """
-    )
-    protected abstract suspend fun deleteStaleTrackGenres(serverId: String, generation: Long)
-
-    @Query(
-        """
-        DELETE FROM album_artists WHERE server_id = :serverId AND owner_id IN
-            (SELECT id FROM albums WHERE server_id = :serverId AND sync_generation < :generation)
-        """
-    )
-    protected abstract suspend fun deleteStaleAlbumArtists(serverId: String, generation: Long)
-
-    @Query(
-        """
-        DELETE FROM album_genres WHERE server_id = :serverId AND owner_id IN
-            (SELECT id FROM albums WHERE server_id = :serverId AND sync_generation < :generation)
-        """
-    )
-    protected abstract suspend fun deleteStaleAlbumGenres(serverId: String, generation: Long)
-
-    @Query("DELETE FROM tracks WHERE server_id = :serverId AND sync_generation < :generation")
-    protected abstract suspend fun deleteStaleTracks(serverId: String, generation: Long)
-
-    @Query("DELETE FROM albums WHERE server_id = :serverId AND sync_generation < :generation")
-    protected abstract suspend fun deleteStaleAlbums(serverId: String, generation: Long)
-
-    @Query("DELETE FROM artists WHERE server_id = :serverId AND sync_generation < :generation")
-    protected abstract suspend fun deleteStaleArtists(serverId: String, generation: Long)
-
-    @Query("DELETE FROM genres WHERE server_id = :serverId AND sync_generation < :generation")
-    protected abstract suspend fun deleteStaleGenres(serverId: String, generation: Long)
 
     private companion object {
         /** Stays well under SQLite's bound-variable limit. */

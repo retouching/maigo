@@ -41,8 +41,6 @@ class HolderCatalogDao(private val holder: MaigoDatabaseHolder) : CatalogDao() {
         genres: List<AlbumGenreEntity>
     ) = delegate.replaceAlbumLinks(serverId, ownerIds, artists, genres)
 
-    override suspend fun sweep(serverId: String, generation: Long) = delegate.sweep(serverId, generation)
-
     override fun observeCountRows(serverId: String): Flow<CatalogCountsRow> =
         holder.generation.flatMapLatest { holder.database.catalogDao().observeCountRows(serverId) }
 
@@ -78,22 +76,6 @@ class HolderCatalogDao(private val holder: MaigoDatabaseHolder) : CatalogDao() {
     override suspend fun deleteAlbumArtistsOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
 
     override suspend fun deleteAlbumGenresOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
-
-    override suspend fun deleteStaleTrackArtists(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleTrackGenres(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleAlbumArtists(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleAlbumGenres(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleTracks(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleAlbums(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleArtists(serverId: String, generation: Long) = error(UNUSED)
-
-    override suspend fun deleteStaleGenres(serverId: String, generation: Long) = error(UNUSED)
 
     private companion object {
         const val UNUSED = "Internal DAO primitive, not reachable through the holder"

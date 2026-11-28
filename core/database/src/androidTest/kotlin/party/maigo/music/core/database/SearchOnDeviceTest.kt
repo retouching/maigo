@@ -55,20 +55,20 @@ class SearchOnDeviceTest {
             trackNumber = null, discNumber = null, year = null, genre = null, durationMs = 1000, bitRate = null,
             suffix = null, contentType = null, sizeBytes = null, playCount = 0, playedAt = null, starredAt = null,
             coverArtId = null, replayGainTrackDb = null, replayGainAlbumDb = null, replayGainTrackPeak = null,
-            replayGainAlbumPeak = null, musicBrainzId = null, createdAt = null, syncGeneration = generation
+            replayGainAlbumPeak = null, musicBrainzId = null, createdAt = null, fetchedAt = generation
         )
 
     private fun album(server: String, id: String, name: String) = AlbumEntity(
         serverId = server, id = id, name = name, nameNorm = SearchNormalizer.normalize(name), sortName = null,
         displayArtist = "x", displayArtistNorm = "x", year = null, genre = null, songCount = 1, durationMs = 1000,
         playCount = 0, playedAt = null, createdAt = null, starredAt = null, coverArtId = null, musicBrainzId = null,
-        isCompilation = false, syncGeneration = 1
+        isCompilation = false, fetchedAt = 1
     )
 
     private fun artist(server: String, id: String, name: String) = ArtistEntity(
         serverId = server, id = id, name = name, nameNorm = SearchNormalizer.normalize(name), sortName = null,
         albumCount = 1, starredAt = null, coverArtId = null, musicBrainzId = null, roles = "albumartist",
-        syncGeneration = 1
+        fetchedAt = 1
     )
 
     private suspend fun MaigoDatabase.seed() {
@@ -155,15 +155,14 @@ class SearchOnDeviceTest {
     }
 
     @Test
-    fun theIndexFollowsUpsertsAndSweeps() = runBlocking {
+    fun theIndexFollowsUpserts() = runBlocking {
         val db = open().apply { seed() }
         db.catalogDao().upsertTracks(listOf(track("a", "t1", "Alpha song"), track("a", "t2", "Beta song")))
         db.catalogDao().upsertTracks(listOf(track("a", "t1", "Gamma song", generation = 2)))
         assertTrue(ids(db, "alpha").isEmpty())
         assertEquals(listOf(SearchKind.TRACK to "t1"), ids(db, "gamma"))
 
-        db.catalogDao().sweep("a", 2)
-        assertTrue(ids(db, "beta").isEmpty())
+        assertEquals(listOf(SearchKind.TRACK to "t2"), ids(db, "beta"))
         assertEquals(listOf(SearchKind.TRACK to "t1"), ids(db, "gamma"))
 
         db.openHelper.writableDatabase.execSQL("DELETE FROM servers WHERE id = 'a'")
@@ -237,18 +236,17 @@ class SearchOnDeviceTest {
     }
 
     @Test
-    fun albumsAndArtistsFollowUpsertsSweepsAndTheServerCascade() = runBlocking {
+    fun albumsAndArtistsFollowUpsertsAndTheServerCascade() = runBlocking {
         val db = open().apply { seed() }
         val dao = db.catalogDao()
         dao.upsertAlbums(listOf(album("a", "al1", "Alpha album"), album("a", "al2", "Beta album")))
         dao.upsertArtists(listOf(artist("a", "r1", "Alpha artist"), artist("a", "r2", "Beta artist")))
-        dao.upsertAlbums(listOf(album("a", "al1", "Gamma album").copy(syncGeneration = 2)))
-        dao.upsertArtists(listOf(artist("a", "r1", "Gamma artist").copy(syncGeneration = 2)))
+        dao.upsertAlbums(listOf(album("a", "al1", "Gamma album").copy(fetchedAt = 2)))
+        dao.upsertArtists(listOf(artist("a", "r1", "Gamma artist").copy(fetchedAt = 2)))
         assertTrue(ids(db, "alpha").isEmpty())
         assertEquals(setOf(SearchKind.ALBUM to "al1", SearchKind.ARTIST to "r1"), ids(db, "gamma").toSet())
 
-        dao.sweep("a", 2)
-        assertTrue(ids(db, "beta").isEmpty())
+        assertEquals(setOf(SearchKind.ALBUM to "al2", SearchKind.ARTIST to "r2"), ids(db, "beta").toSet())
         assertEquals(2, ids(db, "gamma").size)
 
         db.openHelper.writableDatabase.execSQL("DELETE FROM servers WHERE id = 'a'")
@@ -260,9 +258,7 @@ class SearchOnDeviceTest {
         val db = open().apply { seed() }
         val original = track("a", "t1", "Stable title")
         db.catalogDao().upsertTracks(listOf(original))
-        db.catalogDao().upsertTracks(listOf(original.copy(playCount = 9, starredAt = 5, syncGeneration = 2)))
-        assertEquals(listOf(SearchKind.TRACK to "t1"), ids(db, "stable"))
-        db.catalogDao().sweep("a", 2)
+        db.catalogDao().upsertTracks(listOf(original.copy(playCount = 9, starredAt = 5, fetchedAt = 2)))
         assertEquals(listOf(SearchKind.TRACK to "t1"), ids(db, "stable"))
         // a delete after the no-op update must remove exactly the entry that was indexed
         db.openHelper.writableDatabase.execSQL("DELETE FROM tracks WHERE id = 't1'")

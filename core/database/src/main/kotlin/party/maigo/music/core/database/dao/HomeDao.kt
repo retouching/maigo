@@ -1,0 +1,135 @@
+package party.maigo.music.core.database.dao
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Upsert
+import kotlinx.coroutines.flow.Flow
+import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.ArtistEntity
+import party.maigo.music.core.database.entity.HomeListEntity
+import party.maigo.music.core.database.entity.HomeListEntryEntity
+import party.maigo.music.core.database.entity.HomeListType
+import party.maigo.music.core.database.entity.PlaylistEntity
+import party.maigo.music.core.database.entity.TrackEntity
+
+/**
+ * The fresh content of one home list ([list] is a [HomeListType] value): its [albums] (upserted) and their
+ * [entries] in order.
+ */
+class HomeListWrite(val list: String, val albums: List<AlbumEntity>, val entries: List<HomeListEntryEntity>)
+
+/** The favorites of a home refresh: every starred artist, album and track the server returned. */
+class HomeStarredWrite(val artists: List<ArtistEntity>, val albums: List<AlbumEntity>, val tracks: List<TrackEntity>)
+
+/**
+ * Reads and writes of the home screen: the album lists ([HomeListType]), the latest playlists and
+ * the favorites count. Every write method is one transaction and every row is scoped by its `server_id`.
+ */
+@Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of row
+@Dao
+abstract class HomeDao {
+    /**
+     * Replaces the entries of [list] with [entries] and upserts [albums] and the list header stamped [fetchedAt],
+     * in one transaction.
+     *
+     * It rewrites whole album rows, `starred_at` included: an album already starred is overwritten with the star
+     * of the list row. A refresh must therefore go through [writeHome], never through [replaceList] alone.
+     */
+    @Transaction
+    open suspend fun replaceList(
+        serverId: String,
+        list: String,
+        fetchedAt: Long,
+        albums: List<AlbumEntity>,
+        entries: List<HomeListEntryEntity>
+    ) {
+        upsertAlbums(albums)
+        deleteEntriesOf(serverId, list)
+        insertEntries(entries)
+        upsertList(HomeListEntity(serverId, list, fetchedAt))
+    }
+
+    /**
+     * Writes a whole home refresh at once. Favorites are reset first, then the lists, the playlists (the ones
+     * missing from [playlists] are deleted) and the [starred] rows are written, so a favorite removed on the server
+     * ends up with no star. Starred rows come last: they carry the star the lists' rows may lack.
+     */
+    @Transaction
+    open suspend fun writeHome(
+        serverId: String,
+        fetchedAt: Long,
+        lists: List<HomeListWrite>,
+        playlists: List<PlaylistEntity>,
+        starred: HomeStarredWrite
+    ) {
+        clearStarred(serverId)
+        lists.forEach { replaceList(serverId, it.list, fetchedAt, it.albums, it.entries) }
+        upsertPlaylists(playlists)
+        deleteMissingPlaylists(serverId, playlists.map { it.id })
+        upsertArtists(starred.artists)
+        upsertAlbums(starred.albums)
+        upsertTracks(starred.tracks)
+    }
+
+    /** Sets `starred_at` to null on every track, album and artist of [serverId]. */
+    @Transaction
+    open suspend fun clearStarred(serverId: String) {
+        clearStarredTracks(serverId)
+        clearStarredAlbums(serverId)
+        clearStarredArtists(serverId)
+    }
+
+    @Query(
+        """
+        SELECT albums.* FROM home_list_entries
+        JOIN albums ON albums.server_id = home_list_entries.server_id AND albums.id = home_list_entries.album_id
+        WHERE home_list_entries.server_id = :serverId AND home_list_entries.list = :list
+        ORDER BY home_list_entries.position
+        LIMIT :limit
+        """
+    )
+    abstract fun observeListAlbums(serverId: String, list: String, limit: Int): Flow<List<AlbumEntity>>
+
+    @Query("SELECT * FROM home_lists WHERE server_id = :serverId")
+    abstract fun observeLists(serverId: String): Flow<List<HomeListEntity>>
+
+    @Query("SELECT * FROM playlists WHERE server_id = :serverId ORDER BY changed_at DESC, id LIMIT :limit")
+    abstract fun observeRecentPlaylists(serverId: String, limit: Int): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE server_id = :serverId AND starred_at IS NOT NULL")
+    abstract fun observeStarredTrackCount(serverId: String): Flow<Int>
+
+    @Upsert
+    protected abstract suspend fun upsertAlbums(albums: List<AlbumEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertArtists(artists: List<ArtistEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertTracks(tracks: List<TrackEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertPlaylists(playlists: List<PlaylistEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertList(list: HomeListEntity)
+
+    @Upsert
+    protected abstract suspend fun insertEntries(entries: List<HomeListEntryEntity>)
+
+    @Query("DELETE FROM home_list_entries WHERE server_id = :serverId AND list = :list")
+    protected abstract suspend fun deleteEntriesOf(serverId: String, list: String)
+
+    @Query("DELETE FROM playlists WHERE server_id = :serverId AND id NOT IN (:keepIds)")
+    protected abstract suspend fun deleteMissingPlaylists(serverId: String, keepIds: List<String>)
+
+    @Query("UPDATE tracks SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
+    protected abstract suspend fun clearStarredTracks(serverId: String)
+
+    @Query("UPDATE albums SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
+    protected abstract suspend fun clearStarredAlbums(serverId: String)
+
+    @Query("UPDATE artists SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
+    protected abstract suspend fun clearStarredArtists(serverId: String)
+}

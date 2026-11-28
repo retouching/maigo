@@ -58,7 +58,7 @@ class SearchCostOnDeviceTest {
             trackNumber = null, discNumber = null, year = null, genre = null, durationMs = 1000, bitRate = null,
             suffix = null, contentType = null, sizeBytes = null, playCount = 0, playedAt = null, starredAt = null,
             coverArtId = null, replayGainTrackDb = null, replayGainAlbumDb = null, replayGainTrackPeak = null,
-            replayGainAlbumPeak = null, musicBrainzId = null, createdAt = null, syncGeneration = generation
+            replayGainAlbumPeak = null, musicBrainzId = null, createdAt = null, fetchedAt = generation
         )
     }
 

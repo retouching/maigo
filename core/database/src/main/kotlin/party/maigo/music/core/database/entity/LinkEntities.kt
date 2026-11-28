@@ -7,7 +7,7 @@ import androidx.room.Index
 
 /*
  * Link rows between a track or an album (the owner) and its artists or genres. They are rewritten with their
- * owner by the sync and removed with it by the sweep. `role` is an `ArtistRole` name.
+ * owner by the sync. `role` is an `ArtistRole` name.
  */
 
 @Entity(
@@ -63,14 +63,9 @@ data class AlbumArtistEntity(
             childColumns = ["server_id"],
             onDelete = ForeignKey.CASCADE
         )
-    ],
-    indices = [Index(value = ["server_id", "sync_generation"])]
+    ]
 )
-data class GenreEntity(
-    @ColumnInfo(name = "server_id") val serverId: String,
-    val id: String,
-    @ColumnInfo(name = "sync_generation") val syncGeneration: Long
-)
+data class GenreEntity(@ColumnInfo(name = "server_id") val serverId: String, val id: String)
 
 @Entity(
     tableName = "track_genres",

@@ -18,7 +18,6 @@ import androidx.room.Index
         )
     ],
     indices = [
-        Index(value = ["server_id", "sync_generation"]),
         Index(value = ["server_id", "name_norm"]),
         Index(value = ["server_id", "starred_at"]),
         Index(value = ["server_id", "created_at"]),
@@ -45,5 +44,5 @@ data class AlbumEntity(
     @ColumnInfo(name = "cover_art_id") val coverArtId: String?,
     @ColumnInfo(name = "music_brainz_id") val musicBrainzId: String?,
     @ColumnInfo(name = "is_compilation") val isCompilation: Boolean,
-    @ColumnInfo(name = "sync_generation") val syncGeneration: Long
+    @ColumnInfo(name = "fetched_at") val fetchedAt: Long
 )
