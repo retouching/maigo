@@ -11,8 +11,11 @@ android {
 dependencies {
     implementation(projects.core.model)
     implementation(projects.core.common)
-    implementation(projects.core.security)
+    implementation(libs.kotlinx.coroutines.core)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(projects.core.testing)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.okhttp.tls)
 }
