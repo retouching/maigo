@@ -4,6 +4,7 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import party.maigo.music.core.database.dao.CatalogDao
 import party.maigo.music.core.database.dao.PlaylistDao
+import party.maigo.music.core.database.dao.SearchDao
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.dao.SyncStateDao
 import party.maigo.music.core.database.entity.AlbumArtistEntity
@@ -45,6 +46,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun playlistDao(): PlaylistDao
 
     abstract fun syncStateDao(): SyncStateDao
+
+    abstract fun searchDao(): SearchDao
 
     companion object {
         const val FILE_NAME = "maigo.db"
