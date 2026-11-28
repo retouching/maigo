@@ -21,6 +21,13 @@ interface MusicProvider : CatalogReader {
      * Any other redirect fails with `RedirectNotFollowed`.
      */
     suspend fun ping(credentials: ServerCredentials): AppResult<PingResult>
+
+    /**
+     * The `getCoverArt` URL of [coverArtId] at [sizePx], on the saved base URL, with fresh auth parameters.
+     * No network call. The URL holds the token: never log it, never use it as a cache key. `null` when the
+     * saved base URL does not parse.
+     */
+    fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String?
 }
 
 /**
@@ -42,8 +49,13 @@ interface CatalogReader {
         size: Int
     ): AppResult<CatalogPage>
 
-    /** Fallback listing: one page of `getAlbumList2`, albums in name order. */
-    suspend fun albumListPage(credentials: ServerCredentials, offset: Int, size: Int): AppResult<List<AlbumDto>>
+    /** One page of `getAlbumList2` of the given [type]: [size] albums from [offset]. */
+    suspend fun albumList(
+        credentials: ServerCredentials,
+        type: AlbumListType,
+        size: Int,
+        offset: Int
+    ): AppResult<List<AlbumDto>>
 
     /** Fallback: one album with its songs. */
     suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto>
@@ -59,6 +71,14 @@ interface CatalogReader {
 
     /** One playlist with its entries. */
     suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto>
+}
+
+/** The `getAlbumList2` list kinds, with the Subsonic `type` value of each. */
+enum class AlbumListType(val value: String) {
+    AlphabeticalByName("alphabeticalByName"),
+    Recent("recent"),
+    Frequent("frequent"),
+    Newest("newest")
 }
 
 /** Which `search3` result list a page is read from. */

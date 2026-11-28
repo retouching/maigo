@@ -66,6 +66,16 @@ class OpenSubsonicProvider @Inject constructor(
         }
     }
 
+    override fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String? {
+        val base = credentials.baseUrl.toHttpUrlOrNull() ?: return null
+        return auth.signedRequest(
+            base,
+            credentials,
+            "getCoverArt",
+            listOf("id" to coverArtId, "size" to sizePx.toString())
+        ).url.toString()
+    }
+
     private fun pingRequest(base: HttpUrl, credentials: ServerCredentials): Request =
         auth.signedRequest(base, credentials, "ping")
 

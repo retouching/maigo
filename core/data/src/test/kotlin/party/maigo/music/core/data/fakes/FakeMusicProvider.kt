@@ -1,9 +1,11 @@
 package party.maigo.music.core.data.fakes
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerInfo
+import party.maigo.music.core.network.AlbumListType
 import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.Extension
@@ -49,11 +51,28 @@ class FakeMusicProvider(
         size: Int
     ): AppResult<CatalogPage> = unsupported
 
-    override suspend fun albumListPage(
+    /** Programmable album lists by type; a type without an entry answers "unsupported". */
+    val albumLists = mutableMapOf<AlbumListType, AppResult<List<AlbumDto>>>()
+
+    val albumListRequests = mutableListOf<Triple<AlbumListType, Int, Int>>()
+
+    override suspend fun albumList(
         credentials: ServerCredentials,
-        offset: Int,
-        size: Int
-    ): AppResult<List<AlbumDto>> = unsupported
+        type: AlbumListType,
+        size: Int,
+        offset: Int
+    ): AppResult<List<AlbumDto>> {
+        albumListRequests += Triple(type, size, offset)
+        return albumLists[type] ?: unsupported
+    }
+
+    override fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String? =
+        credentials.baseUrl.toHttpUrlOrNull()?.newBuilder()
+            ?.addPathSegments("rest/getCoverArt.view")
+            ?.addQueryParameter("id", coverArtId)
+            ?.addQueryParameter("size", sizePx.toString())
+            ?.build()
+            ?.toString()
 
     override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> = unsupported
 

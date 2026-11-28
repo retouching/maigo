@@ -22,6 +22,7 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretRedactor
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
+import party.maigo.music.core.network.AlbumListType
 import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.Extension
 import party.maigo.music.core.network.KnownServerOrigins
@@ -154,7 +155,7 @@ class OpenSubsonicCatalogTest {
         p.scanStatus(credentials)
         p.openSubsonicExtensions(credentials)
         p.artistsIndexLastModified(credentials)
-        p.albumListPage(credentials, offset = 40, size = 20)
+        p.albumList(credentials, AlbumListType.AlphabeticalByName, size = 20, offset = 40)
         p.album(credentials, "al-1")
         p.starred(credentials)
         p.playlists(credentials)
@@ -279,11 +280,33 @@ class OpenSubsonicCatalogTest {
     }
 
     @Test
+    fun `each album list type sends its subsonic value with size and offset`() = runTest {
+        repeat(4) { enqueueFixture("album-list2-0.json") }
+        val p = provider()
+        val types = listOf(
+            AlbumListType.AlphabeticalByName to "alphabeticalByName",
+            AlbumListType.Recent to "recent",
+            AlbumListType.Frequent to "frequent",
+            AlbumListType.Newest to "newest"
+        )
+        types.forEach { (type, _) ->
+            assertEquals(listOf("al-1", "al-2"), success(p.albumList(credentials, type, 12, 24)).map { it.id })
+        }
+        types.forEach { (_, value) ->
+            val url = server.takeRequest().url
+            assertEquals("/rest/getAlbumList2.view", url.encodedPath)
+            assertEquals(value, url.queryParameter("type"))
+            assertEquals("12", url.queryParameter("size"))
+            assertEquals("24", url.queryParameter("offset"))
+        }
+    }
+
+    @Test
     fun `album list and album with songs decode`() = runTest {
         enqueueFixture("album-list2-0.json")
         enqueueFixture("album.json")
         val p = provider()
-        val albums = success(p.albumListPage(credentials, 0, 500))
+        val albums = success(p.albumList(credentials, AlbumListType.AlphabeticalByName, 500, 0))
         assertEquals(listOf("al-1", "al-2"), albums.map { it.id })
         assertNull(albums[1].releaseDate?.year)
         val album = success(p.album(credentials, "al-1"))

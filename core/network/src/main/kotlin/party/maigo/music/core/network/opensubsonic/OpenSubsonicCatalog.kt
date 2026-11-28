@@ -11,6 +11,7 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
+import party.maigo.music.core.network.AlbumListType
 import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.CatalogReader
@@ -70,14 +71,15 @@ internal class OpenSubsonicCatalog(
         }
     }
 
-    override suspend fun albumListPage(
+    override suspend fun albumList(
         credentials: ServerCredentials,
-        offset: Int,
-        size: Int
+        type: AlbumListType,
+        size: Int,
+        offset: Int
     ): AppResult<List<AlbumDto>> = catalogCall(
         credentials,
         "getAlbumList2",
-        listOf("type" to "alphabeticalByName", "size" to size.toString(), "offset" to offset.toString())
+        listOf("type" to type.value, "size" to size.toString(), "offset" to offset.toString())
     ) { response -> response.albumList2?.album.orEmpty() }
 
     override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> =
