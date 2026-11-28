@@ -77,6 +77,7 @@ class AddServerViewModel @Inject constructor(private val repository: ServerRepos
             AddServerAction.DismissCleartext -> session.update { it.copy(showCleartextDialog = false) }
             AddServerAction.Save -> save()
             AddServerAction.Back -> back()
+            AddServerAction.ConnectedConsumed -> session.update { it.copy(connected = false) }
             AddServerAction.SavedConsumed -> session.update { it.copy(saved = false) }
         }
     }
@@ -117,6 +118,7 @@ class AddServerViewModel @Inject constructor(private val repository: ServerRepos
                     it.copy(
                         step = AddServerStep.Naming,
                         isBusy = false,
+                        connected = true,
                         connectedServer = connectedLabel(server)
                     )
                 }

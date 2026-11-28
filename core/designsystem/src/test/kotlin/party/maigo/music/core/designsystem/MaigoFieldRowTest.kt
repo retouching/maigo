@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertContentDescriptionEquals
@@ -104,5 +105,27 @@ class MaigoFieldRowTest {
         composeRule.onNodeWithContentDescription("Show password").assertContentDescriptionEquals("Show password")
         composeRule.onNodeWithContentDescription("Show password").performClick()
         composeRule.onNodeWithContentDescription("Hide password").assertExists()
+    }
+
+    @Test
+    fun `autofill content type is exposed on the field and absent by default`() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoFieldGroup {
+                    MaigoFieldRow(label = "Username", state = TextFieldState("a"), autofill = ContentType.Username)
+                    MaigoFieldRow(
+                        label = "Password",
+                        state = TextFieldState("b"),
+                        isPassword = true,
+                        autofill = ContentType.Password
+                    )
+                    MaigoFieldRow(label = "Address", state = TextFieldState("c"))
+                }
+            }
+        }
+        val fields = composeRule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes()
+        assertEquals(ContentType.Username, fields[0].config.getOrNull(SemanticsProperties.ContentType))
+        assertEquals(ContentType.Password, fields[1].config.getOrNull(SemanticsProperties.ContentType))
+        assertNull(fields[2].config.getOrNull(SemanticsProperties.ContentType))
     }
 }

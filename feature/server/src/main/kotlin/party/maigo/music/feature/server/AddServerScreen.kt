@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
@@ -192,6 +193,7 @@ private fun CredentialsContent(
             placeholder = stringResource(R.string.add_server_username_placeholder),
             errorMessage = credentialsError,
             enabled = !locked,
+            autofill = ContentType.Username,
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.None,
                 autoCorrectEnabled = false,
@@ -206,6 +208,7 @@ private fun CredentialsContent(
             errorMessage = credentialsError,
             enabled = !locked,
             isPassword = true,
+            autofill = ContentType.Password,
             passwordVisible = passwordVisible,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onKeyboardAction = KeyboardActionHandler { if (state.canSubmit) onAction(AddServerAction.Connect) },

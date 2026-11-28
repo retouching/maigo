@@ -7,7 +7,8 @@ enum class AddServerStep { Credentials, Naming }
 
 /**
  * Everything the screen draws except the text fields, which live in the ViewModel as `TextFieldState`s.
- * [connectedServer] is the server identity reported by the connection check, never a secret.
+ * [connected] is a one-shot event set on each successful connection check (consumed by the route, which tells
+ * the password manager). [connectedServer] is the server identity reported by the connection check, never a secret.
  */
 @Immutable
 data class AddServerUiState(
@@ -17,7 +18,8 @@ data class AddServerUiState(
     val error: DomainError? = null,
     val showCleartextDialog: Boolean = false,
     val connectedServer: String? = null,
-    val saved: Boolean = false
+    val saved: Boolean = false,
+    val connected: Boolean = false
 ) {
     /** Credential errors mark the username and password rows. */
     val credentialsInError: Boolean

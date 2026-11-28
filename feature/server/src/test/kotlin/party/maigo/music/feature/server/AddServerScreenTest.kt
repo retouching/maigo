@@ -1,7 +1,11 @@
 package party.maigo.music.feature.server
 
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -17,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -151,6 +156,15 @@ class AddServerScreenTest {
     fun `naming step storage error shows the alert`() {
         show(AddServerUiState(step = AddServerStep.Naming, canSubmit = true, error = DomainError.StorageError))
         composeRule.onNodeWithTag(AddServerTags.ALERT).assertExists()
+    }
+
+    @Test
+    fun `username and password carry autofill types, address does not`() {
+        show(AddServerUiState())
+        fun type(tag: String) = field(tag).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ContentType)
+        assertEquals(ContentType.Username, type(AddServerTags.USERNAME))
+        assertEquals(ContentType.Password, type(AddServerTags.PASSWORD))
+        assertNull(type(AddServerTags.ADDRESS))
     }
 
     private fun TextFieldState.replaceAll(text: String) {

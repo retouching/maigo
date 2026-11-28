@@ -25,11 +25,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -55,7 +57,8 @@ fun MaigoFieldGroup(modifier: Modifier = Modifier, content: @Composable () -> Un
  * One editable row of a [MaigoFieldGroup]: label above the value. A non-null [errorMessage] turns the label
  * `error` and is exposed to accessibility services; show the visible message once under the card with
  * [MaigoFieldError]. A disabled row is locked and drops to 50% opacity. A password row hides its characters
- * unless [passwordVisible] is true.
+ * unless [passwordVisible] is true. A non-null [autofill] tells password managers what the field holds
+ * (`ContentType.Username`, `ContentType.Password`); leave it null for fields they must ignore.
  */
 @Composable
 fun MaigoFieldRow(
@@ -66,6 +69,7 @@ fun MaigoFieldRow(
     errorMessage: String? = null,
     enabled: Boolean = true,
     isPassword: Boolean = false,
+    autofill: ContentType? = null,
     passwordVisible: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     onKeyboardAction: KeyboardActionHandler? = null,
@@ -84,7 +88,10 @@ fun MaigoFieldRow(
     val trailingInset = (sizes.touchTarget - sizes.rowIcon) / 2
     val endPadding = if (trailing != null) sizes.rowHorizontalPadding - trailingInset else sizes.rowHorizontalPadding
     val fieldModifier = Modifier
-        .semantics(mergeDescendants = true) { if (errorMessage != null) error(errorMessage) }
+        .semantics(mergeDescendants = true) {
+            if (errorMessage != null) error(errorMessage)
+            autofill?.let { contentType = it }
+        }
     val textStyle = typography.bodyLarge.copy(color = colors.text)
     val decorator = TextFieldDecorator { innerTextField ->
         Column(Modifier.padding(vertical = sizes.rowVerticalPadding)) {

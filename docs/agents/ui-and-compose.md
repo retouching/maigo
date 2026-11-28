@@ -9,7 +9,7 @@
 - Owns `MaigoTheme` (colors, typography, shapes, spacing), Lucide icons, and the stateless components listed in « Design Rules ».
 - Depends only on `:core:model` — never `:core:data`, `:core:database`, or `:core:network`.
 - Token files live in `theme/` (`MaigoColors`, `MaigoTypography`, `MaigoShapes`, `MaigoSpacing`, `MaigoSizes`); read them through `MaigoTheme.colors` / `.typography` / `.shapes` / `.spacing` / `.sizes`. Raw colors and dimensions never appear outside them.
-- `MaigoFieldRow` takes a `TextFieldState` (the value-based `BasicTextField` is deprecated); password rows use `BasicSecureTextField` through `isPassword` / `passwordVisible`. Font and icon licenses (OFL, ISC) ship in `src/main/assets/licenses/`.
+- `MaigoFieldRow` takes a `TextFieldState` (the value-based `BasicTextField` is deprecated); password rows use `BasicSecureTextField` through `isPassword` / `passwordVisible`. The optional `autofill: ContentType?` is set with `Modifier.semantics { contentType = it }` on the editable field (null by default: no type, password managers ignore the row). Add-server uses `ContentType.Username` and `ContentType.Password`; address and server name stay unmarked (the API has no URL type). After a successful connection the ViewModel sets the one-shot `connected` flag (like `saved`), and `AddServerRoute` calls `LocalAutofillManager.current?.commit()` then sends `ConnectedConsumed`, so the password manager offers to save once per connection. Font and icon licenses (OFL, ISC) ship in `src/main/assets/licenses/`.
 
 ## Design Rules
 Sources: the validated add-server mockup and the startup failure mockup (2026-11-28). Values are in `dp` / `sp`. Extend this section with each new validated mockup; never contradict it without one.

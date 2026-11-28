@@ -16,4 +16,7 @@ sealed interface AddServerAction {
 
     /** The navigation event for `saved` was handled. */
     data object SavedConsumed : AddServerAction
+
+    /** The `connected` event was handled. */
+    data object ConnectedConsumed : AddServerAction
 }

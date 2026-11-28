@@ -6,6 +6,7 @@
 2. An address that starts with `http://` is not encrypted: maigo asks you to confirm before it connects. For `https://`, the server certificate must come from an authority built into Android: authorities you install yourself are not trusted. If your server redirects `http://` to `https://` on the same host and path (a reverse proxy does this), maigo follows that redirect once and saves the `https://` address, so later requests are encrypted. Any other redirect is refused with a message asking you to enter the new address directly.
 3. Once connected, name the server and tap **Save**. maigo opens the home screen with the server host name, username, and version.
 4. The address, username, and password are stored encrypted via Android Keystore.
+5. Password managers can fill the username and password, and offer to save them once the connection succeeds. The saved entry is tied to maigo, not to the server address.
 
 ## Language
 

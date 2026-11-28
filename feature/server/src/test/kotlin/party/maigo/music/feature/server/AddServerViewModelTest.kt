@@ -310,6 +310,39 @@ class AddServerViewModelTest {
     }
 
     @Test
+    fun `connected is set once per success, consumed, and set again after back and reconnect`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            fill(viewModel)
+            assertFalse(viewModel.uiState.value.connected)
+            viewModel.onAction(AddServerAction.Connect)
+            settle()
+            assertTrue(viewModel.uiState.value.connected)
+            // Survives recomposition: nothing but the consume action clears it.
+            settle()
+            assertTrue(viewModel.uiState.value.connected)
+            viewModel.onAction(AddServerAction.ConnectedConsumed)
+            settle()
+            assertFalse(viewModel.uiState.value.connected)
+            viewModel.onAction(AddServerAction.Back)
+            settle()
+            assertFalse(viewModel.uiState.value.connected)
+            viewModel.onAction(AddServerAction.Connect)
+            settle()
+            assertTrue(viewModel.uiState.value.connected)
+        }
+
+    @Test
+    fun `connected is not set when the validation fails`() = runTest(dispatcher.scheduler) {
+        repository.validateResult = AppResult.Failure(DomainError.Unauthorized)
+        val viewModel = viewModel()
+        fill(viewModel)
+        viewModel.onAction(AddServerAction.Connect)
+        settle()
+        assertFalse(viewModel.uiState.value.connected)
+    }
+
+    @Test
     fun `save stores the trimmed name and emits saved once`() = runTest(dispatcher.scheduler) {
         val viewModel = viewModel()
         fill(viewModel)
