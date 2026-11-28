@@ -14,7 +14,7 @@
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue">
 </p>
 
-`maigo` connects to any Navidrome or OpenSubsonic server and keeps your music library locally in an encrypted database so browsing, search, and playback work with or without a network connection. It ships with zero telemetry, zero tracking, and no Google Play Services dependency.
+`maigo` connects to any Navidrome or OpenSubsonic server and keeps your music library locally in an encrypted database so browsing, search, and playback work with or without a network connection. On first launch it asks for your server address, username, and password. The interface is available in English and French. It ships with zero telemetry, zero tracking, and no Google Play Services dependency.
 
 ## Build
 
@@ -39,6 +39,6 @@ Prerequisites: Android SDK (`ANDROID_HOME` configured) and JDK 21+ (Gradle auto-
 
 ## Documentation
 
-- [Usage](docs/usage.md): server connection, startup data errors and reset, Online/Offline toggle, downloads vs cache, and private listening mode.
+- [Usage](docs/usage.md): first launch and server connection, languages, and startup data errors and reset. The Online/Offline toggle, downloads vs cache, and private listening mode are planned.
 - [Building from source](docs/building.md): SDK setup, debug/release builds, and signing.
 - [Privacy](docs/privacy.md): zero-telemetry guarantees, encrypted local storage, and permissions.

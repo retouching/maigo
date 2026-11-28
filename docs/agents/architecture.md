@@ -10,7 +10,7 @@
  │    ├── :core:common ── :core:model
  │    └── :core:media (player/radio/home only)
  └── :core:*
-      ├── :core:data ── :core:database, :core:network, :core:security, :core:media, :core:common, :core:model
+      ├── :core:data ── :core:database, :core:network, :core:media, :core:common, :core:model
       ├── :core:media ── :core:network, :core:common, :core:model
       ├── :core:network ── :core:common, :core:model
       ├── :core:database ── :core:common, :core:model
@@ -39,6 +39,10 @@
 - `UserAgentInterceptor` is installed with `addNetworkInterceptor`, so the header is recomputed on every hop and replaces any header set by OkHttp, Coil, Media3 or the caller. A redirect to another origin gets the short form.
 - Form selection by origin: `KnownServerOrigins` (an `Origin(scheme, host, port)` set, thread-safe) holds the saved servers and the origins under validation. The match is on the full origin, never the host alone. Unknown origins always get the short form.
 - Origin lifecycle: `DefaultServerRepository.refreshSavedOrigins()` is the single writer of the saved set (under a lock): it re-derives it from the stored row and its credentials on every `observeCurrentServer` emission and after `addServer`, and empties it when the credentials cannot be read or the database read fails. `DefaultAppDataResetter` empties it on a reset. `validate` wraps the ping in `KnownServerOrigins.whileValidating`: the origin is known only while the ping runs (counted per origin, so overlapping validations do not end each other) and is forgotten on success, failure and cancellation alike; `addServer` is what makes it saved.
+- Redirects: the shared client keeps `followRedirects(false)` and `followSslRedirects(false)`, since a followed redirect would resend `u`, `t` and `s`, possibly in clear text. `OpenSubsonicProvider.ping` handles a 3xx itself, at most once: it follows only a `Location` that resolves to `https` on the same host (case-insensitive, IDN-normalised) and the same path (the port may differ). It rebuilds the request on the new origin with a fresh salt and token and never reuses the `Location` query. The https origin goes through `KnownServerOrigins.whileValidating` so it gets the full User-Agent. Every other redirect (other host, https to http, other path, second hop) is `DomainError.RedirectNotFollowed`. `PingResult.baseUrl` carries the address that answered, so `validate` returns the https URL after an upgrade and the saved server never goes back to clear text.
+- The cleartext consent decision has one source: `ServerRepository.needsCleartextConsent(rawUrl)`, backed by `UrlNormalizer`. The add-server view model calls it and parses nothing itself.
+- `AndroidAppLogger` drops debug and info in release builds (`AppInfo.buildType == "release"`): Logcat only gets warnings and errors there.
+- `SecretRedactor` masks the `u`, `p`, `t` and `s` query values (and their long names) and `Authorization`/`Cookie` headers. Its literal-secret provider is empty in production: call sites log exception class names only, never a message that can echo a host, username or password.
 - Konsist (`ArchitectureTest`) also bans, outside `:core:network`, `DefaultHttpDataSource`, `CronetDataSource`, `HttpURLConnection`, `openConnection(`, `java.net.http` and `WebView.loadUrl`: a stack that needs one must be justified and call `UserAgent.full` with its own name.
 - `AppInfo` (`:core:common`) is provided by `:app` (`AppModule`) from `BuildConfig` and `Build.VERSION`.
 

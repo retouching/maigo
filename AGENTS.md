@@ -30,15 +30,15 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 ## Module Boundaries & Layout Rules
 
 - `:core:model` — pure JVM domain models, enums, sealed errors. Depends on nothing else.
-- `:core:common` — `Clock`, `DispatcherProvider`, `AppLogger`, `SecretRedactor`, `AppResult`. Depends on `:core:model` only.
-- `:core:security` — Android Keystore `SecretStore` (credentials + 256-bit DB passphrase), `AndroidAppLogger` (sole production caller of `android.util.Log`).
+- `:core:common` — `Clock`, `DispatcherProvider`, `AppLogger`, `SecretRedactor`, `AppResult`, `SecretStore` (interface only). Depends on `:core:model` only.
+- `:core:security` — `SecretStore` implementation (`FileSecretStore` + `KeystoreSecretCipher`: credentials + 256-bit DB passphrase), `AndroidAppLogger` (sole production caller of `android.util.Log`).
 - `:core:database` — SQLCipher-encrypted Room database behind `MaigoDatabaseHolder` (rebuilt after a reset; inject DAOs, never the database), entities (`*Entity`), DAOs, FTS tables, exported schemas, explicit migrations.
 - `:core:network` — OkHttp, `kotlinx.serialization`, `MusicProvider` interface + `OpenSubsonicProvider`, DTOs (`*Dto`).
 - `:core:media` — Media3 (`ExoPlayer`, `MediaSessionService`, `DownloadManager`, `SimpleCache`, ReplayGain, EQ, live radio).
 - `:core:data` — offline-first repositories (Room SSOT), incremental sync, offline outbox, DataStore preferences, Online/Offline and Private session states.
 - `:core:designsystem` — Material 3 theme, typography, shared dumb Compose primitives, Coil 3 wrapper. Depends on `:core:model` only.
-- `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherRule`.
-- `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `server`, `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
+- `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherExtension`.
+- `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `server` (add-server journey), `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
 - `:app` — `@HiltAndroidApp`, `MainActivity`, root `NavHost`, ProGuard/R8 rules.
 
 ## Kotlin, Compose, Performance & Privacy Rules
@@ -47,6 +47,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 - Always inject `DispatcherProvider` and `Clock`; never hardcode `Dispatchers.IO` or `System.currentTimeMillis()`.
 - Never call `android.util.Log` outside `:core:security`; always log via `AppLogger` (redacted via `SecretRedactor`).
 - Zero telemetry, zero analytics, zero Google Play Services.
+- Every user-visible string lives in resources: English in `values/`, French in `values-fr/`, both updated in the same change. No hardcoded text in Compose.
 - Room database must always open via SQLCipher with Keystore-backed 256-bit passphrase; never use `fallbackToDestructiveMigration()` in production.
 - Compose 120 Hz discipline: `@Immutable` UI state, `ImmutableList`, mandatory `key` and `contentType` on every lazy list/grid, zero disk I/O or bitmap/color computation during composition or scroll.
 

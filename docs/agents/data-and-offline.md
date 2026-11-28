@@ -9,6 +9,8 @@
 - `MaigoDatabaseHolder` (`@Singleton`) owns the Room instance. `close()` drops it and `closeAndDeleteFiles()` also deletes the file and its `-wal`, `-shm` and `-journal` companions; the next `holder.database` access builds a new instance. Never inject `MaigoDatabase`: each DAO is provided as a delegating `Holder*Dao` (`HolderServerDao`) that resolves `holder.database` on every call. Flows are `holder.generation.flatMapLatest { ... }`: `close()` bumps the generation, so a collector running during a reset switches to the rebuilt database. Room's `close()` waits for queries in flight; a call that already holds the old instance fails afterwards. Add one delegate for every new DAO.
 - WAL mode enabled, `exportSchema = true` under `core/database/schemas/`, explicit `Migration` objects for every version bump, never `fallbackToDestructiveMigration()` in production.
 - Use FTS4/FTS5 virtual tables for instant local search across tracks, artists, and albums.
+- `ServerEntity` (`servers` table) holds metadata only: `id`, `type`, `name`, `server_type`, `server_version`, `api_version`, `open_subsonic`, `created_at`. URL, username and password never go in Room (a Konsist rule forbids `baseUrl`/`username`/`password` in `@Entity` classes); they are one JSON entry under the `SecretStore` key `server/<id>/credentials`.
+- `SecretStore` (interface in `:core:common`) is implemented by `FileSecretStore` (`:core:security`): one private file written atomically, one AES-256-GCM entry per key (random IV), keys in clear. `KeystoreSecretCipher` holds the non-exportable Keystore key. Keys in use: `db/passphrase` and `server/<id>/credentials`.
 - Local `PlaylistFolderEntity` supports organizing playlists into folders client-side.
 
 ## Startup Failure & Reset

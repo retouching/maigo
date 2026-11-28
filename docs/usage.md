@@ -3,9 +3,13 @@
 ## Connecting a server
 
 1. On first launch, maigo opens the add-server screen. Enter your Navidrome (or OpenSubsonic) server address, username, and password, then tap **Connect**.
-2. An address that starts with `http://` is not encrypted: maigo asks you to confirm before it connects. For `https://`, the server certificate must come from an authority built into Android: authorities you install yourself are not trusted.
-3. Once connected, name the server and tap **Save**. maigo opens the home screen with the server address, username, and version.
-4. All credentials are stored encrypted via Android Keystore.
+2. An address that starts with `http://` is not encrypted: maigo asks you to confirm before it connects. For `https://`, the server certificate must come from an authority built into Android: authorities you install yourself are not trusted. If your server redirects `http://` to `https://` on the same host and path (a reverse proxy does this), maigo follows that redirect once and saves the `https://` address, so later requests are encrypted. Any other redirect is refused with a message asking you to enter the new address directly.
+3. Once connected, name the server and tap **Save**. maigo opens the home screen with the server host name, username, and version.
+4. The address, username, and password are stored encrypted via Android Keystore.
+
+## Language
+
+maigo is available in English and French and follows the language of your device. On Android 13 and later you can also set it per app in Android settings, under Languages.
 
 ## If maigo can't open your data
 
@@ -16,16 +20,20 @@ maigo encrypts its local data with a key kept in Android Keystore. If it cannot 
 
 When the storage is full, maigo shows "Storage full" and never offers a reset: free up some space, then tap **Try again**.
 
-## Online and Offline modes
+## Planned features
+
+The sections below describe features that are not in maigo yet.
+
+### Online and Offline modes (planned)
 
 - **Online mode**: streams tracks not yet stored locally, refreshes metadata from the server (via pull-to-refresh or the refresh action), and flushes queued favorites and scrobbles.
 - **Offline mode**: disables all network calls immediately. Uncached tracks and Internet Radio stations appear dimmed so playable local content is obvious at a glance.
 
-## Downloads vs Cache
+### Downloads vs Cache (planned)
 
 - **Downloads**: albums, playlists, or tracks you explicitly download remain available offline until you remove them. You can choose original quality or server-side transcoding independently from streaming quality.
 - **Cache**: recently streamed tracks and cover artwork are cached automatically up to a configurable size limit and evicted automatically (LRU) without touching explicit downloads.
 
-## Private listening mode
+### Private listening mode (planned)
 
 Enable **Private session** when you want playback to stay local: maigo skips `Now Playing` updates, skips scrobbling, and does not record tracks in local listening history.
