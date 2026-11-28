@@ -13,7 +13,7 @@
       ├── :core:data ── :core:database, :core:network, :core:security, :core:media, :core:common, :core:model
       ├── :core:media ── :core:network, :core:common, :core:model
       ├── :core:network ── :core:security, :core:common, :core:model
-      ├── :core:database ── :core:security, :core:common, :core:model
+      ├── :core:database ── :core:common, :core:model
       ├── :core:security ── :core:common
       └── :core:testing (testImplementation / androidTestImplementation only)
 ```
