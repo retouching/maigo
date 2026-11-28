@@ -9,5 +9,13 @@ android {
 
 dependencies {
     api(projects.core.common)
-    implementation(libs.androidx.datastore.preferences)
+    implementation(libs.kotlinx.coroutines.core)
+
+    testImplementation(projects.core.testing)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
+    testRuntimeOnly(libs.junit.vintage.engine)
+
+    androidTestImplementation(libs.kotlinx.coroutines.core)
 }

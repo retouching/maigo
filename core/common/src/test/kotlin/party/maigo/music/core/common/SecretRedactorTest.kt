@@ -14,7 +14,7 @@ class SecretRedactorTest {
         val redacted = redactor.redact(raw)
 
         assertEquals(
-            "GET https://music.example/rest/ping.view?u=alice&t=[REDACTED]&s=[REDACTED]&p=[REDACTED] " +
+            "GET https://music.example/rest/ping.view?u=[REDACTED]&t=[REDACTED]&s=[REDACTED]&p=[REDACTED] " +
                 "Authorization: [REDACTED]",
             redacted
         )
@@ -28,7 +28,7 @@ class SecretRedactorTest {
             )
 
         assertEquals(
-            "https://music.example/rest/ping.view?u=alice&v=1.16.1&t=[REDACTED]&s=[REDACTED]&p=[REDACTED]&f=json",
+            "https://music.example/rest/ping.view?u=[REDACTED]&v=1.16.1&t=[REDACTED]&s=[REDACTED]&p=[REDACTED]&f=json",
             redacted
         )
     }
@@ -38,5 +38,13 @@ class SecretRedactorTest {
         val redactor = SecretRedactor { listOf("https://music.example") }
 
         assertEquals("Connecting to [REDACTED]/rest", redactor.redact("Connecting to https://music.example/rest"))
+    }
+
+    @Test
+    fun `redacts the username in a query, whatever the name or case`() {
+        assertEquals(
+            "?U=[REDACTED]&username=[REDACTED]&v=1",
+            SecretRedactor().redact("?U=alice&username=bob&v=1")
+        )
     }
 }
