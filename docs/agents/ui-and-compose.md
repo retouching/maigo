@@ -20,20 +20,21 @@ Source: the validated add-server mockup (2026-11-28). Values are in `dp` / `sp`.
 - The brand icon (`docs/assets/icon.svg`, vector drawable in `:core:designsystem`) is shown as is: no background tile, no tint, no effect.
 
 ### Typography
-- Single family: **DM Sans** (SIL OFL), bundled as a variable font in `:core:designsystem/src/main/res/font/`. Never use downloadable fonts (they require Google Play Services).
-- Weights: 400 (body), 500 (labels, tabs), 700 (titles, buttons).
+- Two families (SIL OFL), bundled as variable fonts in `:core:designsystem/src/main/res/font/`. Never use downloadable fonts (they require Google Play Services).
+  - **Sora** for titles (screen, page and dialog titles): weight 700 at 22sp and above, 600 below.
+  - **Outfit** for everything else (body, labels, tabs, buttons, notes): weights 400, 500, 700.
 
-| Role | Size | Weight | Color |
-|---|---|---|---|
-| Screen title, top-level page (`displaySmall`) | 26sp | 700 | `text` |
-| Screen title, setup and form screens (`headlineSmall`) | 22sp | 700 | `text` |
-| Dialog title (`titleLarge`) | 19sp | 700 | `text` |
-| Primary button | 15sp | 700 | `onPrimary` |
-| Body, field value, list row (`bodyLarge`) | 14sp | 400 | `text` |
-| Tab, dialog button (`labelLarge`) | 13–14sp | 500 / 700 | `textSecondary` / `text` |
-| Alert, dialog body, inline status (`bodyMedium`) | 13sp | 400 | per component |
-| Secondary note, field error (`bodySmall`) | 12sp | 400 | `textSecondary` / `error` |
-| Field label inside a row (`labelSmall`) | 11sp | 500 | `label` |
+| Role | Font | Size | Weight | Color |
+|---|---|---|---|---|
+| Screen title, top-level page (`displaySmall`) | Sora | 26sp | 700 | `text` |
+| Screen title, setup and form screens (`headlineSmall`) | Sora | 22sp | 700 | `text` |
+| Dialog title (`titleLarge`) | Sora | 19sp | 600 | `text` |
+| Primary button | Outfit | 15sp | 700 | `onPrimary` |
+| Body, field value, list row (`bodyLarge`) | Outfit | 14sp | 400 | `text` |
+| Tab, dialog button (`labelLarge`) | Outfit | 13–14sp | 500 / 700 | `textSecondary` / `text` |
+| Alert, dialog body, inline status (`bodyMedium`) | Outfit | 13sp | 400 | per component |
+| Secondary note, field error (`bodySmall`) | Outfit | 12sp | 400 | `textSecondary` / `error` |
+| Field label inside a row (`labelSmall`) | Outfit | 11sp | 500 | `label` |
 
 - Titles: letter spacing −0.2sp. Body line height ≈ 1.4–1.5×.
 - Text containers never have fixed heights: everything must survive 200% font scale.
