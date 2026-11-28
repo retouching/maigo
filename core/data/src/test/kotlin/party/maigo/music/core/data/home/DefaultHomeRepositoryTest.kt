@@ -1,0 +1,423 @@
+package party.maigo.music.core.data.home
+
+import androidx.room.Room
+import app.cash.turbine.test
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
+import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.server.ServerRepository
+import party.maigo.music.core.data.server.ValidatedServer
+import party.maigo.music.core.database.MaigoDatabase
+import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.model.DomainError
+import party.maigo.music.core.model.Server
+import party.maigo.music.core.model.ServerCredentials
+import party.maigo.music.core.model.home.AlbumCard
+import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.home.HomeTile
+import party.maigo.music.core.network.AlbumListType
+import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
+import party.maigo.music.core.network.opensubsonic.dto.SongDto
+import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
+import party.maigo.music.core.testing.FakeClock
+import party.maigo.music.core.testing.TestDispatcherProvider
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class DefaultHomeRepositoryTest {
+    private val provider = FakeMusicProvider()
+    private val connectivity = FakeConnectivityMonitor()
+    private val clock = FakeClock(1_000_000L)
+    private val dispatchers = TestDispatcherProvider(UnconfinedTestDispatcher())
+    private val credentials = ServerCredentials("https://host.example", "user", "pass")
+    private val credentialsCalls = AtomicInteger()
+    private var credentialsResult: AppResult<ServerCredentials> = AppResult.Success(credentials)
+    private lateinit var database: MaigoDatabase
+    private lateinit var repository: DefaultHomeRepository
+
+    private val servers = object : ServerRepository {
+        override fun observeCurrentServer() = throw UnsupportedOperationException()
+
+        override suspend fun credentials(serverId: String): AppResult<ServerCredentials> {
+            credentialsCalls.incrementAndGet()
+            return credentialsResult
+        }
+
+        override suspend fun needsCleartextConsent(baseUrl: String): Boolean = throw UnsupportedOperationException()
+
+        override suspend fun validate(baseUrl: String, username: String, password: String): AppResult<ValidatedServer> =
+            throw UnsupportedOperationException()
+
+        override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
+            throw UnsupportedOperationException()
+    }
+
+    @Before
+    fun setUp() = runTest {
+        database = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), MaigoDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        database.serverDao().insert(ServerEntity("s", "OPEN_SUBSONIC", "s", "navidrome", "0.58.0", "1.16.1", true, 1L))
+        repository = DefaultHomeRepository(database.homeDao(), servers, provider, connectivity, clock, dispatchers)
+        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 3))
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Success(albums("f", 2))
+        provider.albumLists[AlbumListType.Newest] = AppResult.Success(albums("n", 2))
+        provider.starredResult = AppResult.Success(Starred2Dto())
+        provider.playlistsResult = AppResult.Success(emptyList())
+    }
+
+    @After
+    fun tearDown() = database.close()
+
+    private fun albums(prefix: String, count: Int) = (1..count).map {
+        AlbumDto(id = "$prefix$it", name = "Name $prefix$it", displayArtist = "Artist", coverArt = "cov-$prefix$it")
+    }
+
+    private fun playlist(id: String, changed: String) = PlaylistDto(id = id, name = "PL $id", changed = changed)
+
+    private fun starredTrack() =
+        Starred2Dto(song = listOf(SongDto(id = "t1", title = "T", starred = "2025-01-01T00:00:00Z")))
+
+    private fun calls() = provider.albumListRequests.size + provider.starredCalls + provider.playlistsCalls
+
+    @Test
+    fun `empty cache is flagged and has no tile`() = runTest {
+        val home = repository.observeHome("s").first()
+        assertTrue(home.isEmptyCache)
+        assertNull(home.fetchedAt)
+        assertTrue(home.tiles.isEmpty())
+        assertTrue(home.recent.isEmpty())
+    }
+
+    @Test
+    fun `refresh writes the three rows in order and observeHome reads them back`() = runTest {
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        val home = repository.observeHome("s").first()
+        assertFalse(home.isEmptyCache)
+        assertEquals(1_000_000L, home.fetchedAt)
+        assertEquals(listOf("r1", "r2", "r3"), home.recent.map { it.id })
+        assertEquals(listOf("f1", "f2"), home.frequent.map { it.id })
+        assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
+        assertEquals(AlbumCard("r1", "Name r1", "Artist", CoverArt("s", "cov-r1")), home.recent.first())
+        assertEquals(
+            setOf(AlbumListType.Recent, AlbumListType.Frequent, AlbumListType.Newest),
+            provider.albumListRequests.map { it.first }.toSet()
+        )
+        assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
+    }
+
+    @Test
+    fun `rows hold at most 20 albums`() = runTest {
+        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 25))
+        repository.refresh("s", force = false)
+        assertEquals(20, repository.observeHome("s").first().recent.size)
+    }
+
+    @Test
+    fun `tiles are favorites then playlists by change date then recent albums without duplicates`() = runTest {
+        provider.starredResult = AppResult.Success(starredTrack())
+        provider.playlistsResult = AppResult.Success(
+            listOf(
+                playlist("old", "2024-01-01T00:00:00Z"),
+                playlist("new", "2025-06-01T00:00:00Z")
+            )
+        )
+        provider.albumLists[AlbumListType.Recent] =
+            AppResult.Success(albums("r", 3) + AlbumDto(id = "r1", name = "Name r1", coverArt = "cov-r1"))
+        repository.refresh("s", force = false)
+        val tiles = repository.observeHome("s").first().tiles
+        assertEquals(
+            listOf(
+                HomeTile.Favorites,
+                HomeTile.PlaylistTile("new", "PL new", null),
+                HomeTile.PlaylistTile("old", "PL old", null),
+                HomeTile.AlbumTile("r1", "Name r1", CoverArt("s", "cov-r1")),
+                HomeTile.AlbumTile("r2", "Name r2", CoverArt("s", "cov-r2")),
+                HomeTile.AlbumTile("r3", "Name r3", CoverArt("s", "cov-r3"))
+            ),
+            tiles
+        )
+    }
+
+    @Test
+    fun `tiles hold at most 8 entries and skip favorites without a starred track`() = runTest {
+        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 20))
+        repository.refresh("s", force = false)
+        val tiles = repository.observeHome("s").first().tiles
+        assertEquals(8, tiles.size)
+        assertTrue(tiles.none { it is HomeTile.Favorites })
+    }
+
+    @Test
+    fun `a favorite removed on the server drops the favorites tile`() = runTest {
+        provider.starredResult = AppResult.Success(starredTrack())
+        repository.refresh("s", force = false)
+        assertTrue(repository.observeHome("s").first().tiles.first() is HomeTile.Favorites)
+        provider.starredResult = AppResult.Success(Starred2Dto())
+        repository.refresh("s", force = true)
+        assertTrue(repository.observeHome("s").first().tiles.none { it is HomeTile.Favorites })
+    }
+
+    @Test
+    fun `no emission mixes the list headers with rows from before the refresh`() = runTest {
+        repository.observeHome("s").test {
+            assertTrue(awaitItem().isEmptyCache)
+            repository.refresh("s", force = false)
+            val next = awaitItem()
+            assertFalse(next.isEmptyCache)
+            assertEquals(listOf("r1", "r2", "r3"), next.recent.map { it.id })
+            assertEquals(listOf("f1", "f2"), next.frequent.map { it.id })
+            assertEquals(listOf("n1", "n2"), next.newest.map { it.id })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an empty library after a successful refresh is not an empty cache`() = runTest {
+        provider.albumLists[AlbumListType.Recent] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListType.Newest] = AppResult.Success(emptyList())
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        val home = repository.observeHome("s").first()
+        assertFalse(home.isEmptyCache)
+        assertEquals(1_000_000L, home.fetchedAt)
+        assertTrue(home.recent.isEmpty() && home.frequent.isEmpty() && home.newest.isEmpty())
+        assertTrue(home.tiles.isEmpty())
+        assertFalse(repository.isStale("s"))
+    }
+
+    @Test
+    fun `a failing playlists call writes nothing`() = runTest {
+        provider.playlistsResult = AppResult.Failure(DomainError.ServerError(500))
+        assertEquals(AppResult.Failure(DomainError.ServerError(500)), repository.refresh("s", force = false))
+        assertTrue(repository.observeHome("s").first().isEmptyCache)
+    }
+
+    @Test
+    fun `more than 8 playlists fill the grid with no album tile`() = runTest {
+        provider.playlistsResult = AppResult.Success(
+            (1..9).map { playlist("p$it", "2025-01-%02dT00:00:00Z".format(it)) }
+        )
+        repository.refresh("s", force = false)
+        val tiles = repository.observeHome("s").first().tiles
+        assertEquals(8, tiles.size)
+        assertTrue(tiles.all { it is HomeTile.PlaylistTile })
+        assertEquals("p9", (tiles.first() as HomeTile.PlaylistTile).id)
+    }
+
+    @Test
+    fun `starred albums and artists alone give no favorites tile`() = runTest {
+        provider.starredResult = AppResult.Success(
+            Starred2Dto(
+                artist = listOf(ArtistDto(id = "ar", name = "A", starred = "2025-01-01T00:00:00Z")),
+                album = listOf(AlbumDto(id = "al", name = "B", starred = "2025-01-01T00:00:00Z"))
+            )
+        )
+        repository.refresh("s", force = false)
+        assertTrue(repository.observeHome("s").first().tiles.none { it is HomeTile.Favorites })
+    }
+
+    @Test
+    fun `a failed refresh keeps the previous content`() = runTest {
+        provider.starredResult = AppResult.Success(starredTrack())
+        repository.refresh("s", force = false)
+        val before = repository.observeHome("s").first()
+        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("x", 2))
+        provider.starredResult = AppResult.Failure(DomainError.Timeout)
+        clock.advanceBy(60_000L)
+        assertEquals(AppResult.Failure(DomainError.Timeout), repository.refresh("s", force = true))
+        assertEquals(before, repository.observeHome("s").first())
+    }
+
+    @Test
+    fun `rows never repeat an album id`() = runTest {
+        provider.albumLists[AlbumListType.Frequent] =
+            AppResult.Success(albums("f", 2) + AlbumDto(id = "f1", name = "Name f1", coverArt = "cov-f1"))
+        repository.refresh("s", force = false)
+        assertEquals(listOf("f1", "f2"), repository.observeHome("s").first().frequent.map { it.id })
+    }
+
+    @Test
+    fun `a failing call writes nothing and returns its error`() = runTest {
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        assertEquals(AppResult.Failure(DomainError.Timeout), repository.refresh("s", force = false))
+        assertTrue(repository.observeHome("s").first().isEmptyCache)
+        assertTrue(repository.isStale("s"))
+    }
+
+    @Test
+    fun `a failing starred call writes nothing`() = runTest {
+        provider.starredResult = AppResult.Failure(DomainError.Unauthorized)
+        assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
+        assertTrue(repository.observeHome("s").first().isEmptyCache)
+    }
+
+    @Test
+    fun `credentials failure is returned without call`() = runTest {
+        credentialsResult = AppResult.Failure(DomainError.StorageError)
+        assertEquals(AppResult.Failure(DomainError.StorageError), repository.refresh("s", force = false))
+        assertEquals(0, calls())
+    }
+
+    @Test
+    fun `a fresh cache makes no call`() = runTest {
+        repository.refresh("s", force = false)
+        val before = calls()
+        clock.advanceBy(14 * 60_000L)
+        assertFalse(repository.isStale("s"))
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        assertEquals(before, calls())
+    }
+
+    @Test
+    fun `a cache older than 15 minutes is stale and refreshes`() = runTest {
+        repository.refresh("s", force = false)
+        val before = calls()
+        clock.advanceBy(15 * 60_000L + 1)
+        assertTrue(repository.isStale("s"))
+        repository.refresh("s", force = false)
+        assertTrue(calls() > before)
+    }
+
+    @Test
+    fun `a missing list makes the cache stale`() = runTest {
+        assertTrue(repository.isStale("s"))
+    }
+
+    @Test
+    fun `force refreshes a fresh cache`() = runTest {
+        repository.refresh("s", force = false)
+        val before = calls()
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = true))
+        assertEquals(before + 5, calls())
+    }
+
+    /** The freshness check reads Room on its own thread: the calls arrive in real time, not on the test clock. */
+    private suspend fun awaitCredentials(count: Int) = withContext(Dispatchers.Default) {
+        withTimeout(5_000L) { while (credentialsCalls.get() < count) delay(5L) }
+    }
+
+    private suspend fun awaitRequests(count: Int) = withContext(Dispatchers.Default) {
+        withTimeout(5_000L) { while (provider.albumListRequests.size < count) delay(5L) }
+    }
+
+    /** Bounded real wait, long enough for a second call that was not blocked to reach the server. */
+    private suspend fun settle() = withContext(Dispatchers.Default) { delay(SETTLE_MILLIS) }
+
+    private fun CoroutineScope.parked(force: Boolean) =
+        async(start = CoroutineStart.UNDISPATCHED) { repository.refresh("s", force) }
+
+    /** Parks a first refresh at the closed gate, then starts a second one and checks it only waits for the lock. */
+    private suspend fun CoroutineScope.parkedPair(
+        force: Boolean
+    ): Pair<Deferred<AppResult<Unit>>, Deferred<AppResult<Unit>>> {
+        val first = parked(force)
+        awaitCredentials(1)
+        awaitRequests(3)
+        val second = parked(force)
+        settle()
+        assertEquals(1, credentialsCalls.get())
+        assertEquals(3, provider.albumListRequests.size)
+        assertTrue(first.isActive && second.isActive)
+        return first to second
+    }
+
+    @Test
+    fun `two simultaneous refreshes make one series of calls`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        val (first, second) = parkedPair(force = false)
+        gate.complete(Unit)
+        assertEquals(AppResult.Success(Unit), first.await())
+        assertEquals(AppResult.Success(Unit), second.await())
+        assertEquals(1, credentialsCalls.get())
+        assertEquals(3, provider.albumListRequests.size)
+        assertEquals(1, provider.starredCalls)
+        assertEquals(1, provider.playlistsCalls)
+    }
+
+    @Test
+    fun `a forced refresh that waited for a successful one does not repeat the calls`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        val (first, second) = parkedPair(force = true)
+        gate.complete(Unit)
+        first.await()
+        assertEquals(AppResult.Success(Unit), second.await())
+        assertEquals(1, credentialsCalls.get())
+        assertEquals(3, provider.albumListRequests.size)
+    }
+
+    @Test
+    fun `a waiting refresh retries when the first one failed`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        val (first, second) = parkedPair(force = false)
+        gate.complete(Unit)
+        assertEquals(AppResult.Failure(DomainError.Timeout), first.await())
+        assertEquals(AppResult.Failure(DomainError.Timeout), second.await())
+        assertEquals(2, credentialsCalls.get())
+        assertEquals(6, provider.albumListRequests.size)
+    }
+
+    @Test
+    fun `cancelling the refresh that holds the lock releases it`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        val (first, second) = parkedPair(force = false)
+        first.cancel()
+        awaitCredentials(2)
+        awaitRequests(6)
+        assertTrue(second.isActive)
+        gate.complete(Unit)
+        assertEquals(AppResult.Success(Unit), second.await())
+        assertFalse(repository.isStale("s"))
+    }
+
+    @Test
+    fun `offline returns NetworkUnavailable without call`() = runTest {
+        connectivity.online = false
+        assertEquals(AppResult.Failure(DomainError.NetworkUnavailable), repository.refresh("s", force = true))
+        assertEquals(0, calls())
+    }
+
+    @Test
+    fun `offline with a fresh cache is a success without call`() = runTest {
+        repository.refresh("s", force = false)
+        val before = calls()
+        connectivity.online = false
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        assertEquals(before, calls())
+    }
+
+    private companion object {
+        const val SETTLE_MILLIS = 300L
+    }
+}

@@ -1,5 +1,8 @@
 package party.maigo.music.core.data.fakes
 
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.model.DomainError
@@ -54,7 +57,11 @@ class FakeMusicProvider(
     /** Programmable album lists by type; a type without an entry answers "unsupported". */
     val albumLists = mutableMapOf<AlbumListType, AppResult<List<AlbumDto>>>()
 
-    val albumListRequests = mutableListOf<Triple<AlbumListType, Int, Int>>()
+    /** When set, every album list call suspends until it completes. */
+    @Volatile
+    var albumListGate: CompletableDeferred<Unit>? = null
+
+    val albumListRequests: MutableList<Triple<AlbumListType, Int, Int>> = CopyOnWriteArrayList()
 
     override suspend fun albumList(
         credentials: ServerCredentials,
@@ -63,6 +70,7 @@ class FakeMusicProvider(
         offset: Int
     ): AppResult<List<AlbumDto>> {
         albumListRequests += Triple(type, size, offset)
+        albumListGate?.await()
         return albumLists[type] ?: unsupported
     }
 
@@ -78,9 +86,26 @@ class FakeMusicProvider(
 
     override suspend fun artistsIndexLastModified(credentials: ServerCredentials): AppResult<Long?> = unsupported
 
-    override suspend fun starred(credentials: ServerCredentials): AppResult<Starred2Dto> = unsupported
+    /** Programmable favorites and playlists; unset answers "unsupported". */
+    var starredResult: AppResult<Starred2Dto> = unsupported
 
-    override suspend fun playlists(credentials: ServerCredentials): AppResult<List<PlaylistDto>> = unsupported
+    var playlistsResult: AppResult<List<PlaylistDto>> = unsupported
+
+    private val starred = AtomicInteger()
+    private val playlists = AtomicInteger()
+
+    val starredCalls: Int get() = starred.get()
+    val playlistsCalls: Int get() = playlists.get()
+
+    override suspend fun starred(credentials: ServerCredentials): AppResult<Starred2Dto> {
+        starred.incrementAndGet()
+        return starredResult
+    }
+
+    override suspend fun playlists(credentials: ServerCredentials): AppResult<List<PlaylistDto>> {
+        playlists.incrementAndGet()
+        return playlistsResult
+    }
 
     override suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto> =
         unsupported

@@ -11,6 +11,8 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import party.maigo.music.core.data.connectivity.AndroidConnectivityMonitor
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.home.DefaultHomeRepository
+import party.maigo.music.core.data.home.HomeRepository
 import party.maigo.music.core.data.reset.AppDataResetter
 import party.maigo.music.core.data.reset.DefaultAppDataResetter
 import party.maigo.music.core.data.server.DefaultServerRepository
@@ -30,6 +32,10 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindConnectivityMonitor(monitor: AndroidConnectivityMonitor): ConnectivityMonitor
+
+    @Binds
+    @Singleton
+    abstract fun bindHomeRepository(repository: DefaultHomeRepository): HomeRepository
 
     companion object {
         @Provides

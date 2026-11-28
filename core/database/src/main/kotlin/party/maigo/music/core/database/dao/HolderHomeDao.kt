@@ -33,6 +33,9 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         starred: HomeStarredWrite
     ) = delegate.writeHome(serverId, fetchedAt, lists, playlists, starred)
 
+    override suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int) =
+        delegate.snapshot(serverId, rowSize, playlistLimit)
+
     override suspend fun clearStarred(serverId: String) = delegate.clearStarred(serverId)
 
     override fun observeListAlbums(serverId: String, list: String, limit: Int): Flow<List<AlbumEntity>> =
@@ -48,6 +51,14 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         holder.generation.flatMapLatest { holder.database.homeDao().observeStarredTrackCount(serverId) }
 
     // Protected primitives are only reached through the delegate's own transactions.
+    override suspend fun listAlbums(serverId: String, list: String, limit: Int) = error(UNUSED)
+
+    override suspend fun listHeaders(serverId: String) = error(UNUSED)
+
+    override suspend fun recentPlaylists(serverId: String, limit: Int) = error(UNUSED)
+
+    override suspend fun starredTrackCount(serverId: String) = error(UNUSED)
+
     override suspend fun upsertAlbums(albums: List<AlbumEntity>) = error(UNUSED)
 
     override suspend fun upsertArtists(artists: List<ArtistEntity>) = error(UNUSED)

@@ -22,6 +22,16 @@ class HomeListWrite(val list: String, val albums: List<AlbumEntity>, val entries
 /** The favorites of a home refresh: every starred artist, album and track the server returned. */
 class HomeStarredWrite(val artists: List<ArtistEntity>, val albums: List<AlbumEntity>, val tracks: List<TrackEntity>)
 
+/** One consistent read of everything the home screen shows, taken in a single transaction. */
+class HomeSnapshot(
+    val lists: List<HomeListEntity>,
+    val recent: List<AlbumEntity>,
+    val frequent: List<AlbumEntity>,
+    val newest: List<AlbumEntity>,
+    val playlists: List<PlaylistEntity>,
+    val starredTrackCount: Int
+)
+
 /**
  * Reads and writes of the home screen: the album lists ([HomeListType]), the latest playlists and
  * the favorites count. Every write method is one transaction and every row is scoped by its `server_id`.
@@ -79,6 +89,40 @@ abstract class HomeDao {
         clearStarredAlbums(serverId)
         clearStarredArtists(serverId)
     }
+
+    /**
+     * Reads the list headers, the three rows (at most [rowSize] albums each), the [playlistLimit] latest playlists
+     * and the starred track count in one transaction, so a concurrent [writeHome] is seen whole or not at all.
+     */
+    @Transaction
+    open suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int): HomeSnapshot = HomeSnapshot(
+        lists = listHeaders(serverId),
+        recent = listAlbums(serverId, HomeListType.RECENT, rowSize),
+        frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize),
+        newest = listAlbums(serverId, HomeListType.NEWEST, rowSize),
+        playlists = recentPlaylists(serverId, playlistLimit),
+        starredTrackCount = starredTrackCount(serverId)
+    )
+
+    @Query(
+        """
+        SELECT albums.* FROM home_list_entries
+        JOIN albums ON albums.server_id = home_list_entries.server_id AND albums.id = home_list_entries.album_id
+        WHERE home_list_entries.server_id = :serverId AND home_list_entries.list = :list
+        ORDER BY home_list_entries.position
+        LIMIT :limit
+        """
+    )
+    protected abstract suspend fun listAlbums(serverId: String, list: String, limit: Int): List<AlbumEntity>
+
+    @Query("SELECT * FROM home_lists WHERE server_id = :serverId")
+    protected abstract suspend fun listHeaders(serverId: String): List<HomeListEntity>
+
+    @Query("SELECT * FROM playlists WHERE server_id = :serverId ORDER BY changed_at DESC, id LIMIT :limit")
+    protected abstract suspend fun recentPlaylists(serverId: String, limit: Int): List<PlaylistEntity>
+
+    @Query("SELECT COUNT(*) FROM tracks WHERE server_id = :serverId AND starred_at IS NOT NULL")
+    protected abstract suspend fun starredTrackCount(serverId: String): Int
 
     @Query(
         """
