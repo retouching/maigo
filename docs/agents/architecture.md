@@ -32,6 +32,16 @@
 - `maigo.android.hilt` — KSP + Hilt.
 - `maigo.quality` — Detekt + ktlint wired to root configs.
 
+## HTTP Client and User-Agent
+- OkHttp by default: all HTTP traffic goes through the single `OkHttpClient` provided by `:core:network` (Coil 3 via `OkHttpNetworkFetcherFactory(client)`, Media3 via `OkHttpDataSource.Factory(client)`, downloads through the same client). No `OkHttpClient.Builder()` or `OkHttpClient()` outside `:core:network` (Konsist rule in `ArchitectureTest`).
+- The User-Agent is always built by `UserAgent` (`full(name, version)` and `short()`); no `"User-Agent"` literal and no string starting with `maigo/` outside `UserAgent.kt` and `UserAgentInterceptor.kt`. The last token of the full form names the HTTP stack that really sends the request: `okhttp/<OkHttp.VERSION>` via the interceptor. A non-OkHttp stack must call `full` with its own name and version.
+- Coil 3 registers its own `OkHttpNetworkFetcherFactory` (own client, own User-Agent) through ServiceLoader when `coil-network-okhttp` is on the classpath, and the Konsist rule cannot see it: build the `ImageLoader` with `serviceLoaderEnabled(false)` and `components { add(OkHttpNetworkFetcherFactory(callFactory = { client })) }`.
+- `UserAgentInterceptor` is installed with `addNetworkInterceptor`, so the header is recomputed on every hop and replaces any header set by OkHttp, Coil, Media3 or the caller. A redirect to another origin gets the short form.
+- Form selection by origin: `KnownServerOrigins` (an `Origin(scheme, host, port)` set, thread-safe) holds the saved servers and the origins under validation. The match is on the full origin, never the host alone. Unknown origins always get the short form.
+- Origin lifecycle: `DefaultServerRepository.refreshSavedOrigins()` is the single writer of the saved set (under a lock): it re-derives it from the stored row and its credentials on every `observeCurrentServer` emission and after `addServer`, and empties it when the credentials cannot be read or the database read fails. `DefaultAppDataResetter` empties it on a reset. `validate` wraps the ping in `KnownServerOrigins.whileValidating`: the origin is known only while the ping runs (counted per origin, so overlapping validations do not end each other) and is forgotten on success, failure and cancellation alike; `addServer` is what makes it saved.
+- Konsist (`ArchitectureTest`) also bans, outside `:core:network`, `DefaultHttpDataSource`, `CronetDataSource`, `HttpURLConnection`, `openConnection(`, `java.net.http` and `WebView.loadUrl`: a stack that needs one must be justified and call `UserAgent.full` with its own name.
+- `AppInfo` (`:core:common`) is provided by `:app` (`AppModule`) from `BuildConfig` and `Build.VERSION`.
+
 ## Multi-Backend Readiness
 - `:core:network` defines a protocol-agnostic `MusicProvider` interface.
 - V1 implements `OpenSubsonicProvider` (Navidrome, Gonic, Airsonic).

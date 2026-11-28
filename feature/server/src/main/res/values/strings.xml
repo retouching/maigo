@@ -24,6 +24,7 @@
     <string name="add_server_error_certificate">Android does not trust this HTTPS certificate.</string>
     <string name="add_server_error_credentials">Incorrect username or password.</string>
     <string name="add_server_error_unsupported">This server does not respond like a Subsonic server.</string>
+    <string name="add_server_error_redirect">This server redirects to another address. Enter that address directly.</string>
     <string name="add_server_error_too_old">This server version is too old.</string>
     <string name="add_server_error_server">The server returned an error. Try again later.</string>
     <string name="add_server_address_placeholder">https://music.example.org</string>

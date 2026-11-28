@@ -20,6 +20,7 @@ class ErrorMessagesTest {
             DomainError.StorageFull to R.string.add_server_error_storage,
             DomainError.InvalidConfig to R.string.add_server_error_name,
             DomainError.UnsupportedServer to R.string.add_server_error_unsupported,
+            DomainError.RedirectNotFollowed to R.string.add_server_error_redirect,
             DomainError.ServerTooOld to R.string.add_server_error_too_old,
             DomainError.NotFound to R.string.add_server_error_server,
             DomainError.ServerError(null) to R.string.add_server_error_server,

@@ -20,10 +20,19 @@ class FakeServerRepository : ServerRepository {
     var validateGate: CompletableDeferred<Unit>? = null
     var addGate: CompletableDeferred<Unit>? = null
 
+    /** Decides the cleartext consent; the default mimics the real rule on a plain `http://` address. */
+    var needsConsent: (String) -> Boolean = { it.trim().startsWith("http://", ignoreCase = true) }
+    val consentCalls = mutableListOf<String>()
+
     val validateCalls = mutableListOf<Triple<String, String, String>>()
     val addCalls = mutableListOf<String>()
 
     override fun observeCurrentServer(): Flow<ServerState> = flowOf(ServerState.None)
+
+    override suspend fun needsCleartextConsent(baseUrl: String): Boolean {
+        consentCalls += baseUrl
+        return needsConsent(baseUrl)
+    }
 
     override suspend fun credentials(serverId: String): AppResult<ServerCredentials> =
         error("credentials() is not used by the add-server flow")
@@ -43,14 +52,9 @@ class FakeServerRepository : ServerRepository {
     }
 
     companion object {
-        fun validated(
-            serverType: String? = "navidrome",
-            serverVersion: String? = "0.58.0",
-            cleartext: Boolean = false
-        ) = ValidatedServer(
+        fun validated(serverType: String? = "navidrome", serverVersion: String? = "0.58.0") = ValidatedServer(
             credentials = ServerCredentials("https://music.example.org", "minami", "secret"),
-            info = ServerInfo(serverType, serverVersion, "1.16.1", true),
-            isCleartext = cleartext
+            info = ServerInfo(serverType, serverVersion, "1.16.1", true)
         )
     }
 }

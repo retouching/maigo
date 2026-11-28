@@ -15,7 +15,16 @@ interface ServerRepository {
 
     suspend fun credentials(serverId: String): AppResult<ServerCredentials>
 
-    /** Normalizes the URL, checks connectivity, then pings the server. Stores nothing. */
+    /**
+     * True when the address as typed normalizes to plain `http://`: the user must consent before the
+     * credentials hash is sent in clear text. Single source of that decision. Runs off the main thread.
+     */
+    suspend fun needsCleartextConsent(baseUrl: String): Boolean
+
+    /**
+     * Normalizes the URL, checks connectivity, then pings the server. Stores nothing. When the server only
+     * redirected to the https form of the same address, the returned credentials hold that https URL.
+     */
     suspend fun validate(baseUrl: String, username: String, password: String): AppResult<ValidatedServer>
 
     /** Stores the credentials, then the server row. Rolls the credentials back when the row fails. */

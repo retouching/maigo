@@ -8,7 +8,7 @@ import party.maigo.music.core.common.SecretRedactor
 
 /**
  * Logs method, path and status code only. The host is replaced by `[server]` and the query goes through
- * [SecretRedactor]; the username (`u`) is masked too.
+ * [SecretRedactor], which masks the username (`u`), the token and the salt.
  */
 class RedactingLoggingInterceptor(private val logger: AppLogger, private val redactor: SecretRedactor) :
     Interceptor {
@@ -26,12 +26,11 @@ class RedactingLoggingInterceptor(private val logger: AppLogger, private val red
     }
 
     private fun describe(method: String, path: String, query: String?): String {
-        val safeQuery = query?.let { redactor.redact("?$it").replace(USER_REGEX, "$1[REDACTED]") }.orEmpty()
+        val safeQuery = query?.let { redactor.redact("?$it") }.orEmpty()
         return "$method [server]$path$safeQuery"
     }
 
     private companion object {
         const val TAG = "Network"
-        val USER_REGEX = Regex("""([?&](?:u|username)=)[^&\s]+""", RegexOption.IGNORE_CASE)
     }
 }

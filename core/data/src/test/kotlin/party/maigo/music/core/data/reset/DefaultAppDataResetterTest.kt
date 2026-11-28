@@ -8,6 +8,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,7 @@ import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
+import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.testing.FakeSecretStore
 import party.maigo.music.core.testing.RecordingLogger
 import party.maigo.music.core.testing.TestDispatcherProvider
@@ -37,6 +39,7 @@ class DefaultAppDataResetterTest {
     private val file: File get() = context.getDatabasePath(name)
     private val secrets = FakeSecretStore()
     private val logger = RecordingLogger()
+    private val origins = KnownServerOrigins()
     private val holder = MaigoDatabaseHolder(file) {
         Room.databaseBuilder(context, MaigoDatabase::class.java, name).allowMainThreadQueries().build()
     }
@@ -54,7 +57,7 @@ class DefaultAppDataResetterTest {
     }
 
     private fun resetter(store: SecretStore = secrets) =
-        DefaultAppDataResetter(holder, store, TestDispatcherProvider(UnconfinedTestDispatcher()), logger)
+        DefaultAppDataResetter(holder, store, TestDispatcherProvider(UnconfinedTestDispatcher()), logger, origins)
 
     @Test
     fun `reset deletes the database and every secret, then a fresh database opens`() = runTest {
@@ -67,6 +70,16 @@ class DefaultAppDataResetterTest {
         assertFalse(file.exists())
         assertTrue(secrets.keys.isEmpty())
         assertNull(holder.database.serverDao().observeFirst().first())
+    }
+
+    @Test
+    fun `reset forgets the saved server origins`() = runTest {
+        origins.setSaved(listOf("https://music.example"))
+        assertTrue(origins.contains("https://music.example".toHttpUrl()))
+
+        resetter().reset()
+
+        assertFalse(origins.contains("https://music.example".toHttpUrl()))
     }
 
     @Test

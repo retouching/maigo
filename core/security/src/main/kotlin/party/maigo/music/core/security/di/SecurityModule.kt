@@ -8,6 +8,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import java.io.File
 import javax.inject.Singleton
+import party.maigo.music.core.common.AppInfo
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretRedactor
@@ -21,6 +22,7 @@ import party.maigo.music.core.security.SecretCipher
 @InstallIn(SingletonComponent::class)
 object SecurityModule {
     private const val SECRETS_FILE = "secrets.bin"
+    private const val RELEASE_BUILD_TYPE = "release"
 
     @Provides
     @Singleton
@@ -28,7 +30,8 @@ object SecurityModule {
 
     @Provides
     @Singleton
-    fun provideAppLogger(redactor: SecretRedactor): AppLogger = AndroidAppLogger(redactor)
+    fun provideAppLogger(redactor: SecretRedactor, appInfo: AppInfo): AppLogger =
+        AndroidAppLogger(redactor, verbose = appInfo.buildType != RELEASE_BUILD_TYPE)
 
     @Provides
     @Singleton

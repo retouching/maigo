@@ -11,7 +11,6 @@ android {
 dependencies {
     api(projects.core.model)
     implementation(projects.core.common)
-    implementation(projects.core.security)
     implementation(projects.core.database)
     implementation(projects.core.network)
     implementation(projects.core.media)
@@ -23,6 +22,7 @@ dependencies {
     compileOnly(libs.androidx.compose.runtime.annotation)
 
     testImplementation(projects.core.testing)
+    testImplementation(libs.okhttp)
     testImplementation(libs.androidx.room.runtime)
     testImplementation(libs.androidx.room.ktx)
     testImplementation(libs.androidx.room.testing)

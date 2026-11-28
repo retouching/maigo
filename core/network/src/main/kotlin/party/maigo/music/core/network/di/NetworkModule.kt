@@ -11,8 +11,12 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.SecretRedactor
+import party.maigo.music.core.network.HandshakeMarkerInterceptor
+import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.RedactingLoggingInterceptor
+import party.maigo.music.core.network.UserAgent
+import party.maigo.music.core.network.UserAgentInterceptor
 import party.maigo.music.core.network.opensubsonic.OpenSubsonicProvider
 
 @Module
@@ -36,7 +40,12 @@ abstract class NetworkModule {
 
         @Provides
         @Singleton
-        fun provideOkHttpClient(logger: AppLogger, redactor: SecretRedactor): OkHttpClient = OkHttpClient.Builder()
+        fun provideOkHttpClient(
+            logger: AppLogger,
+            redactor: SecretRedactor,
+            userAgent: UserAgent,
+            knownOrigins: KnownServerOrigins
+        ): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -44,6 +53,9 @@ abstract class NetworkModule {
             .followRedirects(false)
             .followSslRedirects(false)
             .addInterceptor(RedactingLoggingInterceptor(logger, redactor))
+            .addNetworkInterceptor(HandshakeMarkerInterceptor())
+            // A network interceptor runs on every hop, so a redirect gets the User-Agent of its own origin.
+            .addNetworkInterceptor(UserAgentInterceptor(userAgent, knownOrigins))
             .build()
     }
 }

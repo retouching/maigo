@@ -8,8 +8,12 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.AppResult
@@ -24,6 +28,7 @@ import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerType
+import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
 
 class DefaultServerRepository
@@ -36,15 +41,36 @@ constructor(
     private val connectivity: ConnectivityMonitor,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider,
-    private val logger: AppLogger
+    private val logger: AppLogger,
+    private val origins: KnownServerOrigins
 ) : ServerRepository {
     override fun observeCurrentServer(): Flow<ServerState> = dao.observeFirst()
         .map { entity -> if (entity == null) ServerState.None else ServerState.Present(entity.toDomain()) }
+        .onEach { refreshSavedOrigins() }
         .onStart { emit(ServerState.Loading) }
         .catch { e ->
             logFailure("Cannot read the current server", e)
+            origins.setSaved(emptyList())
             emit(ServerState.Failed(e.toStorageError()))
         }
+
+    /**
+     * Single writer of the saved origins: derives them from the stored row and its credentials, under a
+     * lock, so a late emission never overwrites a newer state. The result is discarded if a reset ran
+     * meanwhile. Any failure leaves no origin known.
+     */
+    private suspend fun refreshSavedOrigins() = originsLock.withLock {
+        val generation = origins.generation()
+        val baseUrl = try {
+            dao.observeFirst().first()?.let { (credentials(it.id) as? AppResult.Success)?.value?.baseUrl }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            logFailure("Cannot read the saved server origin", e)
+            null
+        }
+        origins.setSaved(listOfNotNull(baseUrl), generation)
+    }
 
     override suspend fun credentials(serverId: String): AppResult<ServerCredentials> = withContext(dispatchers.io) {
         try {
@@ -59,23 +85,37 @@ constructor(
             // Includes SerializationException, whose message embeds the JSON input (never logged).
             logFailure("The stored credentials are unreadable", e)
             AppResult.Failure(DomainError.StorageError)
+        } catch (e: CancellationException) {
+            throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            rethrowCancellation(e)
             logFailure("Cannot read the stored credentials", e)
             AppResult.Failure(DomainError.StorageError)
         }
     }
 
+    override suspend fun needsCleartextConsent(baseUrl: String): Boolean = withContext(dispatchers.default) {
+        (UrlNormalizer.normalize(baseUrl) as? AppResult.Success)?.value?.startsWith("http://") == true
+    }
+
     override suspend fun validate(baseUrl: String, username: String, password: String): AppResult<ValidatedServer> =
-        UrlNormalizer.normalize(baseUrl).flatMap { url ->
-            if (!connectivity.isOnline()) {
-                AppResult.Failure(DomainError.NetworkUnavailable)
-            } else {
-                val credentials = ServerCredentials(url, username, password)
-                when (val result = provider.ping(credentials)) {
-                    is AppResult.Success ->
-                        AppResult.Success(ValidatedServer(credentials, result.value, url.startsWith("http://")))
-                    is AppResult.Failure -> result
+        withContext(dispatchers.io) {
+            UrlNormalizer.normalize(baseUrl).flatMap { url ->
+                if (!connectivity.isOnline()) {
+                    AppResult.Failure(DomainError.NetworkUnavailable)
+                } else {
+                    val result = origins.whileValidating(url) {
+                        provider.ping(ServerCredentials(url, username, password))
+                    }
+                    when (result) {
+                        // The answering address may be the https upgrade of the typed one: keep that one.
+                        is AppResult.Success -> AppResult.Success(
+                            ValidatedServer(
+                                ServerCredentials(result.value.baseUrl, username, password),
+                                result.value.info
+                            )
+                        )
+                        is AppResult.Failure -> result
+                    }
                 }
             }
         }
@@ -93,7 +133,9 @@ constructor(
             apiVersion = info.apiVersion,
             openSubsonic = info.openSubsonic
         )
-        return withContext(dispatchers.io) { store(server, validated.credentials) }
+        val stored = withContext(dispatchers.io) { store(server, validated.credentials) }
+        if (stored is AppResult.Success) refreshSavedOrigins()
+        return stored
     }
 
     private suspend fun store(server: Server, credentials: ServerCredentials): AppResult<Server> {
@@ -153,13 +195,11 @@ constructor(
         logger.error(TAG, "$message (${e::class.java.simpleName})")
     }
 
-    private fun rethrowCancellation(e: Exception) {
-        if (e is CancellationException) throw e
-    }
-
-    private fun credentialsKey(serverId: String) = "server/$serverId/credentials"
+    private val originsLock = Mutex()
 
     private companion object {
         const val TAG = "ServerRepository"
     }
 }
+
+private fun credentialsKey(serverId: String) = "server/$serverId/credentials"

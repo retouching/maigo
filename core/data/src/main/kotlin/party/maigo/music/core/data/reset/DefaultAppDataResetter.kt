@@ -10,6 +10,7 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.model.DomainError
+import party.maigo.music.core.network.KnownServerOrigins
 
 /**
  * Deletes the database before the secrets: if clearing the secrets fails, the old key simply keys a new,
@@ -21,10 +22,13 @@ class DefaultAppDataResetter @Inject constructor(
     private val holder: MaigoDatabaseHolder,
     private val secretStore: SecretStore,
     private val dispatchers: DispatcherProvider,
-    private val logger: AppLogger
+    private val logger: AppLogger,
+    private val origins: KnownServerOrigins
 ) : AppDataResetter {
     override suspend fun reset(): AppResult<Unit> = withContext(dispatchers.io + NonCancellable) {
         try {
+            // No saved server survives a reset, even a partial one: the full User-Agent stops at once.
+            origins.clearSaved()
             if (holder.closeAndDeleteFiles()) {
                 secretStore.clear()
                 // A query made meanwhile recreated a database keyed by the deleted key: remove it too.

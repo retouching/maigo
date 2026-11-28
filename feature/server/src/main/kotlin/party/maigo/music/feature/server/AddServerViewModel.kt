@@ -84,37 +84,44 @@ class AddServerViewModel @Inject constructor(private val repository: ServerRepos
     private fun connect() {
         val state = session.value
         if (state.isBusy || state.step != AddServerStep.Credentials) return
-        if (addressState.text.trimStart().startsWith("http://", ignoreCase = true)) {
-            session.update { it.copy(showCleartextDialog = true, error = null) }
-        } else {
-            validate()
+        // The consent check runs off the main thread, so the screen is busy until it answers.
+        session.update { it.copy(isBusy = true, error = null) }
+        val address = addressState.text.toString()
+        viewModelScope.launch {
+            if (repository.needsCleartextConsent(address)) {
+                session.update { it.copy(isBusy = false, showCleartextDialog = true) }
+            } else {
+                runValidation()
+            }
         }
     }
 
     private fun validate() {
         if (session.value.isBusy) return
         session.update { it.copy(isBusy = true, error = null) }
-        viewModelScope.launch {
-            val result = repository.validate(
-                baseUrl = addressState.text.toString(),
-                username = usernameState.text.toString(),
-                password = passwordState.text.toString()
-            )
-            when (result) {
-                is AppResult.Success -> {
-                    val server = result.value
-                    validated = server
-                    nameState.setTextAndPlaceCursorAtEnd(server.info.serverType.orEmpty().capitalized())
-                    session.update {
-                        it.copy(
-                            step = AddServerStep.Naming,
-                            isBusy = false,
-                            connectedServer = connectedLabel(server)
-                        )
-                    }
+        viewModelScope.launch { runValidation() }
+    }
+
+    private suspend fun runValidation() {
+        val result = repository.validate(
+            baseUrl = addressState.text.toString(),
+            username = usernameState.text.toString(),
+            password = passwordState.text.toString()
+        )
+        when (result) {
+            is AppResult.Success -> {
+                val server = result.value
+                validated = server
+                nameState.setTextAndPlaceCursorAtEnd(server.info.serverType.orEmpty().capitalized())
+                session.update {
+                    it.copy(
+                        step = AddServerStep.Naming,
+                        isBusy = false,
+                        connectedServer = connectedLabel(server)
+                    )
                 }
-                is AppResult.Failure -> session.update { it.copy(isBusy = false, error = result.error) }
             }
+            is AppResult.Failure -> session.update { it.copy(isBusy = false, error = result.error) }
         }
     }
 

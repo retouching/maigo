@@ -7,9 +7,11 @@ import androidx.room.Room
 import app.cash.turbine.test
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -17,6 +19,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +41,9 @@ import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerType
+import party.maigo.music.core.network.KnownServerOrigins
+import party.maigo.music.core.network.MusicProvider
+import party.maigo.music.core.network.PingResult
 import party.maigo.music.core.testing.FakeClock
 import party.maigo.music.core.testing.FakeSecretStore
 import party.maigo.music.core.testing.RecordingLogger
@@ -51,6 +57,7 @@ class DefaultServerRepositoryTest {
     private val connectivity = FakeConnectivityMonitor()
     private val clock = FakeClock(1_234L)
     private val logger = RecordingLogger()
+    private val origins = KnownServerOrigins()
     private val dispatchers = TestDispatcherProvider(UnconfinedTestDispatcher())
     private lateinit var database: MaigoDatabase
 
@@ -69,7 +76,7 @@ class DefaultServerRepositoryTest {
     fun tearDown() = database.close()
 
     private fun repository(dao: ServerDao = database.serverDao()) =
-        DefaultServerRepository(dao, secrets, provider, connectivity, clock, dispatchers, logger)
+        DefaultServerRepository(dao, secrets, provider, connectivity, clock, dispatchers, logger, origins)
 
     private suspend fun validated(repo: DefaultServerRepository, raw: String = url): ValidatedServer =
         (repo.validate(raw, user, pass) as AppResult.Success).value
@@ -94,12 +101,73 @@ class DefaultServerRepositoryTest {
     }
 
     @Test
-    fun `validate pings with the normalized url and flags cleartext`() = runTest {
-        val repo = repository()
-        val https = validated(repo, "secret-host.example/")
-        assertFalse(https.isCleartext)
+    fun `validate pings with the normalized url`() = runTest {
+        val https = validated(repository(), "secret-host.example/")
         assertEquals("https://secret-host.example", provider.pings.single().baseUrl)
-        assertTrue(validated(repo, "http://192.168.1.10:4533").isCleartext)
+        assertEquals("https://secret-host.example", https.credentials.baseUrl)
+    }
+
+    @Test
+    fun `validate keeps the https address the server answered from`() = runTest {
+        provider.answeringBaseUrl = "https://secret-host.example/navidrome"
+        val result = validated(repository(), "http://secret-host.example/navidrome")
+        assertEquals("http://secret-host.example/navidrome", provider.pings.single().baseUrl)
+        assertEquals("https://secret-host.example/navidrome", result.credentials.baseUrl)
+        assertEquals(user, result.credentials.username)
+        assertEquals(pass, result.credentials.password)
+    }
+
+    @Test
+    fun `the saved server uses the https address after an upgrade`() = runTest {
+        provider.answeringBaseUrl = "https://secret-host.example"
+        val repo = repository()
+        val added = (repo.addServer(validated(repo, "http://secret-host.example"), "Home") as AppResult.Success).value
+        assertEquals("https://secret-host.example", (repo.credentials(added.id) as AppResult.Success).value.baseUrl)
+    }
+
+    @Test
+    fun `needsCleartextConsent is true only for a plain http address, whatever the typing`() = runTest {
+        val repo = repository()
+        assertTrue(repo.needsCleartextConsent("http://192.168.1.10:4533"))
+        assertTrue(repo.needsCleartextConsent("  HTTP://x.fr/"))
+        assertFalse(repo.needsCleartextConsent("https://x.fr"))
+        assertFalse(repo.needsCleartextConsent("x.fr"))
+        assertFalse(repo.needsCleartextConsent("ftp://x.fr"))
+        assertFalse(repo.needsCleartextConsent(""))
+    }
+
+    @Test
+    fun `validate runs the connectivity check and the ping on the io dispatcher`() = runTest {
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "io-test") }
+        val threads = mutableListOf<String>()
+        try {
+            val io = object : party.maigo.music.core.common.DispatcherProvider {
+                override val io = executor.asCoroutineDispatcher()
+                override val default = io
+                override val main = io
+                override val mainImmediate = io
+            }
+            val spyConnectivity = object : party.maigo.music.core.data.connectivity.ConnectivityMonitor {
+                override fun isOnline(): Boolean {
+                    threads += Thread.currentThread().name
+                    return true
+                }
+            }
+            val repo = DefaultServerRepository(
+                database.serverDao(),
+                secrets,
+                provider,
+                spyConnectivity,
+                clock,
+                io,
+                logger,
+                origins
+            )
+            repo.validate(url, user, pass)
+            assertEquals(listOf("io-test"), threads)
+        } finally {
+            executor.shutdown()
+        }
     }
 
     @Test
@@ -245,7 +313,8 @@ class DefaultServerRepositoryTest {
             connectivity,
             clock,
             dispatchers,
-            logger
+            logger,
+            origins
         )
         assertEquals(AppResult.Failure(DomainError.StorageError), repo.credentials("x"))
     }
@@ -300,7 +369,8 @@ class DefaultServerRepositoryTest {
             connectivity,
             clock,
             dispatchers,
-            logger
+            logger,
+            origins
         )
         val checked = validated(repo)
         val job = scope.launch { repo.addServer(checked, "Home") }
@@ -347,11 +417,114 @@ class DefaultServerRepositoryTest {
             connectivity,
             clock,
             dispatchers,
-            logger
+            logger,
+            origins
         )
         val result = repo.addServer(validated(repo), "Home")
         assertEquals(AppResult.Failure(DomainError.StorageError), result)
         assertTrue(secrets.keys.isEmpty())
         assertEquals(null, database.serverDao().observeFirst().first())
+    }
+
+    private fun known(raw: String) = origins.contains(raw.toHttpUrl())
+
+    @Test
+    fun `validate knows the origin only while the ping runs, success or failure`() = runTest {
+        val during = mutableListOf<Boolean>()
+        val spy = object : MusicProvider {
+            override suspend fun ping(credentials: ServerCredentials): AppResult<PingResult> {
+                during += known(url)
+                return provider.ping(credentials)
+            }
+        }
+        val repo = DefaultServerRepository(
+            database.serverDao(),
+            secrets,
+            spy,
+            connectivity,
+            clock,
+            dispatchers,
+            logger,
+            origins
+        )
+        repo.validate(url, user, pass)
+        assertFalse(known(url))
+        provider.result = AppResult.Failure(DomainError.Unauthorized)
+        repo.validate(url, user, pass)
+        assertFalse(known(url))
+        assertEquals(listOf(true, true), during)
+    }
+
+    @Test
+    fun `addServer registers the saved origin`() = runTest {
+        val repo = repository()
+        repo.addServer(validated(repo), "Home")
+        assertTrue(known(url))
+    }
+
+    @Test
+    fun `observing a saved server registers its origin, none clears it`() = runTest {
+        val repo = repository()
+        repo.addServer(validated(repo), "Home")
+        origins.setSaved(emptyList())
+        repo.observeCurrentServer().first { it is ServerState.Present }
+        assertTrue(known(url))
+        database.clearAllTables()
+        repo.observeCurrentServer().first { it is ServerState.None }
+        assertFalse(known(url))
+    }
+
+    @Test
+    fun `unreadable credentials leave no origin known`() = runTest {
+        val repo = repository()
+        val added = (repo.addServer(validated(repo), "Home") as AppResult.Success).value
+        assertTrue(known(url))
+        secrets.delete("server/${added.id}/credentials")
+        repo.observeCurrentServer().first { it is ServerState.Present }
+        assertFalse(known(url))
+    }
+
+    @Test
+    fun `a failing database read clears the origins`() = runTest {
+        val repo = repository()
+        repo.addServer(validated(repo), "Home")
+        val failing = object : ServerDao by database.serverDao() {
+            override fun observeFirst(): Flow<ServerEntity?> = flow { throw IllegalStateException("boom") }
+        }
+        val state = repository(failing).observeCurrentServer().first { it !is ServerState.Loading }
+        assertTrue(state is ServerState.Failed)
+        assertFalse(known(url))
+    }
+
+    @Test
+    fun `a refresh that starts before a reset and ends after it leaves no origin`() = runTest {
+        val repo = repository()
+        repo.addServer(validated(repo), "Home")
+        val gate = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        val gated = object : SecretStore by secrets {
+            override suspend fun read(key: String): ByteArray? {
+                entered.complete(Unit)
+                gate.await()
+                return secrets.read(key)
+            }
+        }
+        origins.clearSaved()
+        val slow = DefaultServerRepository(
+            database.serverDao(),
+            gated,
+            provider,
+            connectivity,
+            clock,
+            dispatchers,
+            logger,
+            origins
+        )
+        val job = launch { slow.observeCurrentServer().first { it is ServerState.Present } }
+        entered.await()
+        origins.clearSaved()
+        gate.complete(Unit)
+        job.join()
+        assertFalse(known(url))
     }
 }

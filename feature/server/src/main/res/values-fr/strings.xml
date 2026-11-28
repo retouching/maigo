@@ -18,12 +18,13 @@
     <string name="add_server_name">Nom</string>
     <string name="add_server_save">Enregistrer</string>
     <string name="add_server_saving">Enregistrement</string>
-    <string name="add_server_error_invalid_url">Adresse invalide. Exemple : https://musique.exemple.fr</string>
+    <string name="add_server_error_invalid_url">Adresse invalide. Exemple : https://musique.exemple.fr</string>
     <string name="add_server_error_no_network">Pas de connexion réseau.</string>
     <string name="add_server_error_unreachable">Serveur injoignable. Vérifiez l\'adresse et le port.</string>
     <string name="add_server_error_certificate">Certificat HTTPS non reconnu par Android.</string>
     <string name="add_server_error_credentials">Identifiant ou mot de passe incorrect.</string>
     <string name="add_server_error_unsupported">Ce serveur ne répond pas comme un serveur Subsonic.</string>
+    <string name="add_server_error_redirect">Ce serveur redirige vers une autre adresse. Saisissez directement cette adresse.</string>
     <string name="add_server_error_too_old">Version du serveur trop ancienne.</string>
     <string name="add_server_error_server">Le serveur a renvoyé une erreur. Réessayez plus tard.</string>
     <string name="add_server_address_placeholder">https://musique.exemple.fr</string>

@@ -17,6 +17,7 @@ internal fun DomainError.messageRes(): Int = when (this) {
     DomainError.StorageFull -> R.string.add_server_error_storage
     DomainError.InvalidConfig -> R.string.add_server_error_name
     DomainError.UnsupportedServer -> R.string.add_server_error_unsupported
+    DomainError.RedirectNotFollowed -> R.string.add_server_error_redirect
     DomainError.ServerTooOld -> R.string.add_server_error_too_old
     DomainError.NotFound, is DomainError.ServerError -> R.string.add_server_error_server
 }

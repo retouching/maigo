@@ -11,6 +11,26 @@ Maigo is designed to keep your listening habits and server credentials strictly 
 - **Trusted certificates only**: Maigo accepts the certificate authorities built into Android. Certificate authorities you install yourself in Android settings are not trusted, so a server with a certificate from a private authority will not connect. Plain `http://` addresses work for home servers, after an explicit confirmation.
 - **No backups**: Android cloud backup and device-to-device transfer are turned off for Maigo's data, so the encrypted database and credentials stay on this device.
 
+## What Maigo sends in the User-Agent
+
+Every HTTP request carries a `User-Agent` header, in one of two forms.
+
+For requests to your own server (API calls, cover art, streaming, downloads):
+
+```
+maigo/0.1.0+1 (Android 16; API 36; release) okhttp/5.5.1
+```
+
+It holds the app version and build number, the Android release, the API level, the build type, and the name and version of the HTTP library that sends the request (the `okhttp/` version in the example changes with the app release).
+
+For any other destination (lyrics, external metadata, radio streams), it is only the major and minor version of the app:
+
+```
+maigo/0.1 (Android)
+```
+
+Maigo never sends your device model, a device or advertising identifier, or your account name in this header.
+
 ## Permissions
 
 | Permission | Reason |

@@ -94,10 +94,43 @@ class AddServerViewModelTest {
     }
 
     @Test
+    fun `the cleartext decision comes from the repository, with the address as typed`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel()
+            fill(viewModel, address = "  HTTP://192.168.1.10:4533")
+            viewModel.onAction(AddServerAction.Connect)
+            settle()
+            assertEquals(listOf("  HTTP://192.168.1.10:4533"), repository.consentCalls)
+            assertTrue(viewModel.uiState.value.showCleartextDialog)
+
+            // The view model holds no URL parsing of its own: an https address the repository flags asks too.
+            repository.needsConsent = { true }
+            viewModel.onAction(AddServerAction.DismissCleartext)
+            fill(viewModel, address = "https://music.example.org")
+            viewModel.onAction(AddServerAction.Connect)
+            settle()
+            assertTrue(viewModel.uiState.value.showCleartextDialog)
+            assertTrue(repository.validateCalls.isEmpty())
+        }
+
+    @Test
+    fun `a second connect during the consent check is ignored`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel()
+        fill(viewModel)
+        repository.needsConsent = { false }
+        viewModel.onAction(AddServerAction.Connect)
+        viewModel.onAction(AddServerAction.Connect)
+        settle()
+        assertEquals(1, repository.consentCalls.size)
+        assertEquals(1, repository.validateCalls.size)
+    }
+
+    @Test
     fun `http continue validates`() = runTest(dispatcher.scheduler) {
         val viewModel = viewModel()
         fill(viewModel, address = "http://192.168.1.10:4533")
         viewModel.onAction(AddServerAction.Connect)
+        settle()
         viewModel.onAction(AddServerAction.ConfirmCleartext)
         settle()
         assertFalse(viewModel.uiState.value.showCleartextDialog)
@@ -127,6 +160,7 @@ class AddServerViewModelTest {
         val viewModel = viewModel()
         fill(viewModel, address = "http://192.168.1.10:4533")
         viewModel.onAction(AddServerAction.Connect)
+        settle()
         viewModel.onAction(AddServerAction.ConfirmCleartext)
         viewModel.onAction(AddServerAction.ConfirmCleartext)
         settle()

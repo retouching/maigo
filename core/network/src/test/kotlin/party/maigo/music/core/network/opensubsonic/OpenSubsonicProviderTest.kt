@@ -1,7 +1,10 @@
 package party.maigo.music.core.network.opensubsonic
 
+import java.net.InetAddress
+import java.net.ServerSocket
 import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -16,14 +19,19 @@ import okhttp3.tls.HeldCertificate
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import party.maigo.music.core.common.AppInfo
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretRedactor
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerInfo
+import party.maigo.music.core.network.KnownServerOrigins
+import party.maigo.music.core.network.PingResult
+import party.maigo.music.core.network.UserAgent
 import party.maigo.music.core.network.di.NetworkModule
 import party.maigo.music.core.testing.RecordingLogger
 import party.maigo.music.core.testing.TestDispatcherProvider
@@ -42,16 +50,23 @@ class OpenSubsonicProviderTest {
         server.close()
     }
 
-    private fun client(readTimeoutMs: Long = 5_000): OkHttpClient =
-        NetworkModule.provideOkHttpClient(logger, SecretRedactor()).newBuilder()
-            .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
-            .build()
+    private val origins = KnownServerOrigins()
+
+    private fun client(readTimeoutMs: Long = 5_000): OkHttpClient = NetworkModule.provideOkHttpClient(
+        logger,
+        SecretRedactor(),
+        UserAgent(AppInfo("0.1.0", 1, "16", 36, "debug")),
+        origins
+    ).newBuilder()
+        .readTimeout(readTimeoutMs, TimeUnit.MILLISECONDS)
+        .build()
 
     private fun provider(client: OkHttpClient = client()) = OpenSubsonicProvider(
         client = client,
         json = NetworkModule.provideJson(),
         auth = SubsonicAuth(),
-        dispatchers = TestDispatcherProvider(Dispatchers.Unconfined)
+        dispatchers = TestDispatcherProvider(Dispatchers.Unconfined),
+        origins = origins
     )
 
     private fun credentials(path: String = "/") =
@@ -63,7 +78,7 @@ class OpenSubsonicProviderTest {
         )
     }
 
-    private fun failure(result: AppResult<ServerInfo>): DomainError = (result as AppResult.Failure).error
+    private fun failure(result: AppResult<PingResult>): DomainError = (result as AppResult.Failure).error
 
     @Test
     fun `navidrome ping returns identity`() = runTest {
@@ -72,7 +87,10 @@ class OpenSubsonicProviderTest {
             "serverVersion":"0.55.0","openSubsonic":true}}"""
         )
         val result = provider().ping(credentials())
-        assertEquals(AppResult.Success(ServerInfo("navidrome", "0.55.0", "1.16.1", true)), result)
+        assertEquals(
+            AppResult.Success(PingResult(ServerInfo("navidrome", "0.55.0", "1.16.1", true), credentials().baseUrl)),
+            result
+        )
         val request = server.takeRequest()
         assertEquals("/rest/ping.view", request.url.encodedPath)
         assertEquals("alice", request.url.queryParameter("u"))
@@ -87,7 +105,10 @@ class OpenSubsonicProviderTest {
     @Test
     fun `classic subsonic ping has no type nor openSubsonic`() = runTest {
         enqueueJson("""{"subsonic-response":{"status":"ok","version":"1.15.0"}}""")
-        assertEquals(AppResult.Success(ServerInfo(null, null, "1.15.0", false)), provider().ping(credentials()))
+        assertEquals(
+            AppResult.Success(PingResult(ServerInfo(null, null, "1.15.0", false), credentials().baseUrl)),
+            provider().ping(credentials())
+        )
     }
 
     @Test
@@ -222,9 +243,57 @@ class OpenSubsonicProviderTest {
 
     @Test
     fun `https spoken to a plain http server is an unsupported server`() = runTest {
-        val url = server.url("/").toString().replaceFirst("http://", "https://")
-        val result = provider().ping(ServerCredentials(url, "alice", "pw"))
-        assertEquals(DomainError.UnsupportedServer, failure(result))
+        // A plain server answering the TLS hello with an HTTP error, like Navidrome or a proxy does.
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { plain ->
+            val worker = thread(isDaemon = true) {
+                runCatching {
+                    plain.accept().use { socket ->
+                        drain(socket)
+                        socket.getOutputStream().write(
+                            "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n".toByteArray()
+                        )
+                    }
+                }
+            }
+            val result = provider().ping(ServerCredentials("https://127.0.0.1:${plain.localPort}", "alice", "pw"))
+            worker.join()
+            assertEquals(DomainError.UnsupportedServer, failure(result))
+        }
+    }
+
+    /** Reads until the client stops sending (a split ClientHello arrives whole), so closing never resets. */
+    private fun drain(socket: java.net.Socket) {
+        socket.soTimeout = 300
+        val buffer = ByteArray(1024)
+        try {
+            while (socket.getInputStream().read(buffer) >= 0) {
+                // keep reading
+            }
+        } catch (_: java.net.SocketTimeoutException) {
+            // the client is now waiting for our answer
+        }
+    }
+
+    @Test
+    fun `a tls error after the handshake is not an unsupported server`() = runTest {
+        val late = client().newBuilder()
+            .addNetworkInterceptor { throw javax.net.ssl.SSLException("connection lost after the handshake") }
+            .build()
+        enqueueJson(okBody)
+        assertEquals(DomainError.Unreachable, failure(provider(late).ping(credentials())))
+    }
+
+    @Test
+    fun `a silent server is a timeout`() = runTest {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { silent ->
+            val held = mutableListOf<java.net.Socket>()
+            val worker = thread(isDaemon = true) { runCatching { held += silent.accept() } }
+            val result = provider(client(readTimeoutMs = 300))
+                .ping(ServerCredentials("http://127.0.0.1:${silent.localPort}", "alice", "pw"))
+            worker.join()
+            held.forEach { it.close() }
+            assertEquals(DomainError.Timeout, failure(result))
+        }
     }
 
     @Test
@@ -234,11 +303,157 @@ class OpenSubsonicProviderTest {
         assertEquals(DomainError.Unreachable, failure(result))
     }
 
+    private fun redirect(location: String, code: Int = 302) {
+        server.enqueue(MockResponse.Builder().code(code).addHeader("Location", location).build())
+    }
+
+    private val okBody = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome"}}"""
+
+    /** A client that trusts [clientCerts], with the shared [origins]. */
+    private fun trustingClient(clientCerts: HandshakeCertificates) = client().newBuilder()
+        .sslSocketFactory(clientCerts.sslSocketFactory(), clientCerts.trustManager)
+        .build()
+
+    private fun httpsFor(https: MockWebServer, path: String = "/rest/ping.view", query: String = "") =
+        "https://${https.hostName}:${https.port}$path$query"
+
     @Test
-    fun `redirects are not followed`() = runTest {
-        server.enqueue(MockResponse.Builder().code(302).addHeader("Location", "/elsewhere").build())
-        assertEquals(DomainError.UnsupportedServer, failure(provider().ping(credentials())))
+    fun `redirect to another path is not followed`() = runTest {
+        redirect("/elsewhere")
+        assertEquals(DomainError.RedirectNotFollowed, failure(provider().ping(credentials())))
         assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `redirect without a location is not followed`() = runTest {
+        server.enqueue(MockResponse.Builder().code(301).build())
+        assertEquals(DomainError.RedirectNotFollowed, failure(provider().ping(credentials())))
+    }
+
+    @Test
+    fun `every redirect status other than an upgrade is refused`() = runTest {
+        for (code in listOf(300, 303, 305)) {
+            redirect("/elsewhere", code)
+            assertEquals(DomainError.RedirectNotFollowed, failure(provider().ping(credentials())), "code $code")
+        }
+    }
+
+    @Test
+    fun `http to https on the same host is followed once and returns the https base url`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            for (code in listOf(301, 302, 307, 308)) {
+                redirect(httpsFor(it), code)
+                enqueueHttps(it, okBody)
+                val result = provider(trustingClient(clientCerts)).ping(credentials())
+                val expected = "https://${it.hostName}:${it.port}"
+                assertEquals(
+                    AppResult.Success(PingResult(ServerInfo("navidrome", null, "1.16.1", false), expected)),
+                    result,
+                    "code $code"
+                )
+            }
+            assertEquals(4, it.requestCount)
+        }
+    }
+
+    @Test
+    fun `an upgrade keeps the base path`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            redirect(httpsFor(it, "/navidrome/rest/ping.view"))
+            enqueueHttps(it, okBody)
+            val result = provider(trustingClient(clientCerts)).ping(credentials("/navidrome"))
+            assertEquals("https://${it.hostName}:${it.port}/navidrome", (result as AppResult.Success).value.baseUrl)
+            assertEquals("/navidrome/rest/ping.view", it.takeRequest().url.encodedPath)
+        }
+    }
+
+    @Test
+    fun `the query of the location is ignored and the retry carries a fresh salt`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            redirect(httpsFor(it, query = "?u=evil&t=stolen&s=fixed&extra=1"))
+            enqueueHttps(it, okBody)
+            provider(trustingClient(clientCerts)).ping(credentials())
+            val first = server.takeRequest().url
+            val second = it.takeRequest().url
+            assertEquals("alice", second.queryParameter("u"))
+            assertEquals(null, second.queryParameter("extra"))
+            assertNotEquals(first.queryParameter("s"), second.queryParameter("s"))
+            assertNotEquals("fixed", second.queryParameter("s"))
+            val salt = second.queryParameter("s").orEmpty()
+            assertEquals(SubsonicAuth().token("sesame-secret", salt), second.queryParameter("t"))
+        }
+    }
+
+    @Test
+    fun `the https origin gets the full user agent during the retry`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            redirect(httpsFor(it))
+            enqueueHttps(it, okBody)
+            val client = trustingClient(clientCerts)
+            provider(client).ping(credentials())
+            assertTrue(it.takeRequest().headers["User-Agent"].orEmpty().contains("Android 16; API 36; debug"))
+            assertFalse(origins.contains(it.url("/")))
+        }
+    }
+
+    @Test
+    fun `redirect to another host is not followed`() = runTest {
+        val (https, clientCerts) = httpsServer("other.invalid")
+        https.use {
+            redirect("https://other.invalid:${it.port}/rest/ping.view")
+            val result = provider(trustingClient(clientCerts)).ping(credentials())
+            assertEquals(DomainError.RedirectNotFollowed, failure(result))
+            assertEquals(0, it.requestCount)
+        }
+    }
+
+    @Test
+    fun `redirect to another path over https is not followed`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            redirect(httpsFor(it, "/other/rest/ping.view"))
+            val result = provider(trustingClient(clientCerts)).ping(credentials())
+            assertEquals(DomainError.RedirectNotFollowed, failure(result))
+            assertEquals(0, it.requestCount)
+        }
+    }
+
+    @Test
+    fun `https to http is refused`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            it.enqueue(
+                MockResponse.Builder().code(302)
+                    .addHeader("Location", "http://${server.hostName}:${server.port}/rest/ping.view").build()
+            )
+            val result = provider(trustingClient(clientCerts)).ping(ServerCredentials(it.url("/").toString(), "a", "b"))
+            assertEquals(DomainError.RedirectNotFollowed, failure(result))
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
+    fun `a second hop is refused`() = runTest {
+        val (https, clientCerts) = httpsServer(server.hostName)
+        https.use {
+            redirect(httpsFor(it))
+            it.enqueue(
+                MockResponse.Builder().code(302).addHeader("Location", httpsFor(it, "/rest/ping.view")).build()
+            )
+            val result = provider(trustingClient(clientCerts)).ping(credentials())
+            assertEquals(DomainError.RedirectNotFollowed, failure(result))
+            assertEquals(1, it.requestCount)
+        }
+    }
+
+    private fun enqueueHttps(https: MockWebServer, body: String) {
+        https.enqueue(
+            MockResponse.Builder().code(200).addHeader("Content-Type", "application/json").body(body).build()
+        )
     }
 
     @Test
@@ -251,7 +466,10 @@ class OpenSubsonicProviderTest {
     @Test
     fun `null openSubsonic is tolerated and missing status is not`() = runTest {
         enqueueJson("""{"subsonic-response":{"status":"ok","version":"1.16.1","openSubsonic":null}}""")
-        assertEquals(AppResult.Success(ServerInfo(null, null, "1.16.1", false)), provider().ping(credentials()))
+        assertEquals(
+            AppResult.Success(PingResult(ServerInfo(null, null, "1.16.1", false), credentials().baseUrl)),
+            provider().ping(credentials())
+        )
         enqueueJson("""{"subsonic-response":{"version":"1.16.1"}}""")
         assertEquals(DomainError.UnsupportedServer, failure(provider().ping(credentials())))
     }

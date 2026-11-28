@@ -60,6 +60,10 @@ android {
         generateLocaleConfig = true
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     buildTypes {
         release {
             if (releaseSigningConfig != null) {

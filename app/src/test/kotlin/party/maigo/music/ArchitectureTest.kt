@@ -4,6 +4,7 @@ import com.lemonappdev.konsist.api.Konsist
 import com.lemonappdev.konsist.api.verify.assertFalse
 import java.io.File
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -120,4 +121,124 @@ class ArchitectureTest {
                 }
         }
     }
+
+    @Test
+    fun `production code sets the user agent only through UserAgent`() {
+        val files = Konsist.scopeFromProduction().files
+        assertTrue(files.any { it.path.slashed().endsWith("/$USER_AGENT_PATH") })
+        assertEquals(
+            emptyList<String>(),
+            files.filter { userAgentViolation(it.path, it.text) }.map { it.path }
+        )
+    }
+
+    @Test
+    fun `production code builds OkHttp clients and opens connections only in core network`() {
+        val files = Konsist.scopeFromProduction().files
+        assertEquals(
+            emptyList<String>(),
+            files.filter { httpStackViolation(it.path, it.text) }.map { it.path }
+        )
+    }
+
+    @Test
+    fun `the rule scope holds the known production files`() {
+        val files = Konsist.scopeFromProduction().files
+        fun inScope(suffix: String) = files.filter { it.path.slashed().endsWith("/$suffix") }
+        val module = inScope(NETWORK_ROOT + "di/NetworkModule.kt").single()
+        assertFalse(httpStackViolation(module.path, module.text), "NetworkModule is allowed to build the client")
+        assertTrue(module.text.contains("OkHttpClient.Builder"))
+        val app = inScope("app/src/main/kotlin/party/maigo/music/MainActivity.kt").single()
+        assertFalse(userAgentViolation(app.path, app.text))
+        assertFalse(httpStackViolation(app.path, app.text))
+        assertTrue(inScope(USER_AGENT_INTERCEPTOR_PATH).single().text.contains("User-Agent"))
+    }
+
+    @Test
+    fun `the user agent rule flags planted violations`() {
+        val other = "/repo/feature/x/src/main/kotlin/UserAgent.kt"
+        listOf(
+            """val h = "User-Agent"""",
+            """val h = "user-agent"""",
+            """val h = "USER-AGENT"""",
+            """val h = "User-" + "Agent"""",
+            """val h = HttpHeaders.UserAgent""",
+            """const val USER_AGENT = "x"""",
+            """System.getProperty("http.agent")""",
+            """val ua = "maigo/1.0""""
+        ).forEach { assertTrue(userAgentViolation(other, it), "missed: $it") }
+        assertFalse(userAgentViolation(other, """val s = "server/maigo""""))
+        assertFalse(userAgentViolation(other, "val ua: UserAgent = injected"))
+    }
+
+    @Test
+    fun `the user agent allowlist is by full path`() {
+        assertFalse(userAgentViolation("/repo/$USER_AGENT_PATH", """val ua = "maigo/1.0""""))
+        assertFalse(userAgentViolation("/repo/$USER_AGENT_INTERCEPTOR_PATH", """val h = "User-Agent""""))
+        assertTrue(userAgentViolation("/repo/feature/x/src/main/kotlin/UserAgent.kt", """val ua = "maigo/1.0""""))
+    }
+
+    @Test
+    fun `the http stack rule flags planted violations`() {
+        val data = "/repo/core/data/src/main/kotlin/A.kt"
+        listOf(
+            "val c = OkHttpClient.Builder().build()",
+            "val c = OkHttpClient()",
+            "val c = OkHttpClient ()",
+            "val c = OkHttpClient\n    .Builder()",
+            "val c = OkHttpClient\n    ()",
+            "import okhttp3.OkHttpClient.Builder",
+            "typealias B = OkHttpClient.Builder",
+            "val f = DefaultHttpDataSource.Factory()",
+            "val c = url.openConnection()",
+            "val c = url.openConnection ()",
+            "val c: HttpURLConnection",
+            "val c = CronetDataSource.Factory()",
+            "import java.net.http.HttpClient",
+            "webView.loadUrl(address)",
+            "loadUrl(address)",
+            "val f = DefaultDataSource.Factory(context)",
+            "val m = DefaultMediaSourceFactory(context)",
+            "val m = DefaultMediaSourceFactory(applicationContext)"
+        ).forEach { assertTrue(httpStackViolation(data, it), "missed: $it") }
+        assertFalse(httpStackViolation(data, "val c: OkHttpClient = injected"))
+        assertFalse(httpStackViolation(data, "fun provideOkHttpClient(x: Int) = x"))
+        assertFalse(httpStackViolation(data, "val b = client.newBuilder()"))
+        assertFalse(httpStackViolation(data, "val m = DefaultMediaSourceFactory(context, okHttpFactory)"))
+        assertFalse(httpStackViolation(NETWORK_FILE, "val c = OkHttpClient.Builder().build()"))
+        assertFalse(httpStackViolation(NETWORK_FILE, "val c = url.openConnection()"))
+    }
 }
+
+private const val NETWORK_ROOT = "core/network/src/main/kotlin/party/maigo/music/core/network/"
+private const val USER_AGENT_PATH = NETWORK_ROOT + "UserAgent.kt"
+private const val USER_AGENT_INTERCEPTOR_PATH = NETWORK_ROOT + "UserAgentInterceptor.kt"
+private const val NETWORK_FILE = "/repo/" + NETWORK_ROOT + "Other.kt"
+
+private val userAgentAllowedPaths = setOf(USER_AGENT_PATH, USER_AGENT_INTERCEPTOR_PATH)
+
+private val userAgentPatterns = listOf(
+    Regex("""(?i)"\s*user[-_ ]?agent"""),
+    Regex("""(?i)"user-"\s*\+"""),
+    Regex("""\bUSER_AGENT\b"""),
+    Regex("""HttpHeaders\s*\.\s*UserAgent"""),
+    Regex("""(?i)"http\.agent""""),
+    Regex(""""maigo/""")
+)
+
+private val httpStackPatterns = listOf(
+    Regex("""\bOkHttpClient\s*(\.\s*Builder\b|\()"""),
+    Regex("""okhttp3\.OkHttpClient\.Builder"""),
+    Regex("""DefaultHttpDataSource|\bDefaultDataSource\b|CronetDataSource|HttpURLConnection|java\.net\.http"""),
+    Regex("""DefaultMediaSourceFactory\s*\(\s*[\w.]*[cC]ontext\w*\s*\)"""),
+    Regex("""\bopenConnection\s*\("""),
+    Regex("""\bloadUrl\s*\(""")
+)
+
+private fun String.slashed() = replace('\\', '/')
+
+private fun userAgentViolation(path: String, text: String): Boolean =
+    userAgentAllowedPaths.none { path.slashed().endsWith("/$it") } && userAgentPatterns.any { it.containsMatchIn(text) }
+
+private fun httpStackViolation(path: String, text: String): Boolean =
+    !path.slashed().contains("/core/network/src/main/") && httpStackPatterns.any { it.containsMatchIn(text) }

@@ -38,6 +38,8 @@ class FakeServerRepository : ServerRepository {
         return credentialsResult
     }
 
+    override suspend fun needsCleartextConsent(baseUrl: String): Boolean = false
+
     override suspend fun validate(baseUrl: String, username: String, password: String): AppResult<ValidatedServer> =
         AppResult.Failure(DomainError.InvalidConfig)
 

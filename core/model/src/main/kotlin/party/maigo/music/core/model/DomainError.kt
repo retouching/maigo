@@ -34,6 +34,9 @@ sealed interface DomainError {
 
     data object UnsupportedServer : DomainError
 
+    /** The server redirects somewhere other than the same address over https. */
+    data object RedirectNotFollowed : DomainError
+
     /** The server runs an API older than the client supports (Subsonic code 30). */
     data object ServerTooOld : DomainError
 
