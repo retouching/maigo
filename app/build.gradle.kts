@@ -100,12 +100,15 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.okhttp)
 
     testImplementation(projects.core.testing)
     testImplementation(libs.konsist)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.junit4)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.kotlinx.serialization.json)
     testImplementation(libs.robolectric)
     // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
     testRuntimeOnly(libs.junit.vintage.engine)

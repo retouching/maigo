@@ -21,11 +21,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.cover.CoverArtUrls
+import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
+import party.maigo.music.core.data.fakes.FakeMusicProvider
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
+import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.testing.FakeSecretStore
 import party.maigo.music.core.testing.RecordingLogger
@@ -56,8 +60,28 @@ class DefaultAppDataResetterTest {
         context.deleteDatabase(name)
     }
 
-    private fun resetter(store: SecretStore = secrets) =
-        DefaultAppDataResetter(holder, store, TestDispatcherProvider(UnconfinedTestDispatcher()), logger, origins)
+    private val coverCache = RecordingCoverCacheCleaner()
+    private val servers = FakeCredentialsServerRepository()
+    private val coverUrls = CoverArtUrls(servers, FakeMusicProvider())
+
+    private fun resetter(store: SecretStore = secrets, covers: CoverCacheCleaner = coverCache) = DefaultAppDataResetter(
+        holder,
+        store,
+        TestDispatcherProvider(UnconfinedTestDispatcher()),
+        logger,
+        origins,
+        covers,
+        coverUrls
+    )
+
+    private class RecordingCoverCacheCleaner : CoverCacheCleaner {
+        var clears = 0
+            private set
+
+        override fun clear() {
+            clears++
+        }
+    }
 
     @Test
     fun `reset deletes the database and every secret, then a fresh database opens`() = runTest {
@@ -122,5 +146,57 @@ class DefaultAppDataResetterTest {
 
         assertTrue(logger.entries.isNotEmpty())
         assertEquals(setOf("db/passphrase"), secrets.keys)
+    }
+
+    @Test
+    fun `reset clears the cover caches and the cached credentials`() = runTest {
+        coverUrls.url(CoverArt("s1", "al-1"), 100)
+        coverUrls.url(CoverArt("s1", "al-1"), 100)
+        assertEquals(1, servers.credentialReads)
+
+        assertEquals(AppResult.Success(Unit), resetter().reset())
+
+        assertEquals(1, coverCache.clears)
+        coverUrls.url(CoverArt("s1", "al-1"), 100)
+        assertEquals(2, servers.credentialReads)
+    }
+
+    @Test
+    fun `cached credentials are dropped even when the secrets cannot be cleared`() = runTest {
+        coverUrls.url(CoverArt("s1", "al-1"), 100)
+        val failing = object : SecretStore by secrets {
+            override suspend fun clear() = throw IOException("keystore gone")
+        }
+
+        assertEquals(AppResult.Failure(DomainError.StorageError), resetter(failing).reset())
+
+        coverUrls.url(CoverArt("s1", "al-1"), 100)
+        assertEquals(2, servers.credentialReads)
+    }
+
+    @Test
+    fun `reset clears the cover caches after the database is deleted`() = runTest {
+        var databaseExistedAtClear: Boolean? = null
+        val observing = object : CoverCacheCleaner {
+            override fun clear() {
+                databaseExistedAtClear = file.exists()
+            }
+        }
+        holder.database.serverDao().insert(entity)
+
+        resetter(covers = observing).reset()
+
+        assertEquals(false, databaseExistedAtClear)
+    }
+
+    @Test
+    fun `a failing cover cache maps to StorageError and logs no throwable`() = runTest {
+        val failing = object : CoverCacheCleaner {
+            override fun clear() = throw IOException("disk gone at /cache/covers-path")
+        }
+
+        assertEquals(AppResult.Failure(DomainError.StorageError), resetter(covers = failing).reset())
+
+        assertTrue(logger.entries.all { it.throwable == null && !it.message.contains("covers-path") })
     }
 }

@@ -8,6 +8,7 @@ import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.network.KnownServerOrigins
@@ -16,23 +17,35 @@ import party.maigo.music.core.network.KnownServerOrigins
  * Deletes the database before the secrets: if clearing the secrets fails, the old key simply keys a new,
  * empty database. The reverse order could leave a database file without its key, a lost key again. The
  * database is deleted once more after the secrets, in case a query recreated it in between. The work is
- * not cancellable, so a reset never stops halfway.
+ * not cancellable, so a reset never stops halfway. The cover caches and the cached credentials are cleared last,
+ * once the database and the secrets are gone, so no cover of the old server outlives the reset.
  */
-class DefaultAppDataResetter @Inject constructor(
+class DefaultAppDataResetter
+@Suppress("LongParameterList")
+@Inject
+constructor(
     private val holder: MaigoDatabaseHolder,
     private val secretStore: SecretStore,
     private val dispatchers: DispatcherProvider,
     private val logger: AppLogger,
-    private val origins: KnownServerOrigins
+    private val origins: KnownServerOrigins,
+    private val coverCache: CoverCacheCleaner,
+    private val coverUrls: CoverArtUrls
 ) : AppDataResetter {
     override suspend fun reset(): AppResult<Unit> = withContext(dispatchers.io + NonCancellable) {
         try {
             // No saved server survives a reset, even a partial one: the full User-Agent stops at once.
             origins.clearSaved()
+            // Cached credentials go first too: they must not sign URLs even if a later step fails.
+            coverUrls.clear()
             if (holder.closeAndDeleteFiles()) {
                 secretStore.clear()
                 // A query made meanwhile recreated a database keyed by the deleted key: remove it too.
                 if (holder.closeAndDeleteFiles()) {
+                    // Again: a cover requested since the first clear may have read the credentials before the
+                    // secrets were removed.
+                    coverUrls.clear()
+                    coverCache.clear()
                     AppResult.Success(Unit)
                 } else {
                     logger.error(TAG, "Cannot delete the database files")
