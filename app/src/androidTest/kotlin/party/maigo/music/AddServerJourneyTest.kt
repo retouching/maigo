@@ -8,6 +8,9 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -17,12 +20,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -30,7 +35,6 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.feature.server.AddServerTags
-import party.maigo.music.home.ProvisionalHomeTags
 
 /**
  * End-to-end add-server journey on the real Hilt graph, with an in-memory database, in-memory secrets and a
@@ -55,6 +59,7 @@ class AddServerJourneyTest {
     lateinit var holder: MaigoDatabaseHolder
 
     private val server = MockWebServer()
+    private val pings = AtomicInteger()
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @After
@@ -63,9 +68,24 @@ class AddServerJourneyTest {
         server.close()
     }
 
-    private fun reply(body: String) {
-        server.enqueue(MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build())
+    /**
+     * Answers the validation ping with [pingBody] and every other Subsonic call (the home refreshes after the
+     * save) with an empty successful response.
+     */
+    private fun serve(pingBody: String) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val isPing = request.url.encodedPath == "/rest/ping.view"
+                if (isPing) pings.incrementAndGet()
+                return MockResponse.Builder()
+                    .addHeader("Content-Type", "application/json")
+                    .body(if (isPing) pingBody else OK_EMPTY)
+                    .build()
+            }
+        }
     }
+
+    private fun greeting() = composeRule.onNode(isHeading() and hasText("alice", substring = true))
 
     private fun launch() {
         scenario?.close()
@@ -80,6 +100,10 @@ class AddServerJourneyTest {
         composeRule.waitUntilExactlyOneExists(hasTestTag(tag), timeoutMillis = TIMEOUT_MILLIS)
     }
 
+    private fun waitForGreeting() {
+        composeRule.waitUntilExactlyOneExists(isHeading() and hasText("alice", substring = true), TIMEOUT_MILLIS)
+    }
+
     private fun fillCredentials(password: String) {
         waitForTag(AddServerTags.CONNECT)
         field(AddServerTags.ADDRESS).performTextInput("http://localhost:${server.port}")
@@ -87,8 +111,14 @@ class AddServerJourneyTest {
         field(AddServerTags.PASSWORD).performTextInput(password)
     }
 
+    private fun clickWhenEnabled(tag: String) {
+        composeRule.waitUntilAtLeastOneExists(hasTestTag(tag) and isEnabled(), TIMEOUT_MILLIS)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(tag).performClick()
+    }
+
     private fun confirmCleartextDialog() {
-        composeRule.onNodeWithTag(AddServerTags.CONNECT).performClick()
+        clickWhenEnabled(AddServerTags.CONNECT)
         waitForTag(AddServerTags.CLEARTEXT_DIALOG)
         composeRule.onNodeWithTag(AddServerTags.CLEARTEXT_CONFIRM).performClick()
     }
@@ -96,7 +126,7 @@ class AddServerJourneyTest {
     @Test
     fun aFreshInstallAddsAServerThenRoutesStraightToTheHomeOnRelaunch() {
         server.start()
-        reply(OK_PING)
+        serve(OK_PING)
         launch()
 
         fillCredentials(password = "secret")
@@ -114,23 +144,22 @@ class AddServerJourneyTest {
         assertTrue("unexpected User-Agent: $userAgent", FULL_USER_AGENT.matches(userAgent))
         assertTrue(userAgent.startsWith("maigo/${BuildConfig.VERSION_NAME}+"))
 
-        composeRule.onNodeWithTag(AddServerTags.SAVE).performClick()
-        waitForTag(ProvisionalHomeTags.TITLE)
-        composeRule.onNodeWithTag(ProvisionalHomeTags.TITLE).assertTextContains("Navidrome")
+        clickWhenEnabled(AddServerTags.SAVE)
+        waitForGreeting()
+        greeting().assertIsDisplayed()
 
         launch()
-        waitForTag(ProvisionalHomeTags.TITLE)
-        composeRule.onNodeWithTag(ProvisionalHomeTags.TITLE).assertIsDisplayed()
+        waitForGreeting()
+        greeting().assertIsDisplayed()
         composeRule.onNodeWithTag(AddServerTags.CONNECT).assertDoesNotExist()
-        // A late network call from the relaunch would show up here. The call counts 1: the validation ping.
-        assertNull(server.takeRequest(QUIET_PERIOD_MILLIS, TimeUnit.MILLISECONDS))
-        assertEquals(1, server.requestCount)
+        // The relaunch goes straight to the home: the only validation ping is the one of the add-server form.
+        assertEquals(1, pings.get())
     }
 
     @Test
     fun aWrongPasswordShowsTheCredentialsErrorAndStaysOnTheForm() {
         server.start()
-        reply(WRONG_CREDENTIALS)
+        serve(WRONG_CREDENTIALS)
         launch()
 
         fillCredentials(password = "wrong")
@@ -147,9 +176,9 @@ class AddServerJourneyTest {
             Regex("""^maigo/\d+\.\d+\.\d+\+\d+ \(Android [^;)]+; API \d+; debug\) okhttp/\d+\.\d+\.\d+$""")
         const val TIMEOUT_MILLIS = 10_000L
         const val REQUEST_TIMEOUT_SECONDS = 5L
-        const val QUIET_PERIOD_MILLIS = 500L
         const val OK_PING = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome",""" +
             """"serverVersion":"0.54.0","openSubsonic":true}}"""
+        const val OK_EMPTY = """{"subsonic-response":{"status":"ok","version":"1.16.1"}}"""
         const val WRONG_CREDENTIALS = """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
             """"error":{"code":40,"message":"Wrong username or password"}}}"""
     }

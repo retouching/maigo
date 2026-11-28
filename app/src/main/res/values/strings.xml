@@ -19,7 +19,6 @@
     <string name="startup_reset_confirm">Reset</string>
     <string name="startup_reset_cancel">Cancel</string>
 
-    <string name="home_address">Address</string>
-    <string name="home_username">Username</string>
-    <string name="home_version">Version</string>
+    <string name="connectivity_offline">Offline</string>
+    <string name="connectivity_back_online">Back online</string>
 </resources>

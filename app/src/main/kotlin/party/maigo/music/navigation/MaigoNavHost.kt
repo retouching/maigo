@@ -4,12 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import party.maigo.music.feature.home.navigation.HomeDestination
+import party.maigo.music.feature.home.navigation.homeScreen
 import party.maigo.music.feature.server.navigation.AddServerDestination
 import party.maigo.music.feature.server.navigation.addServerScreen
-import party.maigo.music.home.HomeDestination
-import party.maigo.music.home.ProvisionalHomeRoute
 
 /**
  * Root navigation. The start destination is fixed when the host is first shown ([startAtHome] is read once):
@@ -32,6 +31,6 @@ fun MaigoNavHost(startAtHome: Boolean, modifier: Modifier = Modifier) {
                 }
             }
         )
-        composable<HomeDestination> { ProvisionalHomeRoute() }
+        homeScreen()
     }
 }

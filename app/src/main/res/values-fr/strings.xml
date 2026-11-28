@@ -17,7 +17,6 @@
     <string name="startup_reset_confirm">Réinitialiser</string>
     <string name="startup_reset_cancel">Annuler</string>
 
-    <string name="home_address">Adresse</string>
-    <string name="home_username">Identifiant</string>
-    <string name="home_version">Version</string>
+    <string name="connectivity_offline">Hors connexion</string>
+    <string name="connectivity_back_online">Connexion rétablie</string>
 </resources>
