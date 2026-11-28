@@ -3,6 +3,7 @@ package party.maigo.music.core.database
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import app.cash.turbine.test
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -14,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ServerEntity
 
 @RunWith(RobolectricTestRunner::class)
@@ -71,4 +73,42 @@ class ServerDaoTest {
             // expected
         }
     }
+
+    @Test
+    fun `delete removes the server and cascades to its cache, leaving the other servers`() = runTest {
+        dao.insert(entity("a", createdAt = 1L))
+        dao.insert(entity("b", createdAt = 2L))
+        database.catalogDao().upsertAlbums(listOf(album("a"), album("b")))
+
+        dao.delete("a")
+
+        assertEquals("b", dao.observeFirst().first()?.id)
+        val left = database.query("SELECT server_id FROM albums", emptyArray()).use { cursor ->
+            buildList { while (cursor.moveToNext()) add(cursor.getString(0)) }
+        }
+        assertEquals(listOf("b"), left)
+    }
+
+    @Test
+    fun `exists is true only for a stored id`() = runTest {
+        dao.insert(entity("a"))
+        assertEquals(true, dao.exists("a"))
+        assertEquals(false, dao.exists("b"))
+        dao.delete("a")
+        assertEquals(false, dao.exists("a"))
+    }
+
+    @Test
+    fun `delete of an unknown id changes nothing`() = runTest {
+        dao.insert(entity())
+        dao.delete("missing")
+        assertEquals("s1", dao.observeFirst().first()?.id)
+    }
+
+    private fun album(server: String) = AlbumEntity(
+        serverId = server, id = "al", name = "Album", nameNorm = "album", sortName = null, displayArtist = "Artist",
+        displayArtistNorm = "artist", year = 2020, genre = null, songCount = 1, durationMs = 1000, playCount = 0,
+        playedAt = null, createdAt = 1, starredAt = null, coverArtId = null, musicBrainzId = null,
+        isCompilation = false, fetchedAt = 1
+    )
 }

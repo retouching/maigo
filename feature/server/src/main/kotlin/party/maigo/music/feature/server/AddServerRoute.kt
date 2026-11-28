@@ -7,9 +7,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import party.maigo.music.feature.server.navigation.AddServerDestination
 
 @Composable
-fun AddServerRoute(onServerSaved: () -> Unit, viewModel: AddServerViewModel = hiltViewModel()) {
+fun AddServerRoute(
+    start: AddServerDestination,
+    onServerSaved: () -> Unit,
+    viewModel: AddServerViewModel = hiltViewModel<AddServerViewModel, AddServerViewModel.Factory>(
+        creationCallback = { factory -> factory.create(start) }
+    )
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val autofillManager = LocalAutofillManager.current
     val currentOnServerSaved by rememberUpdatedState(onServerSaved)

@@ -2,6 +2,7 @@ package party.maigo.music.core.data.server
 
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -22,6 +23,8 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.common.flatMap
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.cover.CoverArtUrls
+import party.maigo.music.core.data.reset.CoverCacheCleaner
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.toStorageError
 import party.maigo.music.core.model.DomainError
@@ -31,6 +34,7 @@ import party.maigo.music.core.model.ServerType
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
 
+@Suppress("TooManyFunctions")
 class DefaultServerRepository
 @Suppress("LongParameterList")
 @Inject
@@ -42,12 +46,19 @@ constructor(
     private val clock: Clock,
     private val dispatchers: DispatcherProvider,
     private val logger: AppLogger,
-    private val origins: KnownServerOrigins
+    private val origins: KnownServerOrigins,
+    // Providers: the image loader reads the covers through this repository (CoverArtUrls), so direct
+    // dependencies would be a cycle.
+    private val coverUrls: Provider<CoverArtUrls>,
+    private val coverCache: Provider<CoverCacheCleaner>
 ) : ServerRepository {
     override fun observeCurrentServer(): Flow<ServerState> = dao.observeFirst()
         .map { entity -> if (entity == null) ServerState.None else ServerState.Present(entity.toDomain()) }
         .onEach { refreshSavedOrigins() }
-        .onStart { emit(ServerState.Loading) }
+        .onStart {
+            eraser.purgeLeftovers()
+            emit(ServerState.Loading)
+        }
         .catch { e ->
             logFailure("Cannot read the current server", e)
             origins.setSaved(emptyList())
@@ -138,6 +149,8 @@ constructor(
         return stored
     }
 
+    override suspend fun signOut(serverId: String): AppResult<Unit> = eraser.erase(serverId)
+
     private suspend fun store(server: Server, credentials: ServerCredentials): AppResult<Server> {
         val key = credentialsKey(server.id)
         val written = try {
@@ -195,6 +208,18 @@ constructor(
         logger.error(TAG, "$message (${e::class.java.simpleName})")
     }
 
+    private val eraser = ServerEraser(
+        dao,
+        secretStore,
+        origins,
+        clearCovers = {
+            coverUrls.get().clear()
+            coverCache.get().clear()
+        },
+        dispatchers,
+        logger
+    )
+
     private val originsLock = Mutex()
 
     private companion object {
@@ -202,4 +227,4 @@ constructor(
     }
 }
 
-private fun credentialsKey(serverId: String) = "server/$serverId/credentials"
+internal fun credentialsKey(serverId: String) = "server/$serverId/credentials"

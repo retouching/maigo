@@ -75,6 +75,8 @@ class DefaultHomeRepositoryTest {
 
         override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
             throw UnsupportedOperationException()
+
+        override suspend fun signOut(serverId: String): AppResult<Unit> = throw UnsupportedOperationException()
     }
 
     @Before

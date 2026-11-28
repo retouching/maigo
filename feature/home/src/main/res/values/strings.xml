@@ -11,6 +11,7 @@
     <string name="home_section_frequent">Most played</string>
     <string name="home_section_newest">New albums</string>
     <string name="home_refresh_error">Refresh failed</string>
+    <string name="home_load_failed">Loading failed</string>
     <string name="home_retry">Retry</string>
     <string name="home_offline_title">No connection</string>
     <string name="home_offline_body">Nothing is saved on the device yet.</string>

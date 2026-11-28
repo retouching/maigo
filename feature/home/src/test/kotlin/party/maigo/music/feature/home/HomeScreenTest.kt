@@ -174,7 +174,8 @@ class HomeScreenTest {
     fun `load failed shows the failure title with a retry`() {
         show(state(HomeUiContent.LoadFailed))
 
-        composeRule.onNodeWithText("Refresh failed").assertIsDisplayed()
+        composeRule.onNodeWithText("Loading failed").assertIsDisplayed()
+        composeRule.onNodeWithText("Refresh failed").assertDoesNotExist()
         composeRule.onNodeWithText("No connection").assertDoesNotExist()
         composeRule.onNodeWithText("Retry").performClick()
 

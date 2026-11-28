@@ -23,6 +23,7 @@ class ErrorMessagesTest {
             DomainError.RedirectNotFollowed to R.string.add_server_error_redirect,
             DomainError.ServerTooOld to R.string.add_server_error_too_old,
             DomainError.NotFound to R.string.add_server_error_server,
+            DomainError.Forbidden to R.string.add_server_error_server,
             DomainError.ServerError(null) to R.string.add_server_error_server,
             DomainError.ServerError(10) to R.string.add_server_error_server
         )

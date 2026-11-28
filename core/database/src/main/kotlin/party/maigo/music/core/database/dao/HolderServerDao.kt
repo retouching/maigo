@@ -13,4 +13,8 @@ class HolderServerDao(private val holder: MaigoDatabaseHolder) : ServerDao {
     override fun observeFirst(): Flow<ServerEntity?> = holder.observe { it.serverDao().observeFirst() }
 
     override suspend fun insert(entity: ServerEntity) = holder.database.serverDao().insert(entity)
+
+    override suspend fun delete(id: String) = holder.database.serverDao().delete(id)
+
+    override suspend fun exists(id: String): Boolean = holder.database.serverDao().exists(id)
 }

@@ -163,7 +163,7 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                 HomeUiContent.LoadFailed -> item(key = "failed", contentType = TYPE_EMPTY) {
                     MaigoEmptyState(
                         icon = MaigoIcons.CircleAlert,
-                        title = stringResource(R.string.home_refresh_error),
+                        title = stringResource(R.string.home_load_failed),
                         modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
                         actionLabel = stringResource(R.string.home_retry),
                         onAction = { onAction(HomeAction.Retry) }

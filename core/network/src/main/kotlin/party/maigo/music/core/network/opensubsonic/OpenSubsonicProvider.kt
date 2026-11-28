@@ -31,7 +31,6 @@ import party.maigo.music.core.network.opensubsonic.dto.SubsonicResponseDto
 private const val CODE_CLIENT_TOO_OLD = 20
 private const val CODE_SERVER_TOO_OLD = 30
 private const val CODE_WRONG_CREDENTIALS = 40
-private const val CODE_TOKEN_UNSUPPORTED = 41
 
 class OpenSubsonicProvider @Inject constructor(
     private val client: OkHttpClient,
@@ -142,7 +141,7 @@ private fun SubsonicResponseDto.toServerInfo() = ServerInfo(
 )
 
 internal fun mapApiError(code: Int?): DomainError = when (code) {
-    CODE_WRONG_CREDENTIALS, CODE_TOKEN_UNSUPPORTED -> DomainError.Unauthorized
+    CODE_WRONG_CREDENTIALS -> DomainError.Unauthorized
     CODE_CLIENT_TOO_OLD -> DomainError.UnsupportedServer
     CODE_SERVER_TOO_OLD -> DomainError.ServerTooOld
     else -> DomainError.ServerError(code)

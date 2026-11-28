@@ -4,8 +4,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import party.maigo.music.feature.home.HomeRoute
 
-fun NavGraphBuilder.homeScreen() {
+fun NavGraphBuilder.homeScreen(onSignedOut: (address: String, username: String) -> Unit) {
     composable<HomeDestination> {
-        HomeRoute()
+        HomeRoute(onSignedOut = onSignedOut)
     }
 }

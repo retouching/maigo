@@ -41,4 +41,6 @@ class FakeCredentialsServerRepository : ServerRepository {
 
     override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
         AppResult.Failure(DomainError.InvalidConfig)
+
+    override suspend fun signOut(serverId: String): AppResult<Unit> = AppResult.Failure(DomainError.InvalidConfig)
 }

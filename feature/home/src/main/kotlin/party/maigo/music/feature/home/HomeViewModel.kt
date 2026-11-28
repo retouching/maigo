@@ -8,6 +8,8 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -103,6 +106,15 @@ class HomeViewModel @Inject constructor(
     private val serverId = MutableStateFlow<String?>(null)
     private val username = MutableStateFlow("")
     private val session = MutableStateFlow(Session())
+
+    private val eventChannel = Channel<HomeEvent>(Channel.BUFFERED)
+
+    /** One-shot events, each delivered once, even if it was sent while nobody collected. */
+    val events: Flow<HomeEvent> = eventChannel.receiveAsFlow()
+
+    /** The server being signed out (or already signed out): a second rejection must not repeat it. */
+    @Volatile
+    private var signingOut: String? = null
 
     /** True once the screen has started at least once: refreshes on open wait for it. */
     private var opened = false
@@ -219,11 +231,42 @@ class HomeViewModel @Inject constructor(
         try {
             outcome = when (val result = home.refresh(id, force)) {
                 is AppResult.Success -> Outcome.Succeeded
-                is AppResult.Failure -> Outcome.Failed(result.error)
+                is AppResult.Failure ->
+                    // Signed out: the server is gone and the screen is leaving, so nothing is shown as failed.
+                    if (result.error == DomainError.Unauthorized && signOut(id)) {
+                        Outcome.Cancelled
+                    } else {
+                        Outcome.Failed(result.error)
+                    }
             }
         } finally {
             val online = connectivity.online.value
             session.update { it.finished(outcome, pulled, online) }
+        }
+    }
+
+    /**
+     * Forgets the server whose credentials were rejected, then tells the route. The address and the username are read
+     * first, since signing out erases the credentials. Not cancellable: the server row disappearing ends the work of
+     * the server, and the event must still be sent. False when the sign-out failed, so the failure shows as usual.
+     */
+    private suspend fun signOut(id: String): Boolean {
+        if (signingOut == id) return true
+        signingOut = id
+        return withContext(NonCancellable) {
+            val credentials = withContext(dispatchers.io) { (servers.credentials(id) as? AppResult.Success)?.value }
+            when (servers.signOut(id)) {
+                is AppResult.Success -> {
+                    eventChannel.trySend(
+                        HomeEvent.SignedOut(credentials?.baseUrl.orEmpty(), credentials?.username.orEmpty())
+                    )
+                    true
+                }
+                is AppResult.Failure -> {
+                    signingOut = null
+                    false
+                }
+            }
         }
     }
 

@@ -6,7 +6,11 @@ package party.maigo.music.core.model
 sealed interface DomainError {
     data object NetworkUnavailable : DomainError
 
+    /** The server rejected the username or password (Subsonic code 40): the only error that signs the server out. */
     data object Unauthorized : DomainError
+
+    /** The account may not do this operation (Subsonic code 50): the credentials are fine. */
+    data object Forbidden : DomainError
 
     data object NotFound : DomainError
 

@@ -58,7 +58,7 @@ sealed interface HomeUiContent {
     @Immutable
     data object OfflineEmpty : HomeUiContent
 
-    /** Empty cache and the refresh failed for a reason that is not the network (credentials, server error). */
+    /** Empty cache and the refresh failed for a reason that is neither the network nor rejected credentials. */
     @Immutable
     data object LoadFailed : HomeUiContent
 

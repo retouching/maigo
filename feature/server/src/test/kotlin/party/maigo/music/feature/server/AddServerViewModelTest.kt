@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.RegisterExtension
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.testing.TestDispatcherExtension
+import party.maigo.music.feature.server.navigation.AddServerDestination
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddServerViewModelTest {
@@ -30,8 +31,8 @@ class AddServerViewModelTest {
 
     private val repository = FakeServerRepository()
 
-    private fun TestScope.viewModel(): AddServerViewModel {
-        val viewModel = AddServerViewModel(repository)
+    private fun TestScope.viewModel(start: AddServerDestination = AddServerDestination()): AddServerViewModel {
+        val viewModel = AddServerViewModel(repository, start)
         backgroundScope.launch(dispatcher.dispatcher) { viewModel.uiState.collect {} }
         runCurrent()
         return viewModel
@@ -53,6 +54,46 @@ class AddServerViewModelTest {
         type(viewModel.addressState, address)
         type(viewModel.usernameState, "minami")
         type(viewModel.passwordState, "secret")
+    }
+
+    private fun rejected(address: String? = "https://music.example.org", username: String? = "minami") =
+        AddServerDestination(address, username, credentialsRejected = true)
+
+    @Test
+    fun `a plain start has empty fields and no error`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel()
+        assertEquals("", viewModel.addressState.text.toString())
+        assertEquals("", viewModel.usernameState.text.toString())
+        assertNull(viewModel.uiState.value.error)
+    }
+
+    @Test
+    fun `rejected credentials prefill the address and the username, leave the password empty and show the error`() =
+        runTest(dispatcher.scheduler) {
+            val viewModel = viewModel(rejected())
+            assertEquals("https://music.example.org", viewModel.addressState.text.toString())
+            assertEquals("minami", viewModel.usernameState.text.toString())
+            assertEquals("", viewModel.passwordState.text.toString())
+            assertEquals(DomainError.Unauthorized, viewModel.uiState.value.error)
+            assertTrue(viewModel.uiState.value.credentialsInError)
+            assertFalse(viewModel.uiState.value.canSubmit)
+        }
+
+    @Test
+    fun `typing the password after a rejection clears the error and enables connect`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel(rejected())
+        type(viewModel.passwordState, "new-secret")
+        assertNull(viewModel.uiState.value.error)
+        assertTrue(viewModel.uiState.value.canSubmit)
+        assertTrue(repository.validateCalls.isEmpty())
+    }
+
+    @Test
+    fun `missing arguments leave the fields empty, the error still shows`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel(rejected(address = null, username = null))
+        assertEquals("", viewModel.addressState.text.toString())
+        assertEquals("", viewModel.usernameState.text.toString())
+        assertEquals(DomainError.Unauthorized, viewModel.uiState.value.error)
     }
 
     @Test

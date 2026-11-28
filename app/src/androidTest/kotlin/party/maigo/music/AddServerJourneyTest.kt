@@ -6,6 +6,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
@@ -71,16 +72,16 @@ class AddServerJourneyTest {
 
     /**
      * Answers the validation ping with [pingBody] and every other Subsonic call (the home refreshes after the
-     * save) with an empty successful response.
+     * save) with [otherBody], an empty successful response by default.
      */
-    private fun serve(pingBody: String) {
+    private fun serve(pingBody: String, otherBody: String = OK_EMPTY) {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val isPing = request.url.encodedPath == "/rest/ping.view"
                 if (isPing) pings.incrementAndGet()
                 return MockResponse.Builder()
                     .addHeader("Content-Type", "application/json")
-                    .body(if (isPing) pingBody else OK_EMPTY)
+                    .body(if (isPing) pingBody else otherBody)
                     .build()
             }
         }
@@ -185,6 +186,47 @@ class AddServerJourneyTest {
         composeRule.onNodeWithTag(AddServerTags.NAME).assertDoesNotExist()
     }
 
+    @Test
+    fun rejectedCredentialsOnTheHomeRefreshForgetTheServerAndReopenTheFormPrefilled() {
+        server.start()
+        serve(OK_PING, otherBody = WRONG_CREDENTIALS)
+        launch()
+
+        fillCredentials(password = "secret")
+        confirmCleartextDialog()
+        waitForTag(AddServerTags.CONNECTED)
+        clickWhenEnabled(AddServerTags.SAVE)
+
+        // The home opens, its refresh is refused (Subsonic error 40): the form comes back with the credentials alert.
+        waitForTag(AddServerTags.FIELD_ERROR)
+        composeRule.onNodeWithTag(AddServerTags.FIELD_ERROR).assertIsDisplayed()
+        field(AddServerTags.ADDRESS).assertTextContains("http://localhost:${server.port}")
+        field(AddServerTags.USERNAME).assertTextContains("alice")
+        composeRule.onNodeWithTag(AddServerTags.CONNECT).assertIsNotEnabled()
+        composeRule.onNode(isHeading() and hasText("alice", substring = true)).assertDoesNotExist()
+
+        // The server is forgotten: a relaunch asks for a server again instead of opening the home.
+        launch()
+        waitForTag(AddServerTags.CONNECT)
+        composeRule.onNodeWithTag(AddServerTags.FIELD_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun aForbiddenOperationOnTheHomeRefreshKeepsTheServerAndShowsLoadingFailed() {
+        server.start()
+        serve(OK_PING, otherBody = NOT_AUTHORIZED)
+        launch()
+
+        fillCredentials(password = "secret")
+        confirmCleartextDialog()
+        waitForTag(AddServerTags.CONNECTED)
+        clickWhenEnabled(AddServerTags.SAVE)
+
+        composeRule.waitUntilExactlyOneExists(hasText("Loading failed"), TIMEOUT_MILLIS)
+        composeRule.onNodeWithTag(AddServerTags.CONNECT).assertDoesNotExist()
+        composeRule.onNodeWithTag(AddServerTags.FIELD_ERROR).assertDoesNotExist()
+    }
+
     private companion object {
         val FULL_USER_AGENT =
             Regex("""^maigo/\d+\.\d+\.\d+\+\d+ \(Android [^;)]+; API \d+; debug\) okhttp/\d+\.\d+\.\d+$""")
@@ -194,6 +236,8 @@ class AddServerJourneyTest {
         const val OK_PING = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome",""" +
             """"serverVersion":"0.54.0","openSubsonic":true}}"""
         const val OK_EMPTY = """{"subsonic-response":{"status":"ok","version":"1.16.1"}}"""
+        const val NOT_AUTHORIZED = """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
+            """"error":{"code":50,"message":"Not authorized"}}}"""
         const val WRONG_CREDENTIALS = """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
             """"error":{"code":40,"message":"Wrong username or password"}}}"""
     }

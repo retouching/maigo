@@ -5,8 +5,10 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
-import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,23 +21,40 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ValidatedServer
 import party.maigo.music.core.model.DomainError
+import party.maigo.music.feature.server.navigation.AddServerDestination
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 
 private val fieldErrors = setOf(DomainError.InvalidUrl, DomainError.Unauthorized, DomainError.InvalidConfig)
 
 /**
- * Two-step add-server flow. The fields are `TextFieldState`s held in memory only: nothing goes through
- * `SavedStateHandle`, so a form survives rotation but not process death.
+ * Two-step add-server flow. The fields are `TextFieldState`s held in memory only: the form survives rotation but
+ * not process death. The route [start] (navigation arguments, not a `SavedStateHandle`) prefills the address and the
+ * username, never a password, and starts with the credentials error after a server rejected the credentials.
  */
-@HiltViewModel
-class AddServerViewModel @Inject constructor(private val repository: ServerRepository) : ViewModel() {
+@HiltViewModel(assistedFactory = AddServerViewModel.Factory::class)
+class AddServerViewModel @AssistedInject constructor(
+    private val repository: ServerRepository,
+    @Assisted start: AddServerDestination
+) : ViewModel() {
+    @AssistedFactory
+    interface Factory {
+        fun create(start: AddServerDestination): AddServerViewModel
+    }
+
+    private val address = start.address
+    private val username = start.username
+    private val credentialsRejected = start.credentialsRejected
+
     val addressState = TextFieldState()
     val usernameState = TextFieldState()
     val passwordState = TextFieldState()
     val nameState = TextFieldState()
 
-    private val session = MutableStateFlow(AddServerUiState())
+    // A rejection starts the screen with the credentials error, so the fields it marks are the ones to retype.
+    private val session = MutableStateFlow(
+        AddServerUiState(error = DomainError.Unauthorized.takeIf { credentialsRejected })
+    )
 
     // Holds the credentials between the two steps, so it stays out of the UI state.
     private var validated: ValidatedServer? = null
@@ -56,9 +75,11 @@ class AddServerViewModel @Inject constructor(private val repository: ServerRepos
                 AddServerStep.Naming -> filled.name
             }
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddServerUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), session.value)
 
     init {
+        address?.let(addressState::setTextAndPlaceCursorAtEnd)
+        username?.let(usernameState::setTextAndPlaceCursorAtEnd)
         // Editing a field clears the error attached to it.
         // Errors not tied to a field (network, certificate...) are cleared by editing any field.
         clearErrorOnEdit(addressState, DomainError.InvalidUrl)

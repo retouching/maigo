@@ -14,7 +14,8 @@ The home screen greets the user by name: "Hello" from 5:00 to 17:59, "Good eveni
 
 - **Refresh**: the home refreshes by itself when it is opened or when maigo comes back to the foreground, and the data is more than 15 minutes old. Pulling down refreshes it at any time. If a refresh fails, a line under the title says so, with **Retry** and a close button.
 - **Offline**: an "Offline" banner shows at the top while the device has no validated network, and "Back online" appears for 3 seconds when it returns, then the home refreshes if its data is more than 15 minutes old. The home stays visible: tiles, albums, playlists and the covers seen before. When nothing was ever loaded, the screen reads "No connection" with a **Retry** button.
-- **Other failures**: with nothing saved yet, a server or credentials error shows "Refresh failed" and **Retry**. A server without music shows "Empty library".
+- **Other failures**: with nothing saved yet, a server error shows "Loading failed" and **Retry**. A server without music shows "Empty library".
+- **Rejected credentials**: when the server refuses the saved username or password, maigo forgets that server (its saved data, covers and credentials) and opens the add-server screen with the address and username filled in, and "Incorrect username or password." shown. Only the password is typed again.
 
 ## Language
 

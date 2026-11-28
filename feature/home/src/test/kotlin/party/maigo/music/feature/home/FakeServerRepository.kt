@@ -1,6 +1,7 @@
 package party.maigo.music.feature.home
 
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import party.maigo.music.core.common.AppResult
@@ -32,6 +33,19 @@ class FakeServerRepository(initial: ServerState = ServerState.Present(server("sr
 
     override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
         AppResult.Failure(DomainError.InvalidConfig)
+
+    val signOutCalls = CopyOnWriteArrayList<String>()
+    var signOutResult: AppResult<Unit> = AppResult.Success(Unit)
+
+    /** When set, `signOut` suspends until it completes. */
+    var signOutGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun signOut(serverId: String): AppResult<Unit> {
+        signOutCalls += serverId
+        signOutGate?.await()
+        if (signOutResult is AppResult.Success) state.value = ServerState.None
+        return signOutResult
+    }
 
     companion object {
         fun server(id: String) =

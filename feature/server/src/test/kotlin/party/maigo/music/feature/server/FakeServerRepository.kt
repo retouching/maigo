@@ -51,6 +51,9 @@ class FakeServerRepository : ServerRepository {
         )
     }
 
+    override suspend fun signOut(serverId: String): AppResult<Unit> =
+        error("signOut() is not used by the add-server flow")
+
     companion object {
         fun validated(serverType: String? = "navidrome", serverVersion: String? = "0.58.0") = ValidatedServer(
             credentials = ServerCredentials("https://music.example.org", "minami", "secret"),

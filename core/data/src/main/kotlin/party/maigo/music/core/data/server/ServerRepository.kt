@@ -29,4 +29,13 @@ interface ServerRepository {
 
     /** Stores the credentials, then the server row. Rolls the credentials back when the row fails. */
     suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server>
+
+    /**
+     * Forgets a server whose credentials the server rejected, with everything kept for it. Order, so a failure
+     * on the way never leaves a server shown as valid without its credentials: the row (its cache goes by
+     * cascade) first, then the known origin, the credentials, and last the cover credentials and the cover
+     * cache. A failure on the row changes nothing. A later failure does not stop the remaining steps, and
+     * is reported once they all ran.
+     */
+    suspend fun signOut(serverId: String): AppResult<Unit>
 }

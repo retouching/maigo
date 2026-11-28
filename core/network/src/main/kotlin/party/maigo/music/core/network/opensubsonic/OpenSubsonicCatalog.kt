@@ -147,7 +147,7 @@ internal class OpenSubsonicCatalog(
 }
 
 private fun mapCatalogError(code: Int?): DomainError = when (code) {
-    CODE_NOT_AUTHORIZED -> DomainError.Unauthorized
+    CODE_NOT_AUTHORIZED -> DomainError.Forbidden
     CODE_NOT_FOUND -> DomainError.NotFound
     else -> mapApiError(code)
 }

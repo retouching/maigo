@@ -11,6 +11,7 @@
     <string name="home_section_frequent">Les plus écoutés</string>
     <string name="home_section_newest">Nouveaux albums</string>
     <string name="home_refresh_error">Actualisation impossible</string>
+    <string name="home_load_failed">Chargement impossible</string>
     <string name="home_retry">Réessayer</string>
     <string name="home_offline_title">Pas de connexion</string>
     <string name="home_offline_body">Rien n\'est encore enregistré sur l\'appareil.</string>

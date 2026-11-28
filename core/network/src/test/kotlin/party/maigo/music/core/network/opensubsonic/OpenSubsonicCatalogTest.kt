@@ -420,14 +420,16 @@ class OpenSubsonicCatalogTest {
     }
 
     @Test
-    fun `subsonic codes 40, 50 and 70 are mapped`() = runTest {
+    fun `subsonic codes 40, 41, 50 and 70 are mapped`() = runTest {
         enqueueJson(failed(40))
         enqueueJson(failed(50))
+        enqueueJson(failed(41))
         enqueueJson(failed(70))
         enqueueJson(failed(10))
         val p = provider()
         assertEquals(DomainError.Unauthorized, failure(p.starred(credentials)))
-        assertEquals(DomainError.Unauthorized, failure(p.starred(credentials)))
+        assertEquals(DomainError.Forbidden, failure(p.starred(credentials)))
+        assertEquals(DomainError.ServerError(41), failure(p.starred(credentials)))
         assertEquals(DomainError.NotFound, failure(p.album(credentials, "gone")))
         assertEquals(DomainError.ServerError(10), failure(p.playlists(credentials)))
     }

@@ -16,4 +16,12 @@ interface ServerDao {
     /** Fails with a constraint error when [entity]'s id already exists. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: ServerEntity)
+
+    /** Deletes the server and, by foreign-key cascade, everything cached for it. Unknown ids change nothing. */
+    @Query("DELETE FROM servers WHERE id = :id")
+    suspend fun delete(id: String)
+
+    /** True when a server row has this id. */
+    @Query("SELECT EXISTS(SELECT 1 FROM servers WHERE id = :id)")
+    suspend fun exists(id: String): Boolean
 }

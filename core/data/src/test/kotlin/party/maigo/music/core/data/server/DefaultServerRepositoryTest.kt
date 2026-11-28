@@ -6,12 +6,16 @@ import android.database.sqlite.SQLiteFullException
 import androidx.room.Room
 import app.cash.turbine.test
 import java.io.IOException
+import javax.inject.Provider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -19,6 +23,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,16 +36,21 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
+import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
 import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.reset.CoverCacheCleaner
 import party.maigo.music.core.database.DatabaseKeyLostException
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerType
+import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.PingResult
@@ -59,7 +69,16 @@ class DefaultServerRepositoryTest {
     private val logger = RecordingLogger()
     private val origins = KnownServerOrigins()
     private val dispatchers = TestDispatcherProvider(UnconfinedTestDispatcher())
+    private val coverCache = RecordingCoverCacheCleaner()
+    private val coverServers = FakeCredentialsServerRepository()
+    private val coverUrls = CoverArtUrls(coverServers, provider)
+    private val coverUrlsProvider = Provider { coverUrls }
+    private val coverCacheProvider = Provider<CoverCacheCleaner> { coverCache }
     private lateinit var database: MaigoDatabase
+
+    private companion object {
+        const val SLOW_READ_MILLIS = 100L
+    }
 
     private val url = "https://secret-host.example/navidrome"
     private val user = "alice-secret"
@@ -75,8 +94,9 @@ class DefaultServerRepositoryTest {
     @After
     fun tearDown() = database.close()
 
-    private fun repository(dao: ServerDao = database.serverDao()) =
-        DefaultServerRepository(dao, secrets, provider, connectivity, clock, dispatchers, logger, origins)
+    private fun repository(dao: ServerDao = database.serverDao()) = DefaultServerRepository(
+        dao, secrets, provider, connectivity, clock, dispatchers, logger, origins, coverUrlsProvider, coverCacheProvider
+    )
 
     private suspend fun validated(repo: DefaultServerRepository, raw: String = url): ValidatedServer =
         (repo.validate(raw, user, pass) as AppResult.Success).value
@@ -163,7 +183,9 @@ class DefaultServerRepositoryTest {
                 clock,
                 io,
                 logger,
-                origins
+                origins,
+                coverUrlsProvider,
+                coverCacheProvider
             )
             repo.validate(url, user, pass)
             assertEquals(listOf("io-test"), threads)
@@ -316,7 +338,9 @@ class DefaultServerRepositoryTest {
             clock,
             dispatchers,
             logger,
-            origins
+            origins,
+            coverUrlsProvider,
+            coverCacheProvider
         )
         assertEquals(AppResult.Failure(DomainError.StorageError), repo.credentials("x"))
     }
@@ -372,7 +396,9 @@ class DefaultServerRepositoryTest {
             clock,
             dispatchers,
             logger,
-            origins
+            origins,
+            coverUrlsProvider,
+            coverCacheProvider
         )
         val checked = validated(repo)
         val job = scope.launch { repo.addServer(checked, "Home") }
@@ -420,7 +446,9 @@ class DefaultServerRepositoryTest {
             clock,
             dispatchers,
             logger,
-            origins
+            origins,
+            coverUrlsProvider,
+            coverCacheProvider
         )
         val result = repo.addServer(validated(repo), "Home")
         assertEquals(AppResult.Failure(DomainError.StorageError), result)
@@ -447,7 +475,9 @@ class DefaultServerRepositoryTest {
             clock,
             dispatchers,
             logger,
-            origins
+            origins,
+            coverUrlsProvider,
+            coverCacheProvider
         )
         repo.validate(url, user, pass)
         assertFalse(known(url))
@@ -506,6 +536,7 @@ class DefaultServerRepositoryTest {
         val entered = CompletableDeferred<Unit>()
         val gated = object : SecretStore by secrets {
             override suspend fun read(key: String): ByteArray? {
+                if (!key.endsWith("/credentials")) return secrets.read(key)
                 entered.complete(Unit)
                 gate.await()
                 return secrets.read(key)
@@ -520,7 +551,9 @@ class DefaultServerRepositoryTest {
             clock,
             dispatchers,
             logger,
-            origins
+            origins,
+            coverUrlsProvider,
+            coverCacheProvider
         )
         val job = launch { slow.observeCurrentServer().first { it is ServerState.Present } }
         entered.await()
@@ -529,4 +562,229 @@ class DefaultServerRepositoryTest {
         job.join()
         assertFalse(known(url))
     }
+
+    private class RecordingCoverCacheCleaner(private val events: MutableList<String>? = null) : CoverCacheCleaner {
+        var clears = 0
+            private set
+
+        override fun clear() {
+            clears++
+            events?.add("covers")
+        }
+    }
+
+    private suspend fun added(repo: DefaultServerRepository) =
+        (repo.addServer(validated(repo), "Home") as AppResult.Success).value
+
+    private fun serverRows() = database.query("SELECT id FROM servers", emptyArray()).use { c ->
+        buildList { while (c.moveToNext()) add(c.getString(0)) }
+    }
+
+    @Test
+    fun `signOut forgets the server, its credentials, its origin, its cover urls and its cover cache`() = runTest {
+        val repo = repository()
+        val server = added(repo)
+        database.catalogDao().upsertAlbums(listOf(album(server.id)))
+        coverUrls.url(CoverArt(server.id, "al"), 100)
+        assertEquals(1, coverServers.credentialReads)
+        assertTrue(known(url))
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        assertTrue(serverRows().isEmpty())
+        assertEquals(0, database.query("SELECT 1 FROM albums", emptyArray()).use { it.count })
+        assertTrue(secrets.keys.isEmpty())
+        assertFalse(known(url))
+        assertEquals(1, coverCache.clears)
+        coverUrls.url(CoverArt(server.id, "al"), 100)
+        assertEquals(2, coverServers.credentialReads)
+        assertEquals(ServerState.None, repo.observeCurrentServer().first { it !is ServerState.Loading })
+        assertNoSecretInLogs()
+    }
+
+    @Test
+    fun `signOut keeps the other servers`() = runTest {
+        val repo = repository()
+        val first = added(repo)
+        val second = added(repo)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(first.id))
+
+        assertEquals(listOf(second.id), serverRows())
+        assertEquals(setOf("server/${second.id}/credentials"), secrets.keys)
+    }
+
+    @Test
+    fun `signOut removes the row before the credentials, then the cover cache`() = runTest {
+        val events = mutableListOf<String>()
+        val recording = object : SecretStore by secrets {
+            override suspend fun delete(key: String) {
+                events += "credentials"
+                secrets.delete(key)
+            }
+        }
+        val dao = object : ServerDao by database.serverDao() {
+            override suspend fun delete(id: String) {
+                events += "row"
+                database.serverDao().delete(id)
+            }
+        }
+        val repo = DefaultServerRepository(
+            dao,
+            recording,
+            provider,
+            connectivity,
+            clock,
+            dispatchers,
+            logger,
+            origins,
+            coverUrlsProvider,
+            Provider { RecordingCoverCacheCleaner(events) }
+        )
+        val server = added(repo)
+        events.clear()
+
+        repo.signOut(server.id)
+
+        assertEquals(listOf("row", "credentials", "covers"), events)
+    }
+
+    @Test
+    fun `signOut failing on the row leaves the server, its credentials and its caches untouched`() = runTest {
+        val dao = object : ServerDao by database.serverDao() {
+            override suspend fun delete(id: String) = throw SQLiteFullException("full")
+        }
+        val repo = DefaultServerRepository(
+            dao, secrets, provider, connectivity, clock, dispatchers, logger, origins,
+            coverUrlsProvider, coverCacheProvider
+        )
+        val server = added(repo)
+
+        assertEquals(AppResult.Failure(DomainError.StorageFull), repo.signOut(server.id))
+
+        assertEquals(listOf(server.id), serverRows())
+        assertEquals(setOf("server/${server.id}/credentials"), secrets.keys)
+        assertTrue(known(url))
+        assertEquals(0, coverCache.clears)
+        assertNoSecretInLogs()
+    }
+
+    private fun repositoryWith(store: SecretStore, covers: CoverCacheCleaner = coverCache) = DefaultServerRepository(
+        database.serverDao(),
+        store,
+        provider,
+        connectivity,
+        clock,
+        dispatchers,
+        logger,
+        origins,
+        coverUrlsProvider,
+        Provider { covers }
+    )
+
+    @Test
+    fun `signOut succeeds once the row is gone even when the credentials cannot be deleted`() = runTest {
+        val failing = object : SecretStore by secrets {
+            override suspend fun delete(key: String) = throw IOException("disk")
+        }
+        val repo = repositoryWith(failing)
+        val server = added(repo)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        // The row is gone first: the server is never shown as valid without its credentials.
+        assertTrue(serverRows().isEmpty())
+        assertFalse(known(url))
+        assertEquals(1, coverCache.clears)
+        assertEquals(setOf("server/${server.id}/credentials", "signout/pending-purge"), secrets.keys)
+        assertNoSecretInLogs()
+    }
+
+    @Test
+    fun `credentials left by a partial sign-out are purged at the next start`() = runTest {
+        val failing = object : SecretStore by secrets {
+            override suspend fun delete(key: String) = throw IOException("disk")
+        }
+        val server = added(repositoryWith(failing))
+        repositoryWith(failing).signOut(server.id)
+
+        // Still failing: the leftovers stay noted.
+        repositoryWith(failing).observeCurrentServer().first { it !is ServerState.Loading }
+        assertTrue("server/${server.id}/credentials" in secrets.keys)
+
+        // The store works again: the next start removes them and the note.
+        repository().observeCurrentServer().first { it !is ServerState.Loading }
+        assertTrue(secrets.keys.isEmpty())
+    }
+
+    @Test
+    fun `two sign-outs noting leftovers at the same time lose neither`() = runTest {
+        // Real threads: the read of the note is slow, so without a lock both sign-outs read it empty.
+        val racing = object : SecretStore by secrets {
+            override suspend fun read(key: String): ByteArray? {
+                val value = secrets.read(key)
+                if (key == "signout/pending-purge") Thread.sleep(SLOW_READ_MILLIS)
+                return value
+            }
+
+            override suspend fun delete(key: String) {
+                if (key != "signout/pending-purge") throw IOException("disk")
+                secrets.delete(key)
+            }
+        }
+        val repo = DefaultServerRepository(
+            database.serverDao(), racing, provider, connectivity, clock,
+            TestDispatcherProvider(Dispatchers.Default), logger, origins, coverUrlsProvider, coverCacheProvider
+        )
+        val first = added(repo)
+        val second = added(repo)
+
+        withContext(Dispatchers.Default) {
+            listOf(async { repo.signOut(first.id) }, async { repo.signOut(second.id) }).awaitAll()
+        }
+
+        // The store works again: both leftovers are purged, none was forgotten.
+        repository().observeCurrentServer().first { it !is ServerState.Loading }
+        assertTrue(secrets.keys.toString(), secrets.keys.isEmpty())
+    }
+
+    @Test
+    fun `the purge never deletes the credentials of a server whose row exists`() = runTest {
+        val repo = repository()
+        val server = added(repo)
+        secrets.write("signout/pending-purge", server.id.encodeToByteArray())
+
+        repo.observeCurrentServer().first { it is ServerState.Present }
+
+        assertEquals(setOf("server/${server.id}/credentials"), secrets.keys)
+    }
+
+    @Test
+    fun `a start with nothing left to purge touches no secret`() = runTest {
+        val repo = repository()
+        val server = added(repo)
+        repo.observeCurrentServer().first { it is ServerState.Present }
+        assertEquals(setOf("server/${server.id}/credentials"), secrets.keys)
+    }
+
+    @Test
+    fun `signOut survives a failing cover cache`() = runTest {
+        val broken = object : CoverCacheCleaner {
+            override fun clear() = throw IOException("cache")
+        }
+        val repo = repositoryWith(secrets, broken)
+        val server = added(repo)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        assertTrue(serverRows().isEmpty())
+        assertTrue(secrets.keys.isEmpty())
+    }
+
+    private fun album(server: String) = AlbumEntity(
+        serverId = server, id = "al", name = "Album", nameNorm = "album", sortName = null, displayArtist = "Artist",
+        displayArtistNorm = "artist", year = 2020, genre = null, songCount = 1, durationMs = 1000, playCount = 0,
+        playedAt = null, createdAt = 1, starredAt = null, coverArtId = null, musicBrainzId = null,
+        isCompilation = false, fetchedAt = 1
+    )
 }

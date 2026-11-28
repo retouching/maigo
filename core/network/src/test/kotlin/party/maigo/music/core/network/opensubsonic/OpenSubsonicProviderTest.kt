@@ -129,7 +129,9 @@ class OpenSubsonicProviderTest {
     fun `api error codes are mapped`() = runTest {
         val expected = mapOf(
             40 to DomainError.Unauthorized,
-            41 to DomainError.Unauthorized,
+            // Token authentication unsupported: retyping the password does not help, so it never reads as rejected.
+            41 to DomainError.ServerError(41),
+            50 to DomainError.ServerError(50),
             20 to DomainError.UnsupportedServer,
             30 to DomainError.ServerTooOld,
             0 to DomainError.ServerError(0)
