@@ -403,7 +403,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `offline returns NetworkUnavailable without call`() = runTest {
-        connectivity.online = false
+        connectivity.setOnline(false)
         assertEquals(AppResult.Failure(DomainError.NetworkUnavailable), repository.refresh("s", force = true))
         assertEquals(0, calls())
     }
@@ -412,7 +412,7 @@ class DefaultHomeRepositoryTest {
     fun `offline with a fresh cache is a success without call`() = runTest {
         repository.refresh("s", force = false)
         val before = calls()
-        connectivity.online = false
+        connectivity.setOnline(false)
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         assertEquals(before, calls())
     }

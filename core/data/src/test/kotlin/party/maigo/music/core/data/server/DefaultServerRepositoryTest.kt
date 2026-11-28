@@ -88,7 +88,7 @@ class DefaultServerRepositoryTest {
 
     @Test
     fun `validate offline does not call the provider`() = runTest {
-        connectivity.online = false
+        connectivity.setOnline(false)
         val result = repository().validate(url, user, pass)
         assertEquals(AppResult.Failure(DomainError.NetworkUnavailable), result)
         assertTrue(provider.pings.isEmpty())
@@ -148,6 +148,8 @@ class DefaultServerRepositoryTest {
                 override val mainImmediate = io
             }
             val spyConnectivity = object : party.maigo.music.core.data.connectivity.ConnectivityMonitor {
+                override val online = kotlinx.coroutines.flow.MutableStateFlow(true)
+
                 override fun isOnline(): Boolean {
                     threads += Thread.currentThread().name
                     return true
