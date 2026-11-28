@@ -11,7 +11,7 @@
 
 maigo is available in English and French and follows the language of your device. On Android 13 and later you can also set it per app in Android settings, under Languages.
 
-## If maigo can't open your data
+## If maigo can't open its data
 
 maigo encrypts its local data with a key kept in Android Keystore. If it cannot open that data at startup, it says why: the key is gone, the data is damaged, the device storage is full, or another error. It never creates a new key over existing data.
 

@@ -96,7 +96,7 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 - **Destructive actions** (pattern): never offered first. A destructive action appears only after a retry has failed, as a destructive text button 4dp under the primary button (plus the 48dp touch area), and it always opens a `MaigoDialog` with `destructive = true` before running. Example: « Reset maigo » on the startup failure screen.
 
 ### Screens
-- **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds the reset sentence and the destructive text button « Reset maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») always shows « free up some space, then try again » and never offers the reset.
+- **Startup failure** (`StartupFailureScreen`, `:app`): setup layout. 64dp brand icon (22dp above, 14dp below), `headlineSmall` title centered, 16dp, body in `bodyLarge` `textSecondary` centered with 8dp side inset (mockup 6px), then « Try again » as the primary button at the bottom (busy label « Trying again »). Title and body depend on the cause (lost key, damaged data, other error, full storage). The first failure shows the first sentence only. After a failed retry the body adds a factual sentence about what a reset erases and the destructive text button « Reset maigo » appears under the primary button, disabled while busy. Full storage (« Storage full ») never offers the reset.
 - **Provisional home** (`ProvisionalHomeScreen`, `:app`): top-level page. Server name as the page title (`displaySmall`, left aligned, 18dp above and below, 4dp inset), then a key/value card: Address (host only), Username, Version (« Navidrome 0.58.0 »). Rows without a value are hidden. Replaced by the real home in a later plan.
 
 ### Deliberate roundings and behaviors
@@ -114,7 +114,9 @@ Sources: the validated add-server mockup and the startup failure mockup (2026-11
 ### Copy
 - All visible strings in resources: English in `values/`, French in `values-fr/`. No hardcoded text in Compose.
 - Plain words from the listener's side (no "API", "token", "endpoint"), active voice, sentence case.
-- Errors say what failed and what to check, without apology.
+- Errors say what failed, without apology and without telling the listener what to do. Actions live in buttons, never in sentences.
+- Neutral voice: no direct address. French never uses « tu » or « vous » (nor « ton », « votre »…); English avoids « you » and « your ». Write « les données de maigo », « l'appareil », or a noun phrase instead.
+- No instruction sentences in body text (« Réessayez », « Vérifiez l'adresse », « Tirer vers le bas pour actualiser », « Give this server a name »). State the fact; the button carries the action (« Réessayer »). Button labels, titles and field labels keep their infinitive or verb form (« Ajouter un serveur », « Réessayer »).
 - No em dash (`—`) and no decorative separator (`·`, `•`) in UI copy. No "Coming soon", no invented numbers, no dev or debug mention.
 - Every element must earn its place: show exceptions, not normal states.
 - Copy follows the owner's "no AI slop" rules.

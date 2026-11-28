@@ -48,6 +48,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 - Never call `android.util.Log` outside `:core:security`; always log via `AppLogger` (redacted via `SecretRedactor`).
 - Zero telemetry, zero analytics, zero Google Play Services.
 - Every user-visible string lives in resources: English in `values/`, French in `values-fr/`, both updated in the same change. No hardcoded text in Compose.
+- UI strings use a neutral voice (no « tu » / « vous », no « you » / « your ») and no instruction sentences: state the fact, let the button carry the action.
 - Room database must always open via SQLCipher with Keystore-backed 256-bit passphrase; never use `fallbackToDestructiveMigration()` in production.
 - Compose 120 Hz discipline: `@Immutable` UI state, `ImmutableList`, mandatory `key` and `contentType` on every lazy list/grid, zero disk I/O or bitmap/color computation during composition or scroll.
 
