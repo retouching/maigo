@@ -20,6 +20,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 
 | Area | Read first |
 |---|---|
+| Any UI, copy, design, network or workflow change | [docs/agents/owner-corrections.md](docs/agents/owner-corrections.md) |
 | Gradle modules, DI, backend abstraction, R8 | [docs/agents/architecture.md](docs/agents/architecture.md) |
 | Compose UI, design system, 120 Hz stability, Coil 3 | [docs/agents/ui-and-compose.md](docs/agents/ui-and-compose.md) |
 | Encrypted Room, FTS, sync, Offline/Private modes | [docs/agents/data-and-offline.md](docs/agents/data-and-offline.md) |

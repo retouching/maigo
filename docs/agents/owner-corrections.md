@@ -1,0 +1,44 @@
+# Owner Corrections
+
+Every point below is something the owner corrected at least once. Read this file before any UI, copy, design, network or workflow change, and never reintroduce what it rules out. When the owner corrects something new, add it here in the same change. Detailed tokens and components stay in [ui-and-compose.md](ui-and-compose.md); this file keeps the decisions and the reasons.
+
+## Copy
+
+- The app name is "maigo", always lowercase, in every human-readable text.
+- Neutral voice in every UI string: no « tu », no « vous » (nor « ton », « votre », « vos »…), and no « you » / « your » in English. Write « les données de maigo », « l'appareil », or a noun phrase.
+- No instruction sentences in body text, empty states or errors (« Réessayez », « Vérifiez l'adresse », « Tirer vers le bas pour actualiser », « Donnez un nom à ce serveur »). State the fact; a button carries the action.
+- Empty states have a title and at most one short factual sentence (« Bibliothèque vide » / « Aucune musique sur le serveur pour l'instant. »). No text that promises what will happen later (« L'accueil se remplira dès que… »).
+- English and French ship together from the start; every string exists in both.
+- Server naming: a single « Nom » field, optional when the server reports its type, required otherwise.
+
+## Visual design
+
+- Flat dark theme in the logo's navy and blue, with a music-app feel close to the big streaming apps, but original: never copy another app's branding, layout or assets.
+- The design is defined page by page through validated HTML mockups, never upfront.
+- The brand icon is shown as is: no halo, glow, shine or background tile.
+- Server type is a tab, even with one tab, so Jellyfin can be added later. No server brand text inside the tab; compatibility is a small light note under the form, not a question-mark icon.
+- Fonts: Sora for titles, Outfit for the rest, M PLUS Rounded 1c as the fallback for Japanese and other characters Outfit lacks.
+- Spacing must look even: a quick-access tile has the same 8dp gap on both sides of its text (after the cover and at the end), and a long name is cut on one line with « … ».
+- Filter chips never overflow the screen width: compact chips (30dp high, 12dp side padding, 6dp gap).
+- The bottom navigation bar has a 1dp `divider` top border and only a light shadow.
+- A refresh error is a closable line under the screen title that scrolls with the content, whether a track plays or not. The bottom of the screen belongs to the mini-player and the navigation bar; never stack an error bar there.
+
+## Behavior
+
+- Destructive actions are never offered first: « Reset maigo » appears only after a retry has failed, behind a confirmation.
+- Loading stays discreet: a thin indeterminate bar or skeletons, never a full-screen spinner over existing content.
+- Library data is cache only: no full sync. Room keeps what screens fetched; a screen refreshes when stale on open and on pull-to-refresh. Offline shows only what was opened or downloaded.
+- Search must be fast and match well (accents, partial words): FTS5 trigram over cached rows, server search3 online.
+- Store the server type and version so behavior can adapt to what each server supports.
+- Mobile data limits come later as a setting; do not block features on metered networks for now.
+
+## Network
+
+- User-Agent: `maigo/<versionName>+<versionCode> (Android <release>; API <sdk>; <buildType>) okhttp/<version>` toward saved or validating server origins, a short `maigo/<major.minor> (Android)` elsewhere. The last token names the real HTTP stack and changes if a request does not go through OkHttp.
+- Redirects are followed only from `http://` to `https://` on the same host and path, once. Any other redirect is refused.
+
+## Workflow
+
+- Never commit the owner's server dumps; test fixtures use invented names and numbers only.
+- RAM is limited: one Gradle invocation at a time, stop Gradle and Kotlin daemons after heavy runs.
+- Device and AVD tests run only when the owner allows them; the owner can pause them at any time.
