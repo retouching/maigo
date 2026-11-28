@@ -108,7 +108,8 @@ class OpenSubsonicProvider @Inject constructor(
 
     private fun mapApiError(code: Int?): DomainError = when (code) {
         CODE_WRONG_CREDENTIALS, CODE_TOKEN_UNSUPPORTED -> DomainError.Unauthorized
-        CODE_CLIENT_TOO_OLD, CODE_SERVER_TOO_OLD -> DomainError.UnsupportedServer
+        CODE_CLIENT_TOO_OLD -> DomainError.UnsupportedServer
+        CODE_SERVER_TOO_OLD -> DomainError.ServerTooOld
         else -> DomainError.ServerError(code)
     }
 

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add_server_title">Add a server</string>
+    <string name="add_server_tab_subsonic">Subsonic</string>
+    <string name="add_server_address">Address</string>
+    <string name="add_server_username">Username</string>
+    <string name="add_server_password">Password</string>
+    <string name="add_server_compatibility">Works with Navidrome, Gonic and Airsonic</string>
+    <string name="add_server_connect">Connect</string>
+    <string name="add_server_connecting">Connecting</string>
+    <string name="add_server_cleartext_title">Unencrypted connection</string>
+    <string name="add_server_cleartext_body">This address starts with http://. Your hashed password and what you listen to will travel unencrypted over the network.</string>
+    <string name="add_server_cleartext_continue">Continue with HTTP</string>
+    <string name="add_server_cleartext_cancel">Cancel</string>
+    <string name="add_server_naming_title">Name this server</string>
+    <string name="add_server_connected_to">Connected to %1$s</string>
+    <string name="add_server_connected">Connected</string>
+    <string name="add_server_name">Name</string>
+    <string name="add_server_save">Save</string>
+    <string name="add_server_saving">Saving</string>
+    <string name="add_server_error_invalid_url">Invalid address. Example: https://music.example.org</string>
+    <string name="add_server_error_no_network">No network connection.</string>
+    <string name="add_server_error_unreachable">Server unreachable. Check the address and port.</string>
+    <string name="add_server_error_certificate">Android does not trust this HTTPS certificate.</string>
+    <string name="add_server_error_credentials">Incorrect username or password.</string>
+    <string name="add_server_error_unsupported">This server does not respond like a Subsonic server.</string>
+    <string name="add_server_error_too_old">This server version is too old.</string>
+    <string name="add_server_error_server">The server returned an error. Try again later.</string>
+    <string name="add_server_address_placeholder">https://music.example.org</string>
+    <string name="add_server_username_placeholder">Username</string>
+    <string name="add_server_password_placeholder">Password</string>
+    <string name="add_server_error_storage">Could not save the server on this device.</string>
+    <string name="add_server_error_name">Give this server a name.</string>
+</resources>

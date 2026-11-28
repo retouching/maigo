@@ -24,5 +24,8 @@ sealed interface DomainError {
 
     data object UnsupportedServer : DomainError
 
+    /** The server runs an API older than the client supports (Subsonic code 30). */
+    data object ServerTooOld : DomainError
+
     data object Timeout : DomainError
 }

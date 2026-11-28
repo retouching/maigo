@@ -110,7 +110,7 @@ class OpenSubsonicProviderTest {
             40 to DomainError.Unauthorized,
             41 to DomainError.Unauthorized,
             20 to DomainError.UnsupportedServer,
-            30 to DomainError.UnsupportedServer,
+            30 to DomainError.ServerTooOld,
             0 to DomainError.ServerError(0)
         )
         for ((code, error) in expected) {
