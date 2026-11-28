@@ -1,0 +1,4 @@
+{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.60.0 (abcdef0)","openSubsonic":true,"playlist":{"id":"pl-1","name":"Road Mix","songCount":2,"duration":376,"public":true,"owner":"invented-user","created":"2026-04-01T10:00:00.314159265Z","changed":"2026-04-02T11:12:13.271828182Z","coverArt":"pl-pl-1_ffff6666","readonly":false,"entry":[
+{"id":"tr-1","title":"Opening","albumId":"al-1","artistId":"ar-1","duration":193,"suffix":"m4a","created":"2026-01-02T03:04:05.246813579Z","path":"/invented/x.m4a","comment":"note"},
+{"id":"tr-2","title":"Middle","albumId":"al-1","artistId":"ar-1","duration":204,"suffix":"mp3"}
+]}}}

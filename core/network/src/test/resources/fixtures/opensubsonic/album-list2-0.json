@@ -1,0 +1,4 @@
+{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.60.0 (abcdef0)","openSubsonic":true,"albumList2":{"album":[
+{"id":"al-1","name":"First Light","artist":"Aster Vale","artistId":"ar-1","coverArt":"al-1_cccc3333","songCount":3,"duration":612,"year":2024,"created":"2026-01-02T03:04:05.246813579Z","genres":[],"isCompilation":false,"sortName":"first light","releaseDate":{"year":2024,"month":6,"day":13},"artists":[{"id":"ar-1","name":"Aster Vale"}],"displayArtist":"Aster Vale"},
+{"id":"al-2","name":"Second Wind","songCount":1,"created":"2026-01-02T03:04:06.1Z","releaseDate":{}}
+]}}}

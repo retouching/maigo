@@ -1,0 +1,4 @@
+{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.60.0 (abcdef0)","openSubsonic":true,"playlists":{"playlist":[
+{"id":"pl-1","name":"Road Mix","comment":"private words","songCount":2,"duration":376,"public":false,"owner":"invented-user","created":"2026-04-01T10:00:00.314159265Z","changed":"2026-04-02T11:12:13.271828182Z","coverArt":"pl-pl-1_ffff6666","readonly":false},
+{"id":"pl-2","name":"Empty One","songCount":0,"duration":0,"owner":"invented-user","created":"2026-04-01T10:00:00Z","changed":"2026-04-01T10:00:00Z"}
+]}}}

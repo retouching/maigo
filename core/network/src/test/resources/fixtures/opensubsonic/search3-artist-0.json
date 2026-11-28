@@ -1,0 +1,5 @@
+{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.60.0 (abcdef0)","openSubsonic":true,"searchResult3":{"artist":[
+{"id":"ar-1","name":"Aster Vale","coverArt":"ar-1_aaaa1111","albumCount":2,"artistImageUrl":"https://invented.example/share/img/token-one?size=600","musicBrainzId":"","sortName":"aster vale","roles":["maincredit","albumartist","artist"]},
+{"id":"ar-2","name":"Birch Echo","coverArt":"ar-2_bbbb2222","albumCount":0,"artistImageUrl":"https://invented.example/share/img/token-two?size=600","musicBrainzId":"5b1a2c3d-0000-4000-8000-000000000002","sortName":"birch echo","starred":"2026-02-03T04:05:06.987654321Z","roles":["remixer"]},
+{"id":"ar-3","name":"Cinder Hall","albumCount":1}
+]}}}

@@ -20,6 +20,7 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerInfo
+import party.maigo.music.core.network.CatalogReader
 import party.maigo.music.core.network.HandshakeState
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
@@ -27,7 +28,6 @@ import party.maigo.music.core.network.PingResult
 import party.maigo.music.core.network.opensubsonic.dto.SubsonicEnvelopeDto
 import party.maigo.music.core.network.opensubsonic.dto.SubsonicResponseDto
 
-private const val API_VERSION = "1.16.1"
 private const val CODE_CLIENT_TOO_OLD = 20
 private const val CODE_SERVER_TOO_OLD = 30
 private const val CODE_WRONG_CREDENTIALS = 40
@@ -39,7 +39,8 @@ class OpenSubsonicProvider @Inject constructor(
     private val auth: SubsonicAuth,
     private val dispatchers: DispatcherProvider,
     private val origins: KnownServerOrigins
-) : MusicProvider {
+) : MusicProvider,
+    CatalogReader by OpenSubsonicCatalog(client, json, auth, dispatchers) {
     override suspend fun ping(credentials: ServerCredentials): AppResult<PingResult> = withContext(dispatchers.io) {
         val base = credentials.baseUrl.toHttpUrlOrNull()
             ?: return@withContext AppResult.Failure(DomainError.InvalidUrl)
@@ -65,22 +66,8 @@ class OpenSubsonicProvider @Inject constructor(
         }
     }
 
-    private fun pingRequest(base: HttpUrl, credentials: ServerCredentials): Request {
-        val token = auth.newToken(credentials.password)
-        val url = base.newBuilder()
-            .addPathSegments("rest/ping.view")
-            .addQueryParameter("u", credentials.username)
-            .addQueryParameter("t", token.token)
-            .addQueryParameter("s", token.salt)
-            .addQueryParameter("v", API_VERSION)
-            .addQueryParameter("c", CLIENT_NAME)
-            .addQueryParameter("f", "json")
-            .build()
-        return Request.Builder().url(url).get().build()
-    }
-
-    /** A failed call, with whether its TLS handshake had completed (the call had reached a network interceptor). */
-    private class CallFailure(val original: IOException, val handshakeCompleted: Boolean) : IOException(original)
+    private fun pingRequest(base: HttpUrl, credentials: ServerCredentials): Request =
+        auth.signedRequest(base, credentials, "ping")
 
     private class Reply(val code: Int, val body: String, val location: String?) {
         val isRedirect get() = code in HTTP_REDIRECT
@@ -131,9 +118,9 @@ class OpenSubsonicProvider @Inject constructor(
 
     private companion object {
         const val MAX_BODY_BYTES = 1L shl 20
+        const val MAX_CATALOG_BYTES = 8L shl 20
         val HTTP_SUCCESS = 200..299
         val HTTP_REDIRECT = 300..399
-        const val CLIENT_NAME = "maigo"
     }
 }
 
@@ -144,7 +131,7 @@ private fun SubsonicResponseDto.toServerInfo() = ServerInfo(
     openSubsonic = openSubsonic
 )
 
-private fun mapApiError(code: Int?): DomainError = when (code) {
+internal fun mapApiError(code: Int?): DomainError = when (code) {
     CODE_WRONG_CREDENTIALS, CODE_TOKEN_UNSUPPORTED -> DomainError.Unauthorized
     CODE_CLIENT_TOO_OLD -> DomainError.UnsupportedServer
     CODE_SERVER_TOO_OLD -> DomainError.ServerTooOld

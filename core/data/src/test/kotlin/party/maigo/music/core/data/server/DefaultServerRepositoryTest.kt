@@ -431,7 +431,7 @@ class DefaultServerRepositoryTest {
     @Test
     fun `validate knows the origin only while the ping runs, success or failure`() = runTest {
         val during = mutableListOf<Boolean>()
-        val spy = object : MusicProvider {
+        val spy = object : MusicProvider by provider {
             override suspend fun ping(credentials: ServerCredentials): AppResult<PingResult> {
                 during += known(url)
                 return provider.ping(credentials)
