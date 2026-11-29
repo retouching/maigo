@@ -25,6 +25,9 @@ interface FavoritesRepository {
     /** How many favorites of [kind] there are and their total length. */
     fun observeSummary(serverId: String, kind: FavoriteKind): Flow<FavoritesSummary>
 
+    /** True while the favorites page has a stamp (fetched at least once): an empty list is then really empty. */
+    fun observeFetched(serverId: String): Flow<Boolean>
+
     /** The star of one item, with its pending flag. */
     fun observeState(serverId: String, kind: FavoriteKind, id: String): Flow<FavoriteState>
 

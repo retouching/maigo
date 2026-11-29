@@ -18,13 +18,23 @@ import party.maigo.music.core.database.TestRows.album
 import party.maigo.music.core.database.TestRows.artist
 import party.maigo.music.core.database.TestRows.server
 import party.maigo.music.core.database.TestRows.track
+import party.maigo.music.core.database.dao.AlbumWrite
 import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.FavoritesTotals
 import party.maigo.music.core.database.dao.HolderFavoritesDao
+import party.maigo.music.core.database.dao.LinkedArtist
 import party.maigo.music.core.database.dao.StarStateRow
+import party.maigo.music.core.database.dao.TrackWrite
+import party.maigo.music.core.database.entity.AlbumArtistEntity
+import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.AlbumGenreEntity
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.PageFetchEntity
 import party.maigo.music.core.database.entity.PageKey
 import party.maigo.music.core.database.entity.StarKind
+import party.maigo.music.core.database.entity.TrackArtistEntity
+import party.maigo.music.core.database.entity.TrackEntity
+import party.maigo.music.core.database.entity.TrackGenreEntity
 
 @RunWith(RobolectricTestRunner::class)
 class FavoritesDaoTest {
@@ -41,6 +51,12 @@ class FavoritesDaoTest {
 
     @After
     fun tearDown() = database.close()
+
+    private fun aw(row: AlbumEntity, vararg links: AlbumArtistEntity) =
+        AlbumWrite(row, links.toList(), emptyList(), emptyList())
+
+    private fun tw(row: TrackEntity, vararg links: TrackArtistEntity) =
+        TrackWrite(row, links.toList(), emptyList(), emptyList())
 
     private suspend fun seedTracks() {
         database.catalogDao().upsertTracks(
@@ -192,8 +208,8 @@ class FavoritesDaoTest {
         dao.writeStarred(
             serverId = "a",
             artists = listOf(artist("a", "ar1", starred = 40)),
-            albums = listOf(album("a", "al1", starred = 30)),
-            tracks = listOf(track("a", "t1", starred = 20)),
+            albums = listOf(aw(album("a", "al1", starred = 30))),
+            tracks = listOf(tw(track("a", "t1", starred = 20))),
             fetchedAt = 99
         )
 
@@ -210,13 +226,13 @@ class FavoritesDaoTest {
 
     @Test
     fun `a write that may be stale keeps the rows but leaves the page stale`() = runTest {
-        dao.writeStarred("a", emptyList(), emptyList(), listOf(track("a", "t1", starred = 1)), fetchedAt = 50)
+        dao.writeStarred("a", emptyList(), emptyList(), listOf(tw(track("a", "t1", starred = 1))), fetchedAt = 50)
 
         dao.writeStarred(
             serverId = "a",
             artists = emptyList(),
             albums = emptyList(),
-            tracks = listOf(track("a", "t2", starred = 2)),
+            tracks = listOf(tw(track("a", "t2", starred = 2))),
             fetchedAt = 99,
             fresh = false
         )
@@ -241,7 +257,7 @@ class FavoritesDaoTest {
             serverId = "a",
             artists = listOf(artist("a", "ar1", starred = 8)),
             albums = emptyList(),
-            tracks = listOf(track("a", "t2", starred = 7)),
+            tracks = listOf(tw(track("a", "t2", starred = 7))),
             fetchedAt = 99
         )
 
@@ -249,6 +265,143 @@ class FavoritesDaoTest {
         assertEquals(50L, dao.observeTracks("a", byName = false).first().single().starredAt)
         assertEquals(listOf("al1"), dao.observeAlbums("a", byName = false).first().map { it.id })
         assertEquals(emptyList<String>(), dao.observeArtists("a", byName = false).first().map { it.id })
+    }
+
+    @Test
+    fun `a starred track lists its own artists in position order with their cached names`() = runTest {
+        dao.writeStarred(
+            serverId = "a",
+            artists = listOf(artist("a", "ar1", starred = null)),
+            albums = emptyList(),
+            tracks = listOf(
+                tw(
+                    track("a", "t1", starred = 1),
+                    TrackArtistEntity("a", "t1", "ar2", "ARTIST", 1),
+                    TrackArtistEntity("a", "t1", "ar1", "ARTIST", 0),
+                    TrackArtistEntity("a", "t1", "ar3", "ALBUM_ARTIST", 0)
+                )
+            ),
+            fetchedAt = 9
+        )
+
+        assertEquals(
+            listOf(LinkedArtist("ar1", "Artist ar1"), LinkedArtist("ar2", "")),
+            dao.observeTracks("a", byName = false).first().single().artists
+        )
+    }
+
+    @Test
+    fun `a starred track with no link of its own takes the artists of its album`() = runTest {
+        dao.writeStarred(
+            serverId = "a",
+            artists = emptyList(),
+            albums = listOf(aw(album("a", "al", starred = 2), AlbumArtistEntity("a", "al", "ar9", "ALBUM_ARTIST", 0))),
+            tracks = listOf(
+                tw(track("a", "t1", starred = 1)),
+                tw(track("a", "t2", starred = 1), TrackArtistEntity("a", "t2", "ar1", "ARTIST", 0))
+            ),
+            fetchedAt = 9
+        )
+
+        val byId = dao.observeTracks("a", byName = false).first().associate { it.id to it.artists.map { a -> a.id } }
+        assertEquals(listOf("ar9"), byId["t1"])
+        assertEquals(listOf("ar1"), byId["t2"])
+        assertEquals("ar9", dao.observeAlbums("a", byName = false).first().single().artistId)
+    }
+
+    @Test
+    fun `a new write replaces the links of the rows it writes and keeps the others`() = runTest {
+        dao.writeStarred(
+            serverId = "a",
+            artists = emptyList(),
+            albums = emptyList(),
+            tracks = listOf(
+                tw(track("a", "t1", starred = 1), TrackArtistEntity("a", "t1", "old", "ARTIST", 0)),
+                tw(track("a", "t2", starred = 1))
+            ),
+            fetchedAt = 9
+        )
+
+        dao.writeStarred(
+            serverId = "a",
+            artists = emptyList(),
+            albums = emptyList(),
+            tracks = listOf(tw(track("a", "t1", starred = 1), TrackArtistEntity("a", "t1", "new", "ARTIST", 0))),
+            fetchedAt = 10
+        )
+
+        assertEquals(
+            listOf("new"),
+            dao.observeTracks("a", byName = false).first().single().artists.map { it.id }
+        )
+    }
+
+    @Test
+    fun `a starred track sent without an album keeps the album it is stored with`() = runTest {
+        database.catalogDao().upsertTracks(listOf(track("a", "t1", starred = null).copy(albumId = "al9")))
+
+        dao.writeStarred(
+            "a",
+            emptyList(),
+            emptyList(),
+            listOf(tw(track("a", "t1", starred = 5).copy(albumId = null))),
+            9
+        )
+
+        assertEquals("al9", dao.observeTracks("a", byName = false).first().single().albumId)
+    }
+
+    @Test
+    fun `a favorites write keeps the genre counters and links the genres of its rows`() = runTest {
+        database.catalogDao().upsertGenres(listOf(GenreEntity("a", "Rock", albumCount = 7, songCount = 42)))
+
+        dao.writeStarred(
+            serverId = "a",
+            artists = emptyList(),
+            albums = listOf(
+                AlbumWrite(
+                    album("a", "al1", starred = 1),
+                    emptyList(),
+                    listOf(GenreEntity("a", "Rock"), GenreEntity("a", "Jazz")),
+                    listOf(AlbumGenreEntity("a", "al1", "Rock"))
+                )
+            ),
+            tracks = listOf(
+                TrackWrite(
+                    track("a", "t1", starred = 1),
+                    emptyList(),
+                    listOf(GenreEntity("a", "Rock")),
+                    listOf(TrackGenreEntity("a", "t1", "Rock"))
+                )
+            ),
+            fetchedAt = 9
+        )
+
+        val genres = database.catalogDao().getGenres("a").associateBy { it.id }
+        assertEquals(7, genres.getValue("Rock").albumCount)
+        assertEquals(42, genres.getValue("Rock").songCount)
+        assertEquals(0, genres.getValue("Jazz").albumCount)
+        assertEquals(listOf("Rock"), database.catalogDao().getAlbumGenres("a").map { it.genreId })
+        assertEquals(listOf("Rock"), database.catalogDao().getTrackGenres("a").map { it.genreId })
+    }
+
+    @Test
+    fun `the favorites page is fetched once stamped, and not any more once its stamp goes`() = runTest {
+        assertEquals(false, dao.observeFetched("a").first())
+
+        dao.writeStarred("a", emptyList(), emptyList(), emptyList(), fetchedAt = 9)
+        assertEquals(true, dao.observeFetched("a").first())
+        assertEquals(false, dao.observeFetched("b").first())
+
+        dao.writeStarred("a", emptyList(), emptyList(), emptyList(), fetchedAt = 10, fresh = false)
+        assertEquals(false, dao.observeFetched("a").first())
+    }
+
+    @Test
+    fun `an album without a link has no artist id`() = runTest {
+        database.catalogDao().upsertAlbums(listOf(album("a", "al1", starred = 1)))
+
+        assertNull(dao.observeAlbums("a", byName = false).first().single().artistId)
     }
 
     @Test
@@ -274,8 +427,8 @@ class FavoritesDaoTest {
         holderDao.writeStarred(
             serverId = "a",
             artists = listOf(artist("a", "ar1", starred = 1)),
-            albums = listOf(album("a", "al1", starred = 1)),
-            tracks = listOf(track("a", "t1", starred = 1)),
+            albums = listOf(aw(album("a", "al1", starred = 1))),
+            tracks = listOf(tw(track("a", "t1", starred = 1))),
             fetchedAt = 2
         )
         assertEquals(listOf("al1"), holderDao.observeAlbums("a", byName = true).first().map { it.id })

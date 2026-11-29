@@ -2,10 +2,15 @@ package party.maigo.music.core.database.dao
 
 import kotlinx.coroutines.flow.Flow
 import party.maigo.music.core.database.MaigoDatabaseHolder
+import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.AlbumGenreEntity
 import party.maigo.music.core.database.entity.ArtistEntity
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.PageFetchEntity
+import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
+import party.maigo.music.core.database.entity.TrackGenreEntity
 import party.maigo.music.core.database.observe
 
 /** [FavoritesDao] bound to whatever database [holder] currently holds. Flows restart on its generation. */
@@ -28,20 +33,29 @@ class HolderFavoritesDao(private val holder: MaigoDatabaseHolder) : FavoritesDao
     override fun observeState(serverId: String, kind: String, id: String): Flow<StarStateRow> =
         holder.observe { it.favoritesDao().observeState(serverId, kind, id) }
 
+    override fun observeFetched(serverId: String): Flow<Boolean> =
+        holder.observe { it.favoritesDao().observeFetched(serverId) }
+
     @Suppress("LongParameterList") // mirrors FavoritesDao.writeStarred
     override suspend fun writeStarred(
         serverId: String,
         artists: List<ArtistEntity>,
-        albums: List<AlbumEntity>,
-        tracks: List<TrackEntity>,
+        albums: List<AlbumWrite>,
+        tracks: List<TrackWrite>,
         fetchedAt: Long,
         fresh: Boolean
     ) = delegate.writeStarred(serverId, artists, albums, tracks, fetchedAt, fresh)
 
     // Protected primitives are only reached through the delegate's own queries and transactions.
-    override fun tracksByDate(serverId: String): Flow<List<FavoriteTrackRow>> = error(UNUSED)
+    override fun tracksByDate(serverId: String): Flow<List<FavoriteTrackRaw>> = error(UNUSED)
 
-    override fun tracksByName(serverId: String): Flow<List<FavoriteTrackRow>> = error(UNUSED)
+    override fun tracksByName(serverId: String): Flow<List<FavoriteTrackRaw>> = error(UNUSED)
+
+    override fun trackLinks(serverId: String): Flow<List<LinkedArtistRow>> = error(UNUSED)
+
+    override fun albumLinksOfTracks(serverId: String): Flow<List<LinkedArtistRow>> = error(UNUSED)
+
+    override fun fetchStamped(serverId: String): Flow<Boolean> = error(UNUSED)
 
     override fun albumsByDate(serverId: String): Flow<List<FavoriteAlbumRow>> = error(UNUSED)
 
@@ -68,6 +82,26 @@ class HolderFavoritesDao(private val holder: MaigoDatabaseHolder) : FavoritesDao
     override suspend fun upsertAlbums(albums: List<AlbumEntity>) = error(UNUSED)
 
     override suspend fun upsertTracks(tracks: List<TrackEntity>) = error(UNUSED)
+
+    override suspend fun insertGenres(genres: List<GenreEntity>) = error(UNUSED)
+
+    override suspend fun insertAlbumArtists(links: List<AlbumArtistEntity>) = error(UNUSED)
+
+    override suspend fun insertAlbumGenres(links: List<AlbumGenreEntity>) = error(UNUSED)
+
+    override suspend fun insertTrackArtists(links: List<TrackArtistEntity>) = error(UNUSED)
+
+    override suspend fun insertTrackGenres(links: List<TrackGenreEntity>) = error(UNUSED)
+
+    override suspend fun deleteAlbumArtistsOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
+
+    override suspend fun deleteAlbumGenresOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
+
+    override suspend fun deleteTrackArtistsOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
+
+    override suspend fun deleteTrackGenresOf(serverId: String, ownerIds: List<String>) = error(UNUSED)
+
+    override suspend fun knownAlbums(serverId: String, ids: List<String>): List<TrackAlbumRow> = error(UNUSED)
 
     override suspend fun upsertFetch(fetch: PageFetchEntity) = error(UNUSED)
 

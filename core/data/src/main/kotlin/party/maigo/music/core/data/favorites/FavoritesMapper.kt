@@ -5,6 +5,7 @@ import party.maigo.music.core.database.dao.FavoriteArtistRow
 import party.maigo.music.core.database.dao.FavoriteTrackRow
 import party.maigo.music.core.model.favorites.FavoriteAlbum
 import party.maigo.music.core.model.favorites.FavoriteArtist
+import party.maigo.music.core.model.favorites.FavoriteArtistRef
 import party.maigo.music.core.model.favorites.FavoriteState
 import party.maigo.music.core.model.favorites.FavoriteTrack
 import party.maigo.music.core.model.favorites.FavoritesSort
@@ -20,7 +21,8 @@ internal fun FavoriteTrackRow.toModel(serverId: String) = FavoriteTrack(
     albumId = albumId,
     durationMs = durationMs,
     cover = cover(serverId, coverArtId),
-    state = FavoriteState(starred = true, pending = pending)
+    state = FavoriteState(starred = true, pending = pending),
+    artists = artists.map { FavoriteArtistRef(it.id, it.name) }
 )
 
 internal fun FavoriteAlbumRow.toModel(serverId: String) = FavoriteAlbum(
@@ -29,7 +31,8 @@ internal fun FavoriteAlbumRow.toModel(serverId: String) = FavoriteAlbum(
     artist = displayArtist,
     year = year,
     cover = cover(serverId, coverArtId),
-    state = FavoriteState(starred = true, pending = pending)
+    state = FavoriteState(starred = true, pending = pending),
+    artistId = artistId
 )
 
 internal fun FavoriteArtistRow.toModel(serverId: String) = FavoriteArtist(

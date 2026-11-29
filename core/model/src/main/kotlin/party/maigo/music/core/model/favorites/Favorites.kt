@@ -17,7 +17,14 @@ data class FavoriteState(val starred: Boolean, val pending: Boolean) {
     }
 }
 
-/** One favorite track of the list. [artist] is the display artist, empty when the server has none. */
+/** An artist a favorite points to; [name] is empty when the cache does not know the artist row. */
+@Immutable
+data class FavoriteArtistRef(val id: String, val name: String)
+
+/**
+ * One favorite track of the list. [artist] is the display artist, empty when the server has none. [artists] are the
+ * artists the « Go to artist » entries open: the track's own links, else the links of its album.
+ */
 @Immutable
 data class FavoriteTrack(
     val id: String,
@@ -26,10 +33,11 @@ data class FavoriteTrack(
     val albumId: String?,
     val durationMs: Long,
     val cover: CoverArt?,
-    val state: FavoriteState
+    val state: FavoriteState,
+    val artists: List<FavoriteArtistRef> = emptyList()
 )
 
-/** One favorite album of the grid. */
+/** One favorite album of the grid. [artistId] is its first album artist, null when none is cached. */
 @Immutable
 data class FavoriteAlbum(
     val id: String,
@@ -37,7 +45,8 @@ data class FavoriteAlbum(
     val artist: String,
     val year: Int?,
     val cover: CoverArt?,
-    val state: FavoriteState
+    val state: FavoriteState,
+    val artistId: String? = null
 )
 
 /** One favorite artist of the list. */

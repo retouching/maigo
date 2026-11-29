@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favorites_title">Favorites</string>
+    <string name="favorites_tab_tracks">Tracks</string>
+    <string name="favorites_tab_albums">Albums</string>
+    <string name="favorites_tab_artists">Artists</string>
+    <string name="favorites_sort_recently_added">Recently added</string>
+    <string name="favorites_sort_a_z">A-Z</string>
+    <string name="favorites_sort_description">Sort, %1$s</string>
+    <plurals name="favorites_tracks">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <plurals name="favorites_albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <plurals name="favorites_artists">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artists</item>
+    </plurals>
+    <string name="favorites_duration_minutes">%d min</string>
+    <string name="favorites_duration_hours">%1$d h %2$02d min</string>
+    <string name="favorites_artist">Artist</string>
+    <string name="favorites_empty_title">No favorites</string>
+    <string name="favorites_empty_tracks">No favorite tracks yet.</string>
+    <string name="favorites_empty_albums">No favorite albums yet.</string>
+    <string name="favorites_empty_artists">No favorite artists yet.</string>
+    <string name="favorites_offline_title">No connection</string>
+    <string name="favorites_offline_body">Favorites are not saved on the device yet.</string>
+    <string name="favorites_server_unreachable_title">Server unreachable</string>
+    <string name="favorites_server_unreachable_body">The server is not responding and favorites are not saved on the device yet.</string>
+    <string name="favorites_load_failed">Loading failed</string>
+    <string name="favorites_refresh_error">Refresh failed</string>
+    <string name="favorites_retry">Retry</string>
+    <string name="favorites_action_refresh">Refresh</string>
+</resources>

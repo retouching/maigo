@@ -6,6 +6,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
@@ -176,6 +177,8 @@ class ItemActionsTest {
     }
 
     private class RecordingFavorites : FavoritesRepository {
+        override fun observeFetched(serverId: String): Flow<Boolean> = flowOf(true)
+
         val toggles = mutableListOf<Triple<String, FavoriteKind, String>>()
         val states = MutableStateFlow<Map<FavoriteKind, FavoriteState>>(emptyMap())
         var result: AppResult<Unit> = AppResult.Success(Unit)

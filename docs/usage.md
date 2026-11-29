@@ -39,6 +39,14 @@ Results appear as the text is typed, matching accents and parts of words, first 
 
 "No results" and the searched text show when nothing matches.
 
+## Favorites
+
+The favorites tab lists everything starred on the server, in three chips: Tracks, Albums and Artists. The latest star comes first; the sort button at the end of the chips offers Recently added or A-Z, and turns blue when A-Z is on; maigo keeps that sort across launches. Under the chips, a row reads like an album page: download, then the count and length ("6 tracks, 24 min", "4 albums, 3 h 12 min", "3 artists"), then shuffle and play. Download, shuffle and play are grayed out until downloads and playback exist, and the row has no heart or "…" since everything here is a favorite.
+
+Tracks show their cover, artists, a blue heart and their length; albums fill a two column grid; artists are a list with a round picture and their number of albums. Albums and artists open their page; a track does nothing yet. "…" or a long press opens the menu (favorite or remove from favorites, pin for albums and artists, go to album, go to artist).
+
+A heart changed offline shows at once: a track added without a connection is in the list with a gray heart and a small clock until the server receives it, and one removed is gone. The list refreshes when the tab opens or the app returns to the foreground if it is more than 15 minutes old, on pull down and when the connection returns; a refresh that fails shows a notification over the top, and offline the list comes from the device, and a chip with nothing in it (no favorite album, for example) reads "No favorites" once the favorites were fetched before. "No favorites" and a sentence for the chip ("No favorite tracks yet.") show when there is nothing to list.
+
 ## Album page
 
 An album opens from a card, a tile or a menu. It shows the cover, the title, the artist (tap it to open the artist), then the year, the number of tracks and the total length, for example "2024, 12 tracks, 52 min". Under it, the heart adds the album to the favorites or removes it, and "…" opens the album menu (favorite, pin, go to artist). Play, shuffle and download are shown grayed out: they come with playback and downloads. The tracks follow, with a "Disc 1", "Disc 2" header when the album has several discs; each track shows its number on its disc, its artists when they differ from the album's, a small heart when it is a favorite, and its length. Tapping a track does nothing yet; its "…" opens the track menu (favorite, go to album, go to artist, one entry per artist when there are several).

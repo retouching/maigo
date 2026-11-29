@@ -22,6 +22,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.data.catalog.CatalogMapper
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeMusicProvider
@@ -29,11 +30,13 @@ import party.maigo.music.core.data.fakes.FakeSessionServerRepository
 import party.maigo.music.core.data.refresh.PageRefresher
 import party.maigo.music.core.data.session.SessionEvents
 import party.maigo.music.core.database.MaigoDatabase
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.PageKey
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.favorites.FavoriteAlbum
 import party.maigo.music.core.model.favorites.FavoriteArtist
+import party.maigo.music.core.model.favorites.FavoriteArtistRef
 import party.maigo.music.core.model.favorites.FavoriteKind
 import party.maigo.music.core.model.favorites.FavoriteState
 import party.maigo.music.core.model.favorites.FavoriteTrack
@@ -43,6 +46,7 @@ import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.network.StarKind as RemoteStarKind
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistRefDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 import party.maigo.music.core.testing.FakeClock
@@ -156,6 +160,8 @@ class DefaultFavoritesRepositoryTest {
         )
     }
 
+    private val starStamp = "2025-01-06T00:00:00Z"
+
     private fun day(day: Int) = 1_735_689_600_000L + (day - 1) * 86_400_000L
 
     @Test
@@ -176,6 +182,75 @@ class DefaultFavoritesRepositoryTest {
         )
         assertEquals(listOf("t2", "t1"), byName.map { it.id })
     }
+
+    @Test
+    fun `a refresh stores the artist links so the lists can open the artist`() = runTest(dispatcher) {
+        provider.starredResult = AppResult.Success(
+            Starred2Dto(
+                artist = listOf(
+                    ArtistDto(id = "ar1", name = "Zinc Owls", albumCount = 1, starred = "2025-01-03T00:00:00Z")
+                ),
+                album = listOf(
+                    AlbumDto(id = "al1", name = "Quiet Harbour", artistId = "ar1", starred = "2025-01-02T00:00:00Z")
+                ),
+                song = listOf(
+                    SongDto(
+                        id = "t1",
+                        title = "Paper Lanterns",
+                        albumId = "al1",
+                        artists = listOf(ArtistRefDto("ar1", "Zinc Owls"), ArtistRefDto("ar7", "Guest")),
+                        starred = "2025-01-01T00:00:00Z"
+                    )
+                )
+            )
+        )
+        val repository = repository()
+        repository.refresh("s", force = false)
+
+        assertEquals(
+            listOf(FavoriteArtistRef("ar1", "Zinc Owls"), FavoriteArtistRef("ar7", "")),
+            repository.observeTracks("s", FavoritesSort.RecentlyAdded).first().single().artists
+        )
+        assertEquals("ar1", repository.observeAlbums("s", FavoritesSort.RecentlyAdded).first().single().artistId)
+    }
+
+    @Test
+    fun `a refresh keeps the album of a stored track and the genre counters, and links the genres`() =
+        runTest(dispatcher) {
+            val catalog = database.catalogDao()
+            catalog.upsertGenres(listOf(GenreEntity("s", "Rock", albumCount = 7, songCount = 42)))
+            val stored = SongDto(id = "t2", title = "Glass River", albumId = "al9", duration = 100)
+            catalog.upsertTracks(listOf(CatalogMapper(clock).song("s", stored).track))
+            provider.starredResult = AppResult.Success(
+                Starred2Dto(
+                    album = listOf(AlbumDto(id = "al1", name = "Quiet Harbour", genre = "Rock", starred = starStamp)),
+                    song = listOf(SongDto(id = "t2", title = "Glass River", genre = "Rock", starred = starStamp))
+                )
+            )
+            val repository = repository()
+
+            repository.refresh("s", force = false)
+
+            assertEquals("al9", repository.observeTracks("s", FavoritesSort.RecentlyAdded).first().single().albumId)
+            val rock = catalog.getGenres("s").single { it.id == "Rock" }
+            assertEquals(7, rock.albumCount)
+            assertEquals(42, rock.songCount)
+            assertEquals(listOf("Rock"), catalog.getAlbumGenres("s").map { it.genreId })
+            assertEquals(listOf("Rock"), catalog.getTrackGenres("s").map { it.genreId })
+        }
+
+    @Test
+    fun `the favorites are fetched once a refresh stamped the page, not before and not once the stamp is gone`() =
+        runTest(dispatcher) {
+            val repository = repository()
+            assertEquals(false, repository.observeFetched("s").first())
+
+            repository.refresh("s", force = false)
+            assertEquals(true, repository.observeFetched("s").first())
+
+            database.pageDao().deleteKeysWithPrefix("s", PageKey.FAVORITES)
+            assertEquals(false, repository.observeFetched("s").first())
+        }
 
     @Test
     fun `albums and artists are read from the cache in both orders`() = runTest(dispatcher) {
