@@ -91,7 +91,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
                     start = sizes.screenHorizontalPadding,
                     top = MaigoTheme.spacing.s12,
                     end = sizes.screenHorizontalPadding,
-                    bottom = MaigoTheme.spacing.s4
+                    bottom = sizes.chipRowOuterPadding
                 )
         )
         HomeBody(state = state, onAction = onAction, modifier = Modifier.weight(1f))
@@ -185,7 +185,13 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
 /** The filter chips are visible and inert (no click action): « Tout » stays selected. */
 @Composable
 private fun FilterChips() {
-    MaigoFilterChipRow(modifier = Modifier.padding(horizontal = MaigoTheme.sizes.screenHorizontalPadding)) {
+    MaigoFilterChipRow(
+        modifier = Modifier.padding(
+            start = MaigoTheme.sizes.screenHorizontalPadding,
+            end = MaigoTheme.sizes.screenHorizontalPadding,
+            bottom = MaigoTheme.sizes.chipRowOuterPadding
+        )
+    ) {
         MaigoFilterChip(stringResource(R.string.home_filter_all), selected = true)
         MaigoFilterChip(stringResource(R.string.home_filter_albums), selected = false)
         MaigoFilterChip(stringResource(R.string.home_filter_playlists), selected = false)

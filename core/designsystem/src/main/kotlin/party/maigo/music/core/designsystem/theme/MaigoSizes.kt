@@ -39,6 +39,8 @@ data class MaigoSizes(
     val chipHeight: Dp = 30.dp,
     val chipHorizontalPadding: Dp = 12.dp,
     val chipGap: Dp = 6.dp,
+    /** 16dp visual gap minus the 9dp the 48dp touch area adds around the 30dp chip: above and below the chip row. */
+    val chipRowOuterPadding: Dp = 7.dp,
     val tileHeight: Dp = 48.dp,
     val tileGap: Dp = 8.dp,
     val tileTextPadding: Dp = 8.dp,

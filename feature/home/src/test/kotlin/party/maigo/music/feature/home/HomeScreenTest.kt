@@ -1,12 +1,15 @@
 package party.maigo.music.feature.home
 
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpRect
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
@@ -23,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import party.maigo.music.core.designsystem.theme.MaigoSizes
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 import party.maigo.music.core.designsystem.theme.coverPlaceholderFor
 import party.maigo.music.core.model.home.CoverArt
@@ -83,6 +88,46 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Album r1").assertIsDisplayed()
         composeRule.onNodeWithText("Artist n1").assertIsDisplayed()
         composeRule.onNodeWithText("Home").assertIsDisplayed()
+    }
+
+    /**
+     * The 30dp pill of the first chip, rebuilt from the chip's center: Robolectric's fallback font makes the chip
+     * taller than 30dp, which a real font never does.
+     */
+    private fun firstChipBounds(): DpRect {
+        val node = composeRule
+            .onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))[0]
+            .getUnclippedBoundsInRoot()
+        val half = MaigoSizes().chipHeight / 2
+        val center = (node.top + node.bottom) / 2
+        return DpRect(node.left, center - half, node.right, center + half)
+    }
+
+    @Test
+    fun `the greeting title is 16dp above the chips`() {
+        show(state(loaded()))
+
+        val title = composeRule.onNodeWithText("Good evening alice").getUnclippedBoundsInRoot()
+        val chip = firstChipBounds()
+        assertEquals(16f, (chip.top - title.bottom).value, 0.5f)
+    }
+
+    @Test
+    fun `the chips are 16dp above the tiles`() {
+        show(state(loaded()))
+
+        val chip = firstChipBounds()
+        val tile = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot()
+        assertEquals(16f, (tile.top - chip.bottom).value, 0.5f)
+    }
+
+    @Test
+    fun `the chips are 16dp above the loading skeletons`() {
+        show(state(HomeUiContent.Loading))
+
+        val chip = firstChipBounds()
+        val skeleton = composeRule.onAllNodesWithTag(HomeTags.SKELETON_TILE)[0].getUnclippedBoundsInRoot()
+        assertEquals(16f, (skeleton.top - chip.bottom).value, 0.5f)
     }
 
     @Test

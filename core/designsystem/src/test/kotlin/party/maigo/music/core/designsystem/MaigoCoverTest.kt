@@ -1,5 +1,6 @@
 package party.maigo.music.core.designsystem
 
+import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -22,7 +23,10 @@ import coil3.SingletonImageLoader
 import coil3.annotation.DelicateCoilApi
 import coil3.intercept.Interceptor
 import coil3.request.ImageResult
+import coil3.request.transitionFactory
 import coil3.size.Size
+import coil3.transition.CrossfadeTransition
+import coil3.transition.Transition
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
@@ -33,6 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
+import party.maigo.music.core.designsystem.component.COVER_FADE_MILLIS
 import party.maigo.music.core.designsystem.component.MaigoCover
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
 import party.maigo.music.core.designsystem.theme.MaigoTheme
@@ -133,6 +138,50 @@ class MaigoCoverTest {
             assertEquals(Size(1, 1), sizes.first())
         } finally {
             SingletonImageLoader.reset()
+        }
+    }
+
+    private fun recordFactories(animatorScale: Float): List<Transition.Factory> {
+        val factories = CopyOnWriteArrayList<Transition.Factory>()
+        Settings.Global.putFloat(
+            RuntimeEnvironment.getApplication().contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            animatorScale
+        )
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(RuntimeEnvironment.getApplication())
+                .components { add(FactoryRecorder(factories)) }
+                .build()
+        )
+        try {
+            composeRule.setContent { MaigoTheme { MaigoCover("cover", placeholder, RectangleShape, 48.dp) } }
+            composeRule.waitUntil(timeoutMillis = 5_000) { factories.isNotEmpty() }
+        } finally {
+            SingletonImageLoader.reset()
+        }
+        return factories
+    }
+
+    @Test
+    fun `the image fades in over 150ms when animations are on`() {
+        val factory = recordFactories(animatorScale = 1f).first()
+
+        assertTrue(factory is CrossfadeTransition.Factory)
+        assertEquals(COVER_FADE_MILLIS, (factory as CrossfadeTransition.Factory).durationMillis)
+        assertEquals(150, COVER_FADE_MILLIS)
+    }
+
+    @Test
+    fun `the image does not fade when animations are removed`() {
+        val factory = recordFactories(animatorScale = 0f).first()
+
+        assertEquals(Transition.Factory.NONE, factory)
+    }
+
+    private class FactoryRecorder(private val factories: MutableList<Transition.Factory>) : Interceptor {
+        override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
+            factories += chain.request.transitionFactory
+            return chain.proceed()
         }
     }
 

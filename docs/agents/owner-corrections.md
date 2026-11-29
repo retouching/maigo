@@ -20,6 +20,9 @@ Every point below is something the owner corrected at least once. Read this file
 - Fonts: Sora for titles, Outfit for the rest, M PLUS Rounded 1c as the fallback for Japanese and other characters Outfit lacks.
 - Spacing must look even: a quick-access tile has the same 8dp gap on both sides of its text (after the cover and at the end), and a long name is cut on one line with « … ».
 - Filter chips never overflow the screen width: compact chips (30dp high, 12dp side padding, 6dp gap).
+- Home spacing: greeting title → chips 16dp, chips → content 16dp (visual gap, measured to the 30dp pill).
+- Covers fade in (150ms) over their gradient placeholder, without animation when « Remove animations » is on.
+- The pull-to-refresh indicator overlays the top of the list, over the chips: accepted by the owner, never change it to match the mockup.
 - The bottom navigation bar has a 1dp `divider` top border and only a light shadow.
 - A refresh error is a closable line under the screen title that scrolls with the content, whether a track plays or not. The bottom of the screen belongs to the mini-player and the navigation bar; never stack an error bar there.
 
