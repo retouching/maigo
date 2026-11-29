@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.collections.immutable.ImmutableList
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
@@ -49,7 +50,8 @@ class MaigoBottomBarItem(
 /**
  * Bottom navigation bar: `background` with a 1dp `divider` top border and a light shadow cast upward (the only
  * shadow of the app). Icon 22dp over an 11sp label; the active tab is `text`, the others `textSecondary`. A single
- * tab sits 36dp from the start, several share the width. The bar extends under the system navigation bar.
+ * tab sits 36dp from the start, several (four in the app) each take an equal share of the width. The bar extends
+ * under the system navigation bar.
  * The shadow is drawn above the bar's bounds: a parent that clips to its bounds (`clipToBounds`, `clip`) hides it,
  * so the host must not clip the area over the bar.
  */
@@ -85,20 +87,20 @@ fun MaigoBottomBar(items: ImmutableList<MaigoBottomBarItem>, modifier: Modifier 
                 bottom = sizes.bottomBarBottomPadding
             )
             .selectableGroup(),
-        horizontalArrangement = if (single) Arrangement.Start else Arrangement.SpaceAround,
+        horizontalArrangement = Arrangement.Start,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        items.forEach { item -> BottomBarTab(item) }
+        items.forEach { item -> BottomBarTab(item, if (single) Modifier else Modifier.weight(1f)) }
     }
 }
 
 @Composable
-private fun BottomBarTab(item: MaigoBottomBarItem) {
+private fun BottomBarTab(item: MaigoBottomBarItem, modifier: Modifier = Modifier) {
     val color = if (item.selected) MaigoTheme.colors.text else MaigoTheme.colors.textSecondary
     val shape = MaigoTheme.shapes.line
     val interactionSource = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .minimumInteractiveComponentSize()
             .clip(shape)
             .maigoFocusRing(interactionSource, shape)
@@ -128,6 +130,12 @@ private fun BottomBarTab(item: MaigoBottomBarItem) {
             modifier = Modifier.size(MaigoTheme.sizes.bottomBarIcon),
             tint = color
         )
-        Text(text = item.label, style = MaigoTheme.typography.labelSmall, color = color, maxLines = 1)
+        Text(
+            text = item.label,
+            style = MaigoTheme.typography.labelSmall,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

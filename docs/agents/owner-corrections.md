@@ -24,7 +24,7 @@ Every point below is something the owner corrected at least once. Read this file
 - Covers fade in (150ms) over their gradient placeholder, without animation when « Remove animations » is on.
 - The pull-to-refresh indicator overlays the top of the list, over the chips: accepted by the owner, never change it to match the mockup.
 - The bottom navigation bar has a 1dp `divider` top border and only a light shadow.
-- A refresh error is a closable line under the screen title that scrolls with the content, whether a track plays or not. The bottom of the screen belongs to the mini-player and the navigation bar; never stack an error bar there.
+- A refresh error is a notification (`MaigoErrorNotification` in a `MaigoNotificationHost`) that slides in from the top over the content, below the status bar and the connectivity banner. It is closable, fades out by itself after 6 s (longer when the accessibility timeout asks for it), has no time or progress bar and does not push the layout. The bottom of the screen belongs to the mini-player and the navigation bar; never show an error there. `MaigoInlineError` stays only until the home screen moves to the notification.
 
 ## Behavior
 
