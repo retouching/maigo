@@ -14,6 +14,7 @@ class MaigoColorsTest {
         assertEquals(Color(0xFF182335), colors.surface)
         assertEquals(Color(0xFF1F2C42), colors.surfaceHigh)
         assertEquals(Color(0xFF22304A), colors.divider)
+        assertEquals(Color(0xFF2A3A55), colors.rowHighlight)
         assertEquals(Color(0xFFE8EEF6), colors.text)
         assertEquals(Color(0xFF8FA3BA), colors.textSecondary)
         assertEquals(Color(0xFF9DB8D6), colors.label)

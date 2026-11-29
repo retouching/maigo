@@ -155,6 +155,21 @@ data class MaigoTypography(
         lineHeight = 22.sp,
         letterSpacing = TitleLetterSpacing
     ),
+    /** Settings group header label. */
+    val groupLabel: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 17.sp
+    ),
+    /** Account name of the settings header. */
+    val accountName: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Sora,
+        fontWeight = FontWeight.Bold,
+        fontSize = 19.sp,
+        lineHeight = 25.sp,
+        letterSpacing = TitleLetterSpacing
+    ),
     /** Field label inside a row. */
     val labelSmall: TextStyle = TextStyle(
         fontFamily = MaigoFonts.Outfit,

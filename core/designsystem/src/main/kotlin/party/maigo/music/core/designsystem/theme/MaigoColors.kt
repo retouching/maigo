@@ -10,6 +10,8 @@ data class MaigoColors(
     val surface: Color = Color(0xFF182335),
     val surfaceHigh: Color = Color(0xFF1F2C42),
     val divider: Color = Color(0xFF22304A),
+    /** Temporary highlight of a settings row reached from the search (validated mockup 9, `.hlr`). */
+    val rowHighlight: Color = Color(0xFF2A3A55),
     val text: Color = Color(0xFFE8EEF6),
     val textSecondary: Color = Color(0xFF8FA3BA),
     val label: Color = Color(0xFF9DB8D6),

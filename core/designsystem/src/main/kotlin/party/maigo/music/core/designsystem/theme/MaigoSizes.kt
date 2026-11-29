@@ -163,5 +163,28 @@ data class MaigoSizes(
     val searchGap: Dp = 10.dp,
     val searchClearBox: Dp = 36.dp,
     val searchBarHeight: Dp = 2.dp,
-    val searchBarInset: Dp = 18.dp
+    val searchBarInset: Dp = 18.dp,
+    /** Settings jump row (9.1, `.jump` and `.jb`): 3dp track padding, 2dp between buttons, 8dp before the magnifier. */
+    val jumpPadding: Dp = 3.dp,
+    val jumpGap: Dp = 2.dp,
+    val jumpSearchGap: Dp = 8.dp,
+    val jumpButtonWidth: Dp = 40.dp,
+    val jumpButtonHeight: Dp = 34.dp,
+    val jumpButtonRadius: Dp = 17.dp,
+    val jumpIcon: Dp = 18.dp,
+    /** Settings group header (`.sgh`): 14dp icon, 6dp gap, 4dp in, 8dp below. */
+    val groupIcon: Dp = 14.dp,
+    val groupGap: Dp = 6.dp,
+    val groupStartPadding: Dp = 4.dp,
+    val groupBottomPadding: Dp = 8.dp,
+    /** Settings row (`.srow`): 14dp between the icon, the text and the end; 18dp trailing chevron or link icon. */
+    val settingsRowGap: Dp = 14.dp,
+    val settingsTrailingIcon: Dp = 18.dp,
+    val settingsRowMinHeight: Dp = 44.dp,
+    /** Account header (`.acct`, `.av2`): 56dp circle, 14dp gap, 20dp below, brand mark of 32dp at most. */
+    val accountAvatar: Dp = 56.dp,
+    val accountGap: Dp = 14.dp,
+    val accountBottom: Dp = 20.dp,
+    val brandMarkMax: Dp = 32.dp,
+    val accountLineTop: Dp = 2.dp
 )
