@@ -46,7 +46,9 @@ class FakeServerRepository : ServerRepository {
     override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
         AppResult.Failure(DomainError.InvalidConfig)
 
-    override suspend fun signOut(serverId: String): AppResult<Unit> = AppResult.Failure(DomainError.InvalidConfig)
+    var signOutResult: AppResult<Unit> = AppResult.Failure(DomainError.InvalidConfig)
+
+    override suspend fun signOut(serverId: String): AppResult<Unit> = signOutResult
 
     companion object {
         fun server(name: String = "Home", serverType: String? = "navidrome", version: String? = "0.58.0") =

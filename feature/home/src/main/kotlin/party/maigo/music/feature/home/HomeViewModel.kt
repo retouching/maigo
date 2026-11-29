@@ -8,8 +8,6 @@ import java.time.Instant
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -24,7 +22,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -35,6 +32,7 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.data.connectivity.ConnectivityState
 import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.data.home.HomeRepository
+import party.maigo.music.core.data.refresh.RefreshFailureKind
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ServerState
 import party.maigo.music.core.model.DomainError
@@ -42,10 +40,6 @@ import party.maigo.music.core.model.DomainError
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
 private const val EVENING_START_HOUR = 18
-
-/** The errors that mean « no connection » or « server unreachable »: nothing else may claim either. */
-private val NETWORK_ERRORS =
-    setOf<DomainError?>(DomainError.NetworkUnavailable, DomainError.Unreachable, DomainError.Timeout)
 
 /** How a refresh ended. */
 private sealed interface Outcome {
@@ -108,15 +102,6 @@ class HomeViewModel @Inject constructor(
     private val serverId = MutableStateFlow<String?>(null)
     private val username = MutableStateFlow("")
     private val session = MutableStateFlow(Session())
-
-    private val eventChannel = Channel<HomeEvent>(Channel.BUFFERED)
-
-    /** One-shot events, each delivered once, even if it was sent while nobody collected. */
-    val events: Flow<HomeEvent> = eventChannel.receiveAsFlow()
-
-    /** The server being signed out (or already signed out): a second rejection must not repeat it. */
-    @Volatile
-    private var signingOut: String? = null
 
     /** True once the screen has started at least once: refreshes on open wait for it. */
     private var opened = false
@@ -233,13 +218,10 @@ class HomeViewModel @Inject constructor(
         try {
             outcome = when (val result = home.refresh(id, force)) {
                 is AppResult.Success -> Outcome.Succeeded
+                // Rejected credentials: the repository signed the server out and the navigation leaves the home,
+                // so nothing is shown as failed and an empty cache keeps loading until then.
                 is AppResult.Failure ->
-                    // Signed out: the server is gone and the screen is leaving, so nothing is shown as failed.
-                    if (result.error == DomainError.Unauthorized && signOut(id)) {
-                        Outcome.Cancelled
-                    } else {
-                        Outcome.Failed(result.error)
-                    }
+                    if (result.error == DomainError.Unauthorized) Outcome.Cancelled else Outcome.Failed(result.error)
             }
         } finally {
             val online = connectivity.current() == ConnectivityState.Online
@@ -247,45 +229,16 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    /**
-     * Forgets the server whose credentials were rejected, then tells the route. The address and the username are read
-     * first, since signing out erases the credentials. Not cancellable: the server row disappearing ends the work of
-     * the server, and the event must still be sent. False when the sign-out failed, so the failure shows as usual.
-     */
-    private suspend fun signOut(id: String): Boolean {
-        if (signingOut == id) return true
-        signingOut = id
-        return withContext(NonCancellable) {
-            val credentials = withContext(dispatchers.io) { (servers.credentials(id) as? AppResult.Success)?.value }
-            when (servers.signOut(id)) {
-                is AppResult.Success -> {
-                    eventChannel.trySend(
-                        HomeEvent.SignedOut(credentials?.baseUrl.orEmpty(), credentials?.username.orEmpty())
-                    )
-                    true
-                }
-                is AppResult.Failure -> {
-                    signingOut = null
-                    false
-                }
-            }
-        }
-    }
-
     private fun contentOf(cached: Cached?, session: Session, connection: ConnectivityState): HomeUiContent = when {
         cached == null -> HomeUiContent.Loading
         !cached.isEmptyCache -> if (cached.loaded.isEmpty()) HomeUiContent.EmptyLibrary else cached.loaded
         session.active > 0 -> HomeUiContent.Loading
-        // No connection wins: NetworkUnavailable and a lost network show it, any other network error means the
-        // server did not answer.
-        session.failure in NETWORK_ERRORS ->
-            if (session.failure == DomainError.NetworkUnavailable || connection == ConnectivityState.NoConnection) {
-                HomeUiContent.NoConnectionEmpty
-            } else {
-                HomeUiContent.ServerUnreachableEmpty
-            }
-        session.failure != null -> HomeUiContent.LoadFailed
-        else -> HomeUiContent.Loading
+        session.failure == null -> HomeUiContent.Loading
+        else -> when (RefreshFailureKind.of(session.failure, connection)) {
+            RefreshFailureKind.NoConnection -> HomeUiContent.NoConnectionEmpty
+            RefreshFailureKind.ServerUnreachable -> HomeUiContent.ServerUnreachableEmpty
+            RefreshFailureKind.LoadFailed -> HomeUiContent.LoadFailed
+        }
     }
 
     private fun greetingNow(): HomeGreeting {

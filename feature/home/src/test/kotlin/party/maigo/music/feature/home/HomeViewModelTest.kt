@@ -60,13 +60,6 @@ class HomeViewModelTest {
         return viewModel
     }
 
-    private val events = mutableListOf<HomeEvent>()
-
-    private fun TestScope.collectEvents(viewModel: HomeViewModel) {
-        backgroundScope.launch(dispatcher.dispatcher) { viewModel.events.collect { events += it } }
-        runCurrent()
-    }
-
     private fun card(id: String, cover: String? = "cv-$id") =
         AlbumCard(id, "Album $id", "Artist $id", cover?.let { CoverArt("srv", it) })
 
@@ -582,144 +575,98 @@ class HomeViewModelTest {
     }
 
     private val rejected = AppResult.Failure(DomainError.Unauthorized)
-    private val signedOut = HomeEvent.SignedOut("https://music.example.org", "alice")
 
     @Test
-    fun `rejected credentials with an empty cache sign the server out and send one event`() =
+    fun `rejected credentials keep the loading state on an empty cache, never load failed`() =
         runTest(dispatcher.scheduler) {
             home.results = mutableListOf(rejected)
-            val viewModel = viewModel(opened = false)
-            collectEvents(viewModel)
-            viewModel.onAction(HomeAction.Opened)
-            runCurrent()
-
-            assertEquals(listOf("srv"), servers.signOutCalls.toList())
-            assertEquals(listOf<HomeEvent>(signedOut), events)
-        }
-
-    @Test
-    fun `rejected credentials with a cache sign the server out too`() = runTest(dispatcher.scheduler) {
-        home.content.value = filled()
-        home.results = mutableListOf(rejected)
-        val viewModel = viewModel(opened = false)
-        collectEvents(viewModel)
-        viewModel.onAction(HomeAction.Opened)
-        runCurrent()
-
-        assertEquals(listOf("srv"), servers.signOutCalls.toList())
-        assertEquals(listOf<HomeEvent>(signedOut), events)
-        assertFalse(viewModel.uiState.value.showRefreshError)
-    }
-
-    @Test
-    fun `a pull, a retry and a return to the app that get rejected sign out as well`() = runTest(dispatcher.scheduler) {
-        listOf(HomeAction.Refresh, HomeAction.Retry, HomeAction.Opened).forEach { action ->
-            servers.state.value = ServerState.Present(FakeServerRepository.server("srv"))
-            servers.signOutCalls.clear()
-            events.clear()
-            home.results = mutableListOf(AppResult.Success(Unit))
             val viewModel = viewModel()
-            collectEvents(viewModel)
-            home.results = mutableListOf(rejected)
 
-            viewModel.onAction(action)
-            runCurrent()
-
-            assertEquals(listOf("srv"), servers.signOutCalls.toList(), "$action")
-            assertEquals(listOf<HomeEvent>(signedOut), events, "$action")
+            assertEquals(HomeUiContent.Loading, viewModel.uiState.value.content)
+            assertFalse(viewModel.uiState.value.showRefreshError)
         }
-    }
 
     @Test
-    fun `the home keeps its loading state while the sign-out runs`() = runTest(dispatcher.scheduler) {
-        servers.signOutGate = CompletableDeferred()
+    fun `the home keeps its loading state while a rejected refresh signs out`() = runTest(dispatcher.scheduler) {
+        home.gate = CompletableDeferred()
         home.results = mutableListOf(rejected)
         val viewModel = viewModel()
+        assertEquals(HomeUiContent.Loading, viewModel.uiState.value.content)
 
-        assertEquals(listOf("srv"), servers.signOutCalls.toList())
+        home.gate?.complete(Unit)
+        runCurrent()
+
         assertEquals(HomeUiContent.Loading, viewModel.uiState.value.content)
     }
 
     @Test
-    fun `two refreshes rejected together sign out once`() = runTest(dispatcher.scheduler) {
-        val gate = CompletableDeferred<Unit>()
-        home.gate = gate
+    fun `rejected credentials with a cache show no error line`() = runTest(dispatcher.scheduler) {
+        home.content.value = filled()
         home.results = mutableListOf(rejected)
         val viewModel = viewModel()
-        collectEvents(viewModel)
-        viewModel.onAction(HomeAction.Retry)
-        runCurrent()
-        assertEquals(2, home.calls.size)
 
-        gate.complete(Unit)
-        runCurrent()
-
-        assertEquals(listOf("srv"), servers.signOutCalls.toList())
-        assertEquals(listOf<HomeEvent>(signedOut), events)
+        viewModel.loaded()
+        assertFalse(viewModel.uiState.value.showRefreshError)
     }
 
     @Test
-    fun `a sign-out that fails sends no event and shows the failure like any other error`() =
+    fun `a rejection after a failure clears neither the screen nor the error of the failure`() =
         runTest(dispatcher.scheduler) {
-            servers.signOutResult = AppResult.Failure(DomainError.StorageError)
-            home.results = mutableListOf(rejected)
+            home.content.value = filled()
+            home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
             val viewModel = viewModel()
-            collectEvents(viewModel)
+            assertTrue(viewModel.uiState.value.showRefreshError)
+            home.results = mutableListOf(rejected)
 
-            assertTrue(events.isEmpty())
-            assertEquals(HomeUiContent.LoadFailed, viewModel.uiState.value.content)
-
-            // The next rejection tries again.
-            servers.signOutResult = AppResult.Success(Unit)
-            viewModel.onAction(HomeAction.Retry)
+            viewModel.onAction(HomeAction.Refresh)
             runCurrent()
-            assertEquals(listOf("srv", "srv"), servers.signOutCalls.toList())
-            assertEquals(listOf<HomeEvent>(signedOut), events)
+
+            viewModel.loaded()
+            assertTrue(viewModel.uiState.value.showRefreshError)
+            assertFalse(viewModel.uiState.value.isRefreshing)
         }
 
     @Test
-    fun `unreadable credentials still sign out, with an empty address and username`() = runTest(dispatcher.scheduler) {
-        servers.credentialsResult = AppResult.Failure(DomainError.StorageError)
-        home.results = mutableListOf(rejected)
-        val viewModel = viewModel()
-        collectEvents(viewModel)
-        viewModel.onAction(HomeAction.Retry)
-        runCurrent()
+    fun `the home never signs out itself, the repository does`() = runTest(dispatcher.scheduler) {
+        listOf(HomeAction.Refresh, HomeAction.Retry, HomeAction.Opened).forEach { action ->
+            home.results = mutableListOf(rejected)
+            val viewModel = viewModel()
 
-        assertEquals(listOf<HomeEvent>(HomeEvent.SignedOut("", "")), events)
+            viewModel.onAction(action)
+            runCurrent()
+
+            assertTrue(servers.signOutCalls.isEmpty(), "$action")
+        }
     }
 
     @Test
-    fun `a server error with an empty cache shows load failed and signs nothing out`() = runTest(dispatcher.scheduler) {
+    fun `a server error with an empty cache shows load failed`() = runTest(dispatcher.scheduler) {
         home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
         val viewModel = viewModel()
-        collectEvents(viewModel)
 
         assertEquals(HomeUiContent.LoadFailed, viewModel.uiState.value.content)
-        assertTrue(servers.signOutCalls.isEmpty())
-        assertTrue(events.isEmpty())
     }
 
     @Test
-    fun `the sign-out event hides the address and the username from its text`() {
-        assertFalse(signedOut.toString().contains("music.example.org"))
-        assertFalse(signedOut.toString().contains("alice"))
-    }
-
-    @Test
-    fun `a forbidden operation never signs out, with or without a cache`() = runTest(dispatcher.scheduler) {
-        home.results = mutableListOf(AppResult.Failure(DomainError.Forbidden))
+    fun `a failed sign-out shows load failed like any other error`() = runTest(dispatcher.scheduler) {
+        home.results = mutableListOf(AppResult.Failure(DomainError.StorageError))
         val viewModel = viewModel()
-        collectEvents(viewModel)
+
         assertEquals(HomeUiContent.LoadFailed, viewModel.uiState.value.content)
-
-        home.content.value = filled()
-        viewModel.onAction(HomeAction.Retry)
-        runCurrent()
-
-        viewModel.loaded()
-        assertTrue(viewModel.uiState.value.showRefreshError)
-        assertTrue(servers.signOutCalls.isEmpty())
-        assertTrue(events.isEmpty())
     }
+
+    @Test
+    fun `a forbidden operation shows load failed, then the error line once a cache exists`() =
+        runTest(dispatcher.scheduler) {
+            home.results = mutableListOf(AppResult.Failure(DomainError.Forbidden))
+            val viewModel = viewModel()
+            assertEquals(HomeUiContent.LoadFailed, viewModel.uiState.value.content)
+
+            home.content.value = filled()
+            viewModel.onAction(HomeAction.Retry)
+            runCurrent()
+
+            viewModel.loaded()
+            assertTrue(viewModel.uiState.value.showRefreshError)
+        }
 }

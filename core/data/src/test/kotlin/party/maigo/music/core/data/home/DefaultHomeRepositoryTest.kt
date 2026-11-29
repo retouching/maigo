@@ -29,8 +29,11 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.refresh.PageRefresher
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ValidatedServer
+import party.maigo.music.core.data.session.SessionEvent
+import party.maigo.music.core.data.session.SessionEvents
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
@@ -46,6 +49,7 @@ import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 import party.maigo.music.core.testing.FakeClock
+import party.maigo.music.core.testing.RecordingLogger
 import party.maigo.music.core.testing.TestDispatcherProvider
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,8 +83,14 @@ class DefaultHomeRepositoryTest {
         override suspend fun addServer(validated: ValidatedServer, name: String): AppResult<Server> =
             throw UnsupportedOperationException()
 
-        override suspend fun signOut(serverId: String): AppResult<Unit> = throw UnsupportedOperationException()
+        override suspend fun signOut(serverId: String): AppResult<Unit> {
+            signOutCalls += serverId
+            return AppResult.Success(Unit)
+        }
     }
+
+    private val signOutCalls = mutableListOf<String>()
+    private val session = SessionEvents(servers, RecordingLogger())
 
     @Before
     fun setUp() = runTest {
@@ -88,15 +98,17 @@ class DefaultHomeRepositoryTest {
             .allowMainThreadQueries()
             .build()
         database.serverDao().insert(ServerEntity("s", "OPEN_SUBSONIC", "s", "navidrome", "0.58.0", "1.16.1", true, 1L))
-        repository = DefaultHomeRepository(
-            database.homeDao(),
+        val refresher = PageRefresher(
             servers,
-            provider,
+            database.pageDao(),
             connectivity,
             reachability,
+            session,
             clock,
-            dispatchers
+            dispatchers,
+            RecordingLogger()
         )
+        repository = DefaultHomeRepository(database.homeDao(), provider, refresher, clock, dispatchers)
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 3))
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("f", 2))
         provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(albums("n", 2))
@@ -285,6 +297,19 @@ class DefaultHomeRepositoryTest {
         provider.starredResult = AppResult.Failure(DomainError.Unauthorized)
         assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
         assertTrue(repository.observeHome("s").first().isEmptyCache)
+    }
+
+    @Test
+    fun `rejected credentials sign the server out once and send the event`() = runTest {
+        provider.starredResult = AppResult.Failure(DomainError.Unauthorized)
+
+        assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
+
+        assertEquals(listOf("s"), signOutCalls)
+        assertEquals(SessionEvent.CredentialsRejected("https://host.example", "user"), session.events.first())
+        assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = true))
+        assertEquals(listOf("s"), signOutCalls)
+        assertEquals(5, calls())
     }
 
     @Test
