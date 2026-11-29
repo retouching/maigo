@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkInfo
+import android.net.NetworkRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +30,7 @@ class AndroidConnectivityMonitorTest {
     private lateinit var shadow: ShadowConnectivityManager
     private val logger = RecordingLogger()
     private val network: Network = ShadowNetwork.newInstance(NETWORK_ID)
+    private val vpnNetwork: Network = ShadowNetwork.newInstance(VPN_NETWORK_ID)
 
     @Before
     fun setUp() {
@@ -57,8 +59,162 @@ class AndroidConnectivityMonitorTest {
         shadow.setNetworkCapabilities(manager.activeNetwork, capabilities(*flags))
     }
 
-    private fun fire(block: ConnectivityManager.NetworkCallback.() -> Unit) {
-        shadow.networkCallbacks.forEach { it.block() }
+    private fun fireDefault(block: ConnectivityManager.NetworkCallback.() -> Unit) {
+        shadow.networkCallbacks
+            .filter { it !is AndroidConnectivityMonitor.NonVpnNetworkCallback }
+            .forEach { it.block() }
+    }
+
+    private fun fireNonVpn(block: ConnectivityManager.NetworkCallback.() -> Unit) {
+        shadow.networkCallbacks.filterIsInstance<AndroidConnectivityMonitor.NonVpnNetworkCallback>()
+            .forEach { it.block() }
+    }
+
+    private fun vpn(vararg flags: Int): NetworkCapabilities {
+        val caps = capabilities(*flags)
+        shadowOf(caps).addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+        return caps
+    }
+
+    private val full = intArrayOf(
+        NetworkCapabilities.NET_CAPABILITY_INTERNET,
+        NetworkCapabilities.NET_CAPABILITY_VALIDATED
+    )
+
+    private val internetOnly = intArrayOf(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+
+    @Test
+    fun `a vpn default network without any other network is offline`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+
+        assertFalse(monitor.online.value)
+        assertFalse(monitor.isOnline())
+    }
+
+    @Test
+    fun `a vpn default network over a validated network is online`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*full)) }
+
+        assertTrue(monitor.online.value)
+        assertTrue(monitor.isOnline())
+    }
+
+    @Test
+    fun `a vpn default network over a network that is not validated is offline but tried`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*internetOnly)) }
+
+        assertFalse(monitor.online.value)
+        assertTrue(monitor.isOnline())
+    }
+
+    @Test
+    fun `losing the underlying network while the vpn stays goes offline`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*full)) }
+        fireNonVpn { onLost(network) }
+
+        assertFalse(monitor.online.value)
+        assertFalse(monitor.isOnline())
+    }
+
+    @Suppress("DEPRECATION")
+    private fun addWifi(vararg flags: Int) {
+        val info = ShadowNetworkInfo.newInstance(
+            NetworkInfo.DetailedState.CONNECTED,
+            ConnectivityManager.TYPE_WIFI,
+            0,
+            true,
+            NetworkInfo.State.CONNECTED
+        )
+        shadow.addNetwork(network, info)
+        shadow.setNetworkCapabilities(network, capabilities(*flags))
+    }
+
+    @Test
+    fun `seeds a vpn default over a validated network as online`() {
+        connect(*full)
+        shadow.setNetworkCapabilities(manager.activeNetwork, vpn(*full))
+        addWifi(*full)
+
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        assertTrue(monitor.online.value)
+        assertTrue(monitor.isOnline())
+    }
+
+    @Test
+    fun `seeds a vpn default alone as offline`() {
+        connect(*full)
+        shadow.setNetworkCapabilities(manager.activeNetwork, vpn(*full))
+
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        assertFalse(monitor.online.value)
+        assertFalse(monitor.isOnline())
+    }
+
+    @Test
+    fun `the underlying network losing validation while the vpn stays is offline but tried`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*internetOnly)) }
+
+        assertFalse(monitor.online.value)
+        assertTrue(monitor.isOnline())
+    }
+
+    @Test
+    fun `losing the vpn default goes offline`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*full)) }
+        fireDefault { onLost(vpnNetwork) }
+
+        assertFalse(monitor.online.value)
+        assertFalse(monitor.isOnline())
+    }
+
+    @Test
+    fun `a seeded default is lost even before its first callback`() {
+        connect(*full)
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onLost(requireNotNull(manager.activeNetwork)) }
+
+        assertFalse(monitor.online.value)
+    }
+
+    @Test
+    fun `a vpn network reported to the non vpn callback is ignored`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+
+        assertFalse(monitor.online.value)
+    }
+
+    @Test
+    fun `a non vpn default network ignores the other networks`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+
+        assertTrue(monitor.online.value)
+        assertTrue(monitor.isOnline())
     }
 
     @Test
@@ -70,10 +226,10 @@ class AndroidConnectivityMonitorTest {
     }
 
     @Test
-    fun `registers the default network callback once`() {
+    fun `registers the default and the non vpn callbacks once`() {
         AndroidConnectivityMonitor(manager, logger)
 
-        assertEquals(1, shadow.networkCallbacks.size)
+        assertEquals(2, shadow.networkCallbacks.size)
     }
 
     @Test
@@ -102,11 +258,11 @@ class AndroidConnectivityMonitorTest {
             NetworkCapabilities.NET_CAPABILITY_VALIDATED
         )
 
-        fire { onCapabilitiesChanged(network, full) }
+        fireDefault { onCapabilitiesChanged(network, full) }
         assertTrue(monitor.online.value)
-        fire { onLost(network) }
+        fireDefault { onLost(network) }
         assertFalse(monitor.online.value)
-        fire { onCapabilitiesChanged(network, full) }
+        fireDefault { onCapabilitiesChanged(network, full) }
         assertTrue(monitor.online.value)
     }
 
@@ -114,7 +270,7 @@ class AndroidConnectivityMonitorTest {
     fun `goes offline when validation is lost`() {
         val monitor = AndroidConnectivityMonitor(manager, logger)
 
-        fire {
+        fireDefault {
             onCapabilitiesChanged(
                 network,
                 capabilities(
@@ -123,7 +279,7 @@ class AndroidConnectivityMonitorTest {
                 )
             )
         }
-        fire { onCapabilitiesChanged(network, capabilities(NetworkCapabilities.NET_CAPABILITY_INTERNET)) }
+        fireDefault { onCapabilitiesChanged(network, capabilities(NetworkCapabilities.NET_CAPABILITY_INTERNET)) }
 
         assertFalse(monitor.online.value)
         assertTrue(monitor.isOnline())
@@ -148,13 +304,13 @@ class AndroidConnectivityMonitorTest {
         )
         val old = ShadowNetwork.newInstance(OLD_NETWORK_ID)
 
-        fire { onCapabilitiesChanged(old, full) }
-        fire { onCapabilitiesChanged(network, full) }
-        fire { onLost(old) }
+        fireDefault { onCapabilitiesChanged(old, full) }
+        fireDefault { onCapabilitiesChanged(network, full) }
+        fireDefault { onLost(old) }
 
         assertTrue(monitor.online.value)
         assertTrue(monitor.isOnline())
-        fire { onLost(network) }
+        fireDefault { onLost(network) }
         assertFalse(monitor.online.value)
         assertFalse(monitor.isOnline())
     }
@@ -170,6 +326,26 @@ class AndroidConnectivityMonitorTest {
         assertTrue(entry.message.endsWith("SecurityException"))
     }
 
+    @Test
+    @Config(shadows = [ThrowingNonVpnShadowConnectivityManager::class])
+    fun `a failing non vpn registration keeps the default callback and logs the exception type only`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+
+        assertTrue(monitor.online.value)
+        assertTrue(logger.entries.single().message.endsWith("SecurityException"))
+    }
+
+    @Implements(ConnectivityManager::class)
+    open class ThrowingNonVpnShadowConnectivityManager : ShadowConnectivityManager() {
+        @Implementation
+        override fun registerNetworkCallback(
+            request: NetworkRequest,
+            callback: ConnectivityManager.NetworkCallback
+        ): Unit = throw SecurityException("secret detail")
+    }
+
     @Implements(ConnectivityManager::class)
     open class ThrowingShadowConnectivityManager : ShadowConnectivityManager() {
         @Implementation
@@ -180,5 +356,6 @@ class AndroidConnectivityMonitorTest {
     private companion object {
         const val NETWORK_ID = 100
         const val OLD_NETWORK_ID = 101
+        const val VPN_NETWORK_ID = 102
     }
 }
