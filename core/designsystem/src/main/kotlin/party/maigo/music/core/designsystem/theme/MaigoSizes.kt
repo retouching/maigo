@@ -120,6 +120,8 @@ data class MaigoSizes(
     val listCover: Dp = 48.dp,
     val listMinHeight: Dp = 60.dp,
     val gridTitleGap: Dp = 8.dp,
+    val gridRowGap: Dp = 16.dp,
+    val gridColumnGap: Dp = 12.dp,
     val artistCard: Dp = 104.dp,
     val decadeWidth: Dp = 128.dp,
     val decadeHeight: Dp = 72.dp,

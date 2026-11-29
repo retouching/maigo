@@ -14,4 +14,13 @@
     </plurals>
     <string name="library_duration_minutes">%d min</string>
     <string name="library_duration_hours">%1$d h %2$02d min</string>
+    <string name="library_artist_offline_body">This artist is not saved on the device yet.</string>
+    <string name="library_artist_server_unreachable_body">The server is not responding and this artist is not saved on the device yet.</string>
+    <string name="library_playlist_offline_body">This playlist is not saved on the device yet.</string>
+    <string name="library_playlist_server_unreachable_body">The server is not responding and this playlist is not saved on the device yet.</string>
+    <string name="library_albums_section">Albums</string>
+    <plurals name="library_albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
 </resources>

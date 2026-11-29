@@ -50,6 +50,9 @@ sealed interface MaigoDetailArt {
     /** Artist: 160dp circle; without an image the `User` silhouette shows on the gradient. */
     data class Artist(val cover: MaigoDetailCoverItem) : MaigoDetailArt
 
+    /** Playlist with a cover of its own from the server: one 176dp square image, in place of the mosaic. */
+    data class PlaylistCover(val cover: MaigoDetailCoverItem) : MaigoDetailArt
+
     /** Playlist: 176dp mosaic of 4 covers (missing ones repeat the first, or the [fallback] gradient). */
     data class Playlist(val covers: ImmutableList<MaigoDetailCoverItem>, val fallback: CoverPlaceholder) :
         MaigoDetailArt
@@ -161,6 +164,14 @@ private fun DetailArt(art: MaigoDetailArt) {
                 MaigoCover(art.cover.model, art.cover.placeholder, CircleShape, sizes.detailArtistCover)
             }
         }
+
+        is MaigoDetailArt.PlaylistCover -> MaigoCover(
+            model = art.cover.model,
+            placeholder = art.cover.placeholder,
+            shape = MaigoTheme.shapes.line,
+            size = sizes.detailMosaic,
+            modifier = Modifier.testTag(DETAIL_ART_TAG)
+        )
 
         is MaigoDetailArt.Playlist -> Mosaic(art)
     }

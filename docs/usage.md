@@ -25,6 +25,18 @@ An album opens from a card, a tile or a menu. It shows the cover, the title, the
 - **Refresh**: the page refreshes when it is opened or when maigo comes back to the foreground and the album is more than 15 minutes old, when the connection comes back, and when you pull down. A failed refresh shows the same notification as the home, with **Retry**.
 - **Offline**: an album opened before shows as it was saved. An album never opened shows "No connection" (or "Server unreachable") and "This album is not saved on the device yet.", with **Retry**. Another failure shows "Loading failed" and **Retry**.
 
+## Artist page
+
+An artist opens from a card, a tile or a menu. It shows a round picture (a silhouette on a colored background when the server has no picture for the artist), the name and the number of albums, for example "4 albums". Under it, the heart adds the artist to the favorites or removes it, and "…" opens the artist menu (favorite, pin). Play, shuffle and download are shown grayed out: they come with playback and downloads. The albums follow in a two column grid, the most recent first, with the title and the year under each cover; tapping one opens it.
+
+- **Refresh and offline**: same as the album page. An artist never opened shows "No connection" (or "Server unreachable") and "This artist is not saved on the device yet.", with **Retry**.
+
+## Playlist page
+
+A playlist opens from a card, a tile or a menu. It shows the playlist's cover, or a mosaic of the first four covers of its tracks when the server has none, then the name, the owner (also for a playlist of another user), and the number of tracks with the total length, for example "32 tracks, 2 h 04 min". The row under it has no heart, because playlists cannot be favorites: it has download (grayed out), "…" (pin) and the grayed out shuffle and play. Each track shows its small cover, its artists, a small heart when it is a favorite and its length. Tapping a track does nothing yet; its "…" opens the track menu (favorite, go to album, go to artist).
+
+- **Refresh and offline**: same as the album page. A playlist never opened shows "No connection" (or "Server unreachable") and "This playlist is not saved on the device yet.", with **Retry**.
+
 ## Language
 
 maigo is available in English and French and follows the language of your device. On Android 13 and later you can also set it per app in Android settings, under Languages.

@@ -405,6 +405,22 @@ class MaigoDetailComponentsTest {
     }
 
     @Test
+    fun playlistCoverOfTheServerIsOneSquare176dpImage() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoDetailHeader(
+                    title = "Road mix",
+                    art = MaigoDetailArt.PlaylistCover(art("x")),
+                    subtitle = "bruno",
+                    meta = "12 tracks"
+                )
+            }
+        }
+        composeRule.onNodeWithTag(DETAIL_ART_TAG).assertWidthIsEqualTo(176.dp).assertHeightIsEqualTo(176.dp)
+        composeRule.onNodeWithText("bruno").assertHasNoClickAction()
+    }
+
+    @Test
     fun footerShowsItsText() {
         composeRule.setContent { MaigoTheme { MaigoListFooter("12 tracks, 52 min") } }
         composeRule.onNodeWithText("12 tracks, 52 min").assertIsDisplayed()

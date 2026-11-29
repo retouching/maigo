@@ -179,7 +179,8 @@ internal fun detailMetaText(year: Int?, trackCount: Int, duration: DetailDuratio
 
 /**
  * The open « … » menu of a detail page. Favorite and pin keep it open (the view model feeds the updated target);
- * the « go to » entries open their page, then the sheet closes through [onDismiss].
+ * the « go to » entries open their page, then the sheet closes through [onDismiss]. [subtitle] is the line under the
+ * name, [DetailMenuUi.subtitle] unless the page words it from a plural (an artist's albums, a playlist's tracks).
  */
 @Suppress("LongParameterList")
 @Composable
@@ -189,7 +190,8 @@ internal fun DetailMenuSheet(
     onPin: () -> Unit,
     onGoToAlbum: (String) -> Unit,
     onGoToArtist: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    subtitle: String = menu.subtitle
 ) {
     val callbacks = remember(onFavorite, onPin, onGoToAlbum, onGoToArtist, onDismiss) {
         MaigoItemMenuCallbacks(
@@ -200,5 +202,5 @@ internal fun DetailMenuSheet(
             onDismiss = onDismiss
         )
     }
-    MaigoItemMenuSheet(target = menu.target, subtitle = menu.subtitle, artists = menu.artists, callbacks = callbacks)
+    MaigoItemMenuSheet(target = menu.target, subtitle = subtitle, artists = menu.artists, callbacks = callbacks)
 }
