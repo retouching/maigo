@@ -64,6 +64,15 @@ class ServerDaoTest {
     }
 
     @Test
+    fun `firstId reads the id of the oldest server, null without one`() = runTest {
+        assertNull(dao.firstId())
+        dao.insert(entity("late", createdAt = 9L))
+        dao.insert(entity("early", createdAt = 2L))
+
+        assertEquals("early", dao.firstId())
+    }
+
+    @Test
     fun `inserting an existing id fails`() = runTest {
         dao.insert(entity())
         try {

@@ -3,6 +3,7 @@ package party.maigo.music.core.database
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.OutboxDao
 import party.maigo.music.core.database.dao.PageDao
@@ -72,6 +73,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun recentSearchDao(): RecentSearchDao
 
     abstract fun pageDao(): PageDao
+
+    abstract fun favoritesDao(): FavoritesDao
 
     companion object {
         const val FILE_NAME = "maigo.db"

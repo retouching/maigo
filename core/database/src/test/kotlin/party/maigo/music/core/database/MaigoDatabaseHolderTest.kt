@@ -88,10 +88,12 @@ class MaigoDatabaseHolderTest {
         val dao = HolderServerDao(holder)
         dao.insert(entity)
         assertEquals(entity, dao.observeFirst().first())
+        assertEquals(entity.id, dao.firstId())
 
         holder.closeAndDeleteFiles()
 
         assertNull(dao.observeFirst().first())
+        assertNull(dao.firstId())
     }
 
     @Test

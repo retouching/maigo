@@ -13,6 +13,10 @@ interface ServerDao {
     @Query("SELECT * FROM servers ORDER BY created_at ASC, id ASC LIMIT 1")
     fun observeFirst(): Flow<ServerEntity?>
 
+    /** The id of the server [observeFirst] emits, read once; null when none exists. */
+    @Query("SELECT id FROM servers ORDER BY created_at ASC, id ASC LIMIT 1")
+    suspend fun firstId(): String?
+
     /** Fails with a constraint error when [entity]'s id already exists. */
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: ServerEntity)

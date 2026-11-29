@@ -12,7 +12,9 @@ import javax.inject.Singleton
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HolderCatalogDao
+import party.maigo.music.core.database.dao.HolderFavoritesDao
 import party.maigo.music.core.database.dao.HolderHomeDao
 import party.maigo.music.core.database.dao.HolderOutboxDao
 import party.maigo.music.core.database.dao.HolderPageDao
@@ -81,4 +83,8 @@ object TestDatabaseModule {
     @Provides
     @Singleton
     fun providePageDao(holder: MaigoDatabaseHolder): PageDao = HolderPageDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideFavoritesDao(holder: MaigoDatabaseHolder): FavoritesDao = HolderFavoritesDao(holder)
 }

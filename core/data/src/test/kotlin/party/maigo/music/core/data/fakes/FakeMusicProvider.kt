@@ -109,9 +109,15 @@ class FakeMusicProvider(
     val starredCalls: Int get() = starred.get()
     val playlistsCalls: Int get() = playlists.get()
 
+    /** When set, [starred] reads [starredResult] at once (the server's state at the call), then waits for it. */
+    @Volatile
+    var starredGate: CompletableDeferred<Unit>? = null
+
     override suspend fun starred(credentials: ServerCredentials): AppResult<Starred2Dto> {
         starred.incrementAndGet()
-        return starredResult
+        val answer = starredResult
+        starredGate?.await()
+        return answer
     }
 
     override suspend fun playlists(credentials: ServerCredentials): AppResult<List<PlaylistDto>> {
@@ -154,6 +160,10 @@ class FakeMusicProvider(
     val starResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
     val unstarResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
 
+    /** Per-item answers of `star` and `unstar`, by id; an id without an entry uses [starResult] / [unstarResult]. */
+    val starResultsById = mutableMapOf<String, Programmed<Unit>>()
+    val unstarResultsById = mutableMapOf<String, Programmed<Unit>>()
+
     override suspend fun artist(credentials: ServerCredentials, id: String): AppResult<ArtistWithAlbumsDto> {
         callLog += listOf("artist", id)
         return artistResults[id]?.answer() ?: unsupported
@@ -192,11 +202,11 @@ class FakeMusicProvider(
 
     override suspend fun star(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit> {
         callLog += listOf("star", kind, id)
-        return starResult.answer()
+        return (starResultsById[id] ?: starResult).answer()
     }
 
     override suspend fun unstar(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit> {
         callLog += listOf("unstar", kind, id)
-        return unstarResult.answer()
+        return (unstarResultsById[id] ?: unstarResult).answer()
     }
 }

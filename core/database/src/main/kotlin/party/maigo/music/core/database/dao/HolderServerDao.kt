@@ -12,6 +12,8 @@ import party.maigo.music.core.database.observe
 class HolderServerDao(private val holder: MaigoDatabaseHolder) : ServerDao {
     override fun observeFirst(): Flow<ServerEntity?> = holder.observe { it.serverDao().observeFirst() }
 
+    override suspend fun firstId(): String? = holder.database.serverDao().firstId()
+
     override suspend fun insert(entity: ServerEntity) = holder.database.serverDao().insert(entity)
 
     override suspend fun delete(id: String) = holder.database.serverDao().delete(id)

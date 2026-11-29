@@ -17,7 +17,9 @@ import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.PassphraseOpenHelperFactory
 import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HolderCatalogDao
+import party.maigo.music.core.database.dao.HolderFavoritesDao
 import party.maigo.music.core.database.dao.HolderHomeDao
 import party.maigo.music.core.database.dao.HolderOutboxDao
 import party.maigo.music.core.database.dao.HolderPageDao
@@ -38,6 +40,7 @@ import party.maigo.music.core.database.migrations.MIGRATION_1_2
 import party.maigo.music.core.database.migrations.MIGRATION_2_3
 import party.maigo.music.core.database.search.SearchIndexCallback
 
+@Suppress("TooManyFunctions") // the holder, then one provider per DAO
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -97,4 +100,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun providePageDao(holder: MaigoDatabaseHolder): PageDao = HolderPageDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideFavoritesDao(holder: MaigoDatabaseHolder): FavoritesDao = HolderFavoritesDao(holder)
 }
