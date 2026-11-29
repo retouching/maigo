@@ -3,6 +3,7 @@ package party.maigo.music.core.database
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.DetailDao
 import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.OutboxDao
@@ -55,6 +56,7 @@ import party.maigo.music.core.database.entity.TrackGenreEntity
     version = 3,
     exportSchema = true
 )
+@Suppress("TooManyFunctions") // one accessor per DAO
 abstract class MaigoDatabase : RoomDatabase() {
     abstract fun serverDao(): ServerDao
 
@@ -75,6 +77,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun pageDao(): PageDao
 
     abstract fun favoritesDao(): FavoritesDao
+
+    abstract fun detailDao(): DetailDao
 
     companion object {
         const val FILE_NAME = "maigo.db"

@@ -17,8 +17,10 @@ import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.PassphraseOpenHelperFactory
 import party.maigo.music.core.database.dao.CatalogDao
+import party.maigo.music.core.database.dao.DetailDao
 import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HolderCatalogDao
+import party.maigo.music.core.database.dao.HolderDetailDao
 import party.maigo.music.core.database.dao.HolderFavoritesDao
 import party.maigo.music.core.database.dao.HolderHomeDao
 import party.maigo.music.core.database.dao.HolderOutboxDao
@@ -104,4 +106,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideFavoritesDao(holder: MaigoDatabaseHolder): FavoritesDao = HolderFavoritesDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideDetailDao(holder: MaigoDatabaseHolder): DetailDao = HolderDetailDao(holder)
 }

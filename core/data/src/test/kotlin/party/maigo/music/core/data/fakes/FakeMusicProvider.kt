@@ -96,7 +96,14 @@ class FakeMusicProvider(
             ?.build()
             ?.toString()
 
-    override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> = unsupported
+    /** Per-id answers of `getAlbum` and `getPlaylist`; an id without an entry answers "unsupported". */
+    val albumResults = mutableMapOf<String, Programmed<AlbumWithSongsDto>>()
+    val playlistResults = mutableMapOf<String, Programmed<PlaylistWithEntriesDto>>()
+
+    override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> {
+        callLog += listOf("album", id)
+        return albumResults[id]?.answer() ?: unsupported
+    }
 
     /** Programmable favorites and playlists; unset answers "unsupported". */
     var starredResult: AppResult<Starred2Dto> = unsupported
@@ -125,17 +132,25 @@ class FakeMusicProvider(
         return playlistsResult
     }
 
-    override suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto> =
-        unsupported
+    override suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto> {
+        callLog += listOf("playlist", id)
+        return playlistResults[id]?.answer() ?: unsupported
+    }
 
     /** One programmable call: its answer ([result], "unsupported" until set) and an optional [delayMs] first. */
     class Programmed<T>(var result: AppResult<T>) {
         /** Virtual milliseconds the call suspends before it answers. */
         var delayMs: Long = 0
 
+        /** When set, the call reads [result] at once (the server's state at the call), then waits for it. */
+        @Volatile
+        var gate: CompletableDeferred<Unit>? = null
+
         suspend fun answer(): AppResult<T> {
             if (delayMs > 0) delay(delayMs)
-            return result
+            val answer = result
+            gate?.await()
+            return answer
         }
 
         /** Makes the call fail with [error]. */
