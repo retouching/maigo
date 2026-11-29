@@ -4,6 +4,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -18,6 +19,7 @@ import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.data.catalog.CatalogMapper
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.HomeListWrite
@@ -48,6 +50,7 @@ constructor(
     private val servers: ServerRepository,
     private val provider: MusicProvider,
     private val connectivity: ConnectivityMonitor,
+    private val reachability: ServerReachability,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider
 ) : HomeRepository {
@@ -58,6 +61,16 @@ constructor(
      * makes a forced call refresh once more. */
     @Volatile
     private var writes = 0
+
+    /** Number of series of calls that reached the server side (answered or not). Bumped under [lock]. */
+    @Volatile
+    private var runs = 0
+
+    /** The network failure of the last series, null when it answered. Guarded by [lock]. */
+    private var lastNetworkFailure: DomainError? = null
+
+    /** The network generation when the series behind [lastNetworkFailure] started. Guarded by [lock]. */
+    private var failureGeneration = 0L
 
     /**
      * One invalidation per committed write on a table the home reads triggers one transactional [HomeDao.snapshot],
@@ -109,23 +122,44 @@ constructor(
      */
     override suspend fun refresh(serverId: String, force: Boolean): AppResult<Unit> {
         val writesAtEntry = writes
+        val runsAtEntry = runs
+        val generationAtEntry = connectivity.generation()
         return lock.withLock {
-            val alreadyRefreshed = if (force) writes != writesAtEntry else !isStale(serverId)
+            val networkFailure = lastNetworkFailure
+            val alreadyRefreshed = if (force) {
+                writes != writesAtEntry
+            } else {
+                // An unreachable server is asked again even with a fresh cache: only a call can clear the banner.
+                !isStale(serverId) && !reachability.unreachable.value
+            }
+            // A series that failed to reach the server while this call waited: asking again would only wait for
+            // another timeout, so the waiter shares its failure, unless the network went away and came back since
+            // the series started: that failure is out of date.
+            val sharedFailure = networkFailure?.takeIf { runs != runsAtEntry && failureGeneration == generationAtEntry }
             when {
+                sharedFailure != null -> AppResult.Failure(sharedFailure)
                 alreadyRefreshed -> AppResult.Success(Unit)
                 !connectivity.isOnline() -> AppResult.Failure(DomainError.NetworkUnavailable)
-                else -> fetchAndWrite(serverId).also { if (it is AppResult.Success) writes++ }
+                else -> fetchAndWrite(serverId).also {
+                    runs++
+                    if (it is AppResult.Success) writes++
+                }
             }
         }
     }
 
     private suspend fun fetchAndWrite(serverId: String): AppResult<Unit> = withContext(dispatchers.io) {
+        lastNetworkFailure = null
+        failureGeneration = connectivity.generation()
         when (val credentials = servers.credentials(serverId)) {
             is AppResult.Failure -> credentials
             is AppResult.Success -> fetchAll(credentials.value).let { fetched ->
                 when (fetched) {
                     is AppResult.Failure -> fetched
-                    is AppResult.Success -> write(serverId, fetched.value)
+                    is AppResult.Success -> {
+                        reachability.reportSuccess()
+                        write(serverId, fetched.value)
+                    }
                 }
             }
         }
@@ -146,9 +180,15 @@ constructor(
         val listResults = lists.map { (list, call) -> list to call.await() }
         val starredResult = starred.await()
         val playlistsResult = playlists.await()
-        val firstError = (listResults.map { it.second } + starredResult + playlistsResult)
-            .filterIsInstance<AppResult.Failure>().firstOrNull()
-        if (firstError != null) return@coroutineScope firstError
+        // A refresh cancelled by a sign-out or a server switch must not mark the next server.
+        ensureActive()
+        val failures = (listResults.map { it.second } + starredResult + playlistsResult)
+            .filterIsInstance<AppResult.Failure>()
+        // Any network failure tells the server does not answer, whatever the other calls said.
+        val networkFailure = failures.firstOrNull { ServerReachability.isNetworkFailure(it.error) }
+        lastNetworkFailure = networkFailure?.error
+        if (networkFailure != null) reachability.reportFailure(networkFailure.error)
+        if (failures.isNotEmpty()) return@coroutineScope failures.first()
         AppResult.Success(
             Fetched(
                 lists = listResults.associate { (list, result) -> list to (result as AppResult.Success).value },

@@ -176,8 +176,20 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `server unreachable empty shows its text with a retry that sends the action`() {
+        show(state(HomeUiContent.ServerUnreachableEmpty))
+
+        composeRule.onNodeWithText("Server unreachable").assertIsDisplayed()
+        composeRule.onNodeWithText("The server is not responding and nothing is saved on this device yet.")
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Retry").performClick()
+
+        assertEquals(listOf<HomeAction>(HomeAction.Retry), actions)
+    }
+
+    @Test
     fun `offline empty shows its text with a retry that sends the action`() {
-        show(state(HomeUiContent.OfflineEmpty))
+        show(state(HomeUiContent.NoConnectionEmpty))
 
         composeRule.onNodeWithText("No connection").assertIsDisplayed()
         composeRule.onNodeWithText("Nothing is saved on the device yet.").assertIsDisplayed()

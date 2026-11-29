@@ -46,8 +46,10 @@ fun MaigoApp(
         ) {
             MaigoConnectivityBanner(
                 state = connectivity,
-                offlineText = stringResource(R.string.connectivity_offline),
-                backOnlineText = stringResource(R.string.connectivity_back_online)
+                noConnectionText = stringResource(R.string.connectivity_offline),
+                serverUnreachableText = stringResource(R.string.connectivity_server_unreachable),
+                backOnlineText = stringResource(R.string.connectivity_back_online),
+                serverBackOnlineText = stringResource(R.string.connectivity_server_back_online)
             )
             navigation(state is StartupState.Ready)
         }

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
@@ -307,7 +308,13 @@ class MaigoHomeComponentsTest {
     fun `banner shows nothing when hidden`() {
         composeRule.setContent {
             MaigoTheme {
-                MaigoConnectivityBanner(MaigoConnectivityState.Hidden, "Hors connexion", "Connexion rétablie")
+                MaigoConnectivityBanner(
+                    MaigoConnectivityState.Hidden,
+                    "Hors connexion",
+                    "Serveur injoignable",
+                    "Connexion rétablie",
+                    "Serveur de nouveau joignable"
+                )
             }
         }
 
@@ -317,10 +324,17 @@ class MaigoHomeComponentsTest {
 
     @Test
     fun `banner shows the offline then the back online state`() {
-        var state by mutableStateOf(MaigoConnectivityState.Offline)
+        var state by mutableStateOf(MaigoConnectivityState.NoConnection)
         composeRule.setContent {
             MaigoTheme {
-                MaigoConnectivityBanner(state, "Hors connexion", "Connexion rétablie", Modifier.testTag("b"))
+                MaigoConnectivityBanner(
+                    state,
+                    "Hors connexion",
+                    "Serveur injoignable",
+                    "Connexion rétablie",
+                    "Serveur de nouveau joignable",
+                    Modifier.testTag("b")
+                )
             }
         }
 
@@ -339,15 +353,49 @@ class MaigoHomeComponentsTest {
 
     @Test
     fun `banner paints surfaceHigh offline and successSurface back online`() {
-        var state by mutableStateOf(MaigoConnectivityState.Offline)
+        var state by mutableStateOf(MaigoConnectivityState.NoConnection)
         composeRule.setContent {
-            MaigoTheme { MaigoConnectivityBanner(state, "off", "on", Modifier.testTag("b")) }
+            MaigoTheme { MaigoConnectivityBanner(state, "off", "srv", "on", "srv on", Modifier.testTag("b")) }
         }
 
         assertEquals(colors.surfaceHigh, edgePixel("b"))
         state = MaigoConnectivityState.BackOnline
         composeRule.waitForIdle()
         assertEquals(colors.successSurface, edgePixel("b"))
+    }
+
+    @Test
+    fun `banner shows each state with its own text and keeps the strip height`() {
+        var state by mutableStateOf(MaigoConnectivityState.ServerUnreachable)
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoConnectivityBanner(state, "no net", "no srv", "net back", "srv back", Modifier.testTag("b"))
+            }
+        }
+        composeRule.onNodeWithText("no srv").assertIsDisplayed()
+        composeRule.onNodeWithTag("b").assertHeightIsEqualTo(26.dp)
+        composeRule.waitForIdle()
+        assertEquals(colors.surfaceHigh, edgePixel("b"))
+
+        state = MaigoConnectivityState.NoConnection
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("no net").assertIsDisplayed()
+        composeRule.onNodeWithText("no srv").assertDoesNotExist()
+
+        state = MaigoConnectivityState.ServerBackOnline
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("srv back").assertIsDisplayed()
+        assertEquals(colors.successSurface, edgePixel("b"))
+
+        state = MaigoConnectivityState.BackOnline
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("net back").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the server off icon is a 24dp stroked vector`() {
+        assertEquals(24f, MaigoIcons.ServerOff.defaultWidth.value)
+        assertEquals(24f, MaigoIcons.ServerOff.defaultHeight.value)
     }
 
     private fun edgePixel(tag: String): Color {

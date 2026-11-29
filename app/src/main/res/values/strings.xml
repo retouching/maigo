@@ -20,5 +20,7 @@
     <string name="startup_reset_cancel">Cancel</string>
 
     <string name="connectivity_offline">Offline</string>
+    <string name="connectivity_server_unreachable">Server unreachable</string>
+    <string name="connectivity_server_back_online">Server reachable again</string>
     <string name="connectivity_back_online">Back online</string>
 </resources>

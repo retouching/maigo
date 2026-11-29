@@ -150,7 +150,17 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
             when (val content = state.content) {
                 HomeUiContent.Loading -> loadingItems()
                 is HomeUiContent.Loaded -> loadedItems(content)
-                HomeUiContent.OfflineEmpty -> item(key = "offline", contentType = TYPE_EMPTY) {
+                HomeUiContent.ServerUnreachableEmpty -> item(key = "server-unreachable", contentType = TYPE_EMPTY) {
+                    MaigoEmptyState(
+                        icon = MaigoIcons.ServerOff,
+                        title = stringResource(R.string.home_server_unreachable_title),
+                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
+                        body = stringResource(R.string.home_server_unreachable_body),
+                        actionLabel = stringResource(R.string.home_retry),
+                        onAction = { onAction(HomeAction.Retry) }
+                    )
+                }
+                HomeUiContent.NoConnectionEmpty -> item(key = "offline", contentType = TYPE_EMPTY) {
                     MaigoEmptyState(
                         icon = MaigoIcons.WifiOff,
                         title = stringResource(R.string.home_offline_title),

@@ -36,6 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
@@ -65,6 +66,7 @@ class DefaultServerRepositoryTest {
     private val secrets = FakeSecretStore()
     private val provider = FakeMusicProvider()
     private val connectivity = FakeConnectivityMonitor()
+    private val reachability = ServerReachability()
     private val clock = FakeClock(1_234L)
     private val logger = RecordingLogger()
     private val origins = KnownServerOrigins()
@@ -95,7 +97,8 @@ class DefaultServerRepositoryTest {
     fun tearDown() = database.close()
 
     private fun repository(dao: ServerDao = database.serverDao()) = DefaultServerRepository(
-        dao, secrets, provider, connectivity, clock, dispatchers, logger, origins, coverUrlsProvider, coverCacheProvider
+        dao, secrets, provider, connectivity, reachability, clock, dispatchers, logger, origins, coverUrlsProvider,
+        coverCacheProvider
     )
 
     private suspend fun validated(repo: DefaultServerRepository, raw: String = url): ValidatedServer =
@@ -104,6 +107,27 @@ class DefaultServerRepositoryTest {
     private fun assertNoSecretInLogs() {
         val text = logger.entries.joinToString("\n") { "${it.message} ${it.throwable?.message.orEmpty()}" }
         listOf("secret-host", user, pass).forEach { assertFalse("log leaks $it", text.contains(it)) }
+    }
+
+    @Test
+    fun `adding a server starts with a server that is not unreachable`() = runTest {
+        val repo = repository()
+        reachability.reportFailure(DomainError.Unreachable)
+
+        repo.addServer(validated(repo), "Home")
+
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `signing out forgets that the server was unreachable`() = runTest {
+        val repo = repository()
+        val server = (repo.addServer(validated(repo), "Home") as AppResult.Success).value
+        reachability.reportFailure(DomainError.Unreachable)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        assertFalse(reachability.unreachable.value)
     }
 
     @Test
@@ -180,6 +204,7 @@ class DefaultServerRepositoryTest {
                 secrets,
                 provider,
                 spyConnectivity,
+                reachability,
                 clock,
                 io,
                 logger,
@@ -335,6 +360,7 @@ class DefaultServerRepositoryTest {
             throwing,
             provider,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -393,6 +419,7 @@ class DefaultServerRepositoryTest {
             cancellingStore,
             provider,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -443,6 +470,7 @@ class DefaultServerRepositoryTest {
             writeThenFail,
             provider,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -472,6 +500,7 @@ class DefaultServerRepositoryTest {
             secrets,
             spy,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -548,6 +577,7 @@ class DefaultServerRepositoryTest {
             gated,
             provider,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -634,6 +664,7 @@ class DefaultServerRepositoryTest {
             recording,
             provider,
             connectivity,
+            reachability,
             clock,
             dispatchers,
             logger,
@@ -655,7 +686,7 @@ class DefaultServerRepositoryTest {
             override suspend fun delete(id: String) = throw SQLiteFullException("full")
         }
         val repo = DefaultServerRepository(
-            dao, secrets, provider, connectivity, clock, dispatchers, logger, origins,
+            dao, secrets, provider, connectivity, reachability, clock, dispatchers, logger, origins,
             coverUrlsProvider, coverCacheProvider
         )
         val server = added(repo)
@@ -674,6 +705,7 @@ class DefaultServerRepositoryTest {
         store,
         provider,
         connectivity,
+        reachability,
         clock,
         dispatchers,
         logger,
@@ -733,7 +765,7 @@ class DefaultServerRepositoryTest {
             }
         }
         val repo = DefaultServerRepository(
-            database.serverDao(), racing, provider, connectivity, clock,
+            database.serverDao(), racing, provider, connectivity, reachability, clock,
             TestDispatcherProvider(Dispatchers.Default), logger, origins, coverUrlsProvider, coverCacheProvider
         )
         val first = added(repo)

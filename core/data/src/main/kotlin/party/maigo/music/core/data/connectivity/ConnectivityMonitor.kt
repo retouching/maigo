@@ -11,4 +11,7 @@ interface ConnectivityMonitor {
      * on a LAN or VPN without Internet is still tried.
      */
     fun isOnline(): Boolean
+
+    /** Changes each time the network gains or loses Internet: a failure seen before a change is no longer current. */
+    fun generation(): Long = 0L
 }

@@ -4,6 +4,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class AndroidConnectivityMonitor @Inject constructor(manager: ConnectivityManage
 
     private val validated = MutableStateFlow(false)
     private val hasInternet = MutableStateFlow(false)
+    private val generationCounter = AtomicLong()
 
     override val online: StateFlow<Boolean> = validated.asStateFlow()
 
@@ -48,6 +50,8 @@ class AndroidConnectivityMonitor @Inject constructor(manager: ConnectivityManage
     }
 
     override fun isOnline(): Boolean = hasInternet.value
+
+    override fun generation(): Long = generationCounter.get()
 
     /**
      * Runs after the registration: the callbacks' replay wins over the seed (`putIfAbsent`, and the
@@ -76,6 +80,7 @@ class AndroidConnectivityMonitor @Inject constructor(manager: ConnectivityManage
         val behindVpn = default?.isVpn() == true
         val nowValidated = default.isValidated() && (!behindVpn || underlying.any { it.isValidated() })
         val nowInternet = default.hasInternet() && (!behindVpn || underlying.any { it.hasInternet() })
+        if (nowInternet != hasInternet.value) generationCounter.incrementAndGet()
         // Validated implies INTERNET: write in the order that keeps it true for unlocked readers.
         if (nowInternet) {
             hasInternet.value = true

@@ -26,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeMusicProvider
 import party.maigo.music.core.data.server.ServerRepository
@@ -52,10 +53,12 @@ import party.maigo.music.core.testing.TestDispatcherProvider
 class DefaultHomeRepositoryTest {
     private val provider = FakeMusicProvider()
     private val connectivity = FakeConnectivityMonitor()
+    private val reachability = ServerReachability()
     private val clock = FakeClock(1_000_000L)
     private val dispatchers = TestDispatcherProvider(UnconfinedTestDispatcher())
     private val credentials = ServerCredentials("https://host.example", "user", "pass")
     private val credentialsCalls = AtomicInteger()
+    private var onSecondSeries: () -> Unit = {}
     private var credentialsResult: AppResult<ServerCredentials> = AppResult.Success(credentials)
     private lateinit var database: MaigoDatabase
     private lateinit var repository: DefaultHomeRepository
@@ -64,7 +67,7 @@ class DefaultHomeRepositoryTest {
         override fun observeCurrentServer() = throw UnsupportedOperationException()
 
         override suspend fun credentials(serverId: String): AppResult<ServerCredentials> {
-            credentialsCalls.incrementAndGet()
+            if (credentialsCalls.incrementAndGet() == 2) onSecondSeries()
             return credentialsResult
         }
 
@@ -85,7 +88,15 @@ class DefaultHomeRepositoryTest {
             .allowMainThreadQueries()
             .build()
         database.serverDao().insert(ServerEntity("s", "OPEN_SUBSONIC", "s", "navidrome", "0.58.0", "1.16.1", true, 1L))
-        repository = DefaultHomeRepository(database.homeDao(), servers, provider, connectivity, clock, dispatchers)
+        repository = DefaultHomeRepository(
+            database.homeDao(),
+            servers,
+            provider,
+            connectivity,
+            reachability,
+            clock,
+            dispatchers
+        )
         provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 3))
         provider.albumLists[AlbumListType.Frequent] = AppResult.Success(albums("f", 2))
         provider.albumLists[AlbumListType.Newest] = AppResult.Success(albums("n", 2))
@@ -376,13 +387,89 @@ class DefaultHomeRepositoryTest {
     fun `a waiting refresh retries when the first one failed`() = runTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.ServerError(500))
         val (first, second) = parkedPair(force = false)
+        gate.complete(Unit)
+        assertEquals(AppResult.Failure(DomainError.ServerError(500)), first.await())
+        assertEquals(AppResult.Failure(DomainError.ServerError(500)), second.await())
+        assertEquals(2, credentialsCalls.get())
+        assertEquals(6, provider.albumListRequests.size)
+    }
+
+    @Test
+    fun `a waiting refresh does not repeat a call that failed on the network`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Unreachable)
+        val (first, second) = parkedPair(force = false)
+        gate.complete(Unit)
+        assertEquals(AppResult.Failure(DomainError.Unreachable), first.await())
+        assertEquals(AppResult.Failure(DomainError.Unreachable), second.await())
+        assertEquals(1, credentialsCalls.get())
+        assertEquals(3, provider.albumListRequests.size)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a forced refresh that waited for a network failure does not repeat the calls`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        val (first, second) = parkedPair(force = true)
         gate.complete(Unit)
         assertEquals(AppResult.Failure(DomainError.Timeout), first.await())
         assertEquals(AppResult.Failure(DomainError.Timeout), second.await())
+        assertEquals(1, credentialsCalls.get())
+    }
+
+    @Test
+    fun `a waiter calls the server again when the network came back while the failed series ran`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        val first = parked(force = true)
+        awaitCredentials(1)
+        awaitRequests(3)
+        connectivity.setOnline(false)
+        connectivity.setOnline(true)
+        val second = parked(force = true)
+        settle()
+        onSecondSeries = { provider.albumLists[AlbumListType.Frequent] = AppResult.Success(albums("f", 2)) }
+        gate.complete(Unit)
+        assertEquals(AppResult.Failure(DomainError.Timeout), first.await())
+        assertEquals(AppResult.Success(Unit), second.await())
         assertEquals(2, credentialsCalls.get())
-        assertEquals(6, provider.albumListRequests.size)
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `an answer that comes after the refresh was cancelled does not mark the next server`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        provider.albumListGate = gate
+        provider.albumListIgnoresCancellation = true
+        provider.albumLists[AlbumListType.Recent] = AppResult.Failure(DomainError.Unreachable)
+        val refresh = parked(force = true)
+        awaitCredentials(1)
+        awaitRequests(3)
+        refresh.cancel()
+        gate.complete(Unit)
+        refresh.join()
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a network failure on a later call is reported even when an earlier call fails otherwise`() = runTest {
+        provider.albumLists[AlbumListType.Recent] = AppResult.Failure(DomainError.Unauthorized)
+        provider.playlistsResult = AppResult.Failure(DomainError.Unreachable)
+        assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a refresh that times out reports the server unreachable`() = runTest {
+        provider.starredResult = AppResult.Failure(DomainError.Timeout)
+        repository.refresh("s", force = false)
+        assertTrue(reachability.unreachable.value)
     }
 
     @Test
@@ -413,6 +500,65 @@ class DefaultHomeRepositoryTest {
         connectivity.setOnline(false)
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         assertEquals(before, calls())
+    }
+
+    @Test
+    fun `a refresh that reaches the server clears the unreachable state`() = runTest {
+        reachability.reportFailure(DomainError.Unreachable)
+        repository.refresh("s", force = true)
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a refresh that fails on the network reports the server unreachable`() = runTest {
+        provider.albumLists[AlbumListType.Newest] = AppResult.Failure(DomainError.Unreachable)
+        repository.refresh("s", force = false)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a failure about the network on any call is enough`() = runTest {
+        provider.playlistsResult = AppResult.Failure(DomainError.NetworkUnavailable)
+        repository.refresh("s", force = false)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `an unauthorized refresh does not touch the unreachable state`() = runTest {
+        provider.starredResult = AppResult.Failure(DomainError.Unauthorized)
+        repository.refresh("s", force = false)
+        assertFalse(reachability.unreachable.value)
+        reachability.reportFailure(DomainError.Unreachable)
+        repository.refresh("s", force = true)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `forbidden and server errors keep an unreachable server unreachable`() = runTest {
+        reachability.reportFailure(DomainError.Unreachable)
+        provider.starredResult = AppResult.Failure(DomainError.Forbidden)
+        repository.refresh("s", force = true)
+        assertTrue(reachability.unreachable.value)
+        provider.starredResult = AppResult.Failure(DomainError.ServerError(500))
+        repository.refresh("s", force = true)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a refresh without call because of the missing network does not report anything`() = runTest {
+        connectivity.setOnline(false)
+        repository.refresh("s", force = true)
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `a silent refresh with a fresh cache still calls the server while it is unreachable`() = runTest {
+        repository.refresh("s", force = false)
+        reachability.reportFailure(DomainError.Unreachable)
+        val before = calls()
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        assertTrue(calls() > before)
+        assertFalse(reachability.unreachable.value)
     }
 
     private companion object {

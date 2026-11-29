@@ -13,6 +13,7 @@ Before executing any plan or running E2E verification:
 - **Tier 1 — Unit (`src/test/`, pure JVM)**: JUnit 5 + `kotlinx-coroutines-test` + Turbine + `:core:testing` fakes (`FakeClock`, `TestDispatcherExtension`, `RecordingLogger`, `FakeSecretStore`). `FakeMusicProvider` lives in `:core:data`'s test sources (`core/data/src/test/.../fakes`), not in `:core:testing`.
 - **Tier 2 — Integration (`src/test/`, JVM + Robolectric / MockWebServer)**: Room in-memory DAOs/FTS/migrations, OkHttp `MockWebServer` OpenSubsonic parsing & secret redaction, offline-first repositories, and **Konsist** architecture/layout tests.
 - **Tier 3 — UI / E2E (`src/androidTest/`, AVD/Device)**: Compose UI Test + Hilt + local `MockWebServer`.
+- The androidTest `TestConnectivityModule` fakes only `ConnectivityMonitor`; the real `ServerReachability` and `ConnectivityStatus` are used, so a journey whose server call fails on the network shows the offline banner (none asserts the banner today).
 
 ## Instrumented Test Setup
 - Convention plugins add `androidx.test:runner` and `androidx.test.ext:junit` to every Android module's `androidTestImplementation`; `maigo.android.compose` adds `ui-test-junit4` (plus `ui-test-manifest` in debug). Never drop them: without the runner, every test APK crashes at startup.

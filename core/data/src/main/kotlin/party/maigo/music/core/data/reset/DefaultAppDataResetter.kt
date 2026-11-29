@@ -8,6 +8,7 @@ import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.model.DomainError
@@ -30,12 +31,14 @@ constructor(
     private val logger: AppLogger,
     private val origins: KnownServerOrigins,
     private val coverCache: CoverCacheCleaner,
-    private val coverUrls: CoverArtUrls
+    private val coverUrls: CoverArtUrls,
+    private val reachability: ServerReachability
 ) : AppDataResetter {
     override suspend fun reset(): AppResult<Unit> = withContext(dispatchers.io + NonCancellable) {
         try {
             // No saved server survives a reset, even a partial one: the full User-Agent stops at once.
             origins.clearSaved()
+            reachability.clear()
             // Cached credentials go first too: they must not sign URLs even if a later step fails.
             coverUrls.clear()
             if (holder.closeAndDeleteFiles()) {
@@ -60,6 +63,9 @@ constructor(
             // The exception type only: storage messages can carry paths.
             logger.error(TAG, "Cannot reset the app data (${e::class.java.simpleName})")
             AppResult.Failure(DomainError.StorageError)
+        } finally {
+            // Whatever the outcome: a call still in flight may have reported on the old server meanwhile.
+            reachability.clear()
         }
     }
 

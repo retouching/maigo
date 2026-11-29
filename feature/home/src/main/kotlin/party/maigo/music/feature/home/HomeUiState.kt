@@ -54,9 +54,13 @@ sealed interface HomeUiContent {
         val newest: ImmutableList<HomeAlbumUi>
     ) : HomeUiContent
 
-    /** Empty cache and the refresh failed: nothing was ever saved on the device. */
+    /** Empty cache and the device has no connection: nothing was ever saved on the device. */
     @Immutable
-    data object OfflineEmpty : HomeUiContent
+    data object NoConnectionEmpty : HomeUiContent
+
+    /** Empty cache and the server does not answer: nothing was ever saved on the device. */
+    @Immutable
+    data object ServerUnreachableEmpty : HomeUiContent
 
     /** Empty cache and the refresh failed for a reason that is neither the network nor rejected credentials. */
     @Immutable

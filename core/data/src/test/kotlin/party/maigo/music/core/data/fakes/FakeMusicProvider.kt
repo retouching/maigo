@@ -3,6 +3,8 @@ package party.maigo.music.core.data.fakes
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.model.DomainError
@@ -61,6 +63,9 @@ class FakeMusicProvider(
     @Volatile
     var albumListGate: CompletableDeferred<Unit>? = null
 
+    /** When true, the album list calls wait for the gate even if their caller is cancelled (a call already sent). */
+    var albumListIgnoresCancellation = false
+
     val albumListRequests: MutableList<Triple<AlbumListType, Int, Int>> = CopyOnWriteArrayList()
 
     override suspend fun albumList(
@@ -70,7 +75,9 @@ class FakeMusicProvider(
         offset: Int
     ): AppResult<List<AlbumDto>> {
         albumListRequests += Triple(type, size, offset)
-        albumListGate?.await()
+        albumListGate?.let { gate ->
+            if (albumListIgnoresCancellation) withContext(NonCancellable) { gate.await() } else gate.await()
+        }
         return albumLists[type] ?: unsupported
     }
 

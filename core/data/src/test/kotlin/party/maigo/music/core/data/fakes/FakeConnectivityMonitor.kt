@@ -11,7 +11,12 @@ class FakeConnectivityMonitor(initial: Boolean = true) : ConnectivityMonitor {
 
     override fun isOnline(): Boolean = state.value
 
+    private var generation = 0L
+
+    override fun generation(): Long = generation
+
     fun setOnline(value: Boolean) {
+        if (state.value != value) generation++
         state.value = value
     }
 }

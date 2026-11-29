@@ -38,6 +38,7 @@ Every point below is something the owner corrected at least once. Read this file
 ## Network
 
 - User-Agent: `maigo/<versionName>+<versionCode> (Android <release>; API <sdk>; <buildType>) okhttp/<version>` toward saved or validating server origins, a short `maigo/<major.minor> (Android)` elsewhere. The last token names the real HTTP stack and changes if a request does not go through OkHttp.
+- Known limitation, accepted for now: the « Offline » banner follows Android's `VALIDATED` capability, which depends on Android reaching Google's check server. When that is blocked (filtering DNS, Pi-hole; seen only on the owner's Windows AVD so far) the banner wrongly shows « Offline » while the server answers. No external probe site is contacted to work around it.
 - Redirects are followed only from `http://` to `https://` on the same host and path, once. Any other redirect is refused.
 
 ## Workflow

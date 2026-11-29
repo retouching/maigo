@@ -23,6 +23,7 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.common.flatMap
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.reset.CoverCacheCleaner
 import party.maigo.music.core.database.dao.ServerDao
@@ -43,6 +44,7 @@ constructor(
     private val secretStore: SecretStore,
     private val provider: MusicProvider,
     private val connectivity: ConnectivityMonitor,
+    private val reachability: ServerReachability,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider,
     private val logger: AppLogger,
@@ -145,11 +147,16 @@ constructor(
             openSubsonic = info.openSubsonic
         )
         val stored = withContext(dispatchers.io) { store(server, validated.credentials) }
-        if (stored is AppResult.Success) refreshSavedOrigins()
+        if (stored is AppResult.Success) {
+            reachability.clear()
+            refreshSavedOrigins()
+        }
         return stored
     }
 
-    override suspend fun signOut(serverId: String): AppResult<Unit> = eraser.erase(serverId)
+    override suspend fun signOut(serverId: String): AppResult<Unit> = eraser.erase(serverId).also {
+        if (it is AppResult.Success) reachability.clear()
+    }
 
     private suspend fun store(server: Server, credentials: ServerCredentials): AppResult<Server> {
         val key = credentialsKey(server.id)

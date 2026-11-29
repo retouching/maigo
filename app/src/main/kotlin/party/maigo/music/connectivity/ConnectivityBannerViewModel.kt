@@ -11,17 +11,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import party.maigo.music.core.common.DispatcherProvider
-import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.connectivity.ConnectivityState
+import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.designsystem.component.MaigoConnectivityState
 
 /**
- * State of the connectivity banner, from `ConnectivityMonitor.online`. It starts `Hidden` online and `Offline`
- * offline. Losing the network shows `Offline`; regaining it shows `BackOnline` for [BACK_ONLINE_MILLIS], then
- * `Hidden`. `BackOnline` only follows an `Offline` that was shown, and a new loss during it goes back to `Offline`.
+ * State of the connectivity banner, from `ConnectivityStatus.state`. It starts `Hidden` online, else on the grey state
+ * of the connection. A grey state (`NoConnection`, `ServerUnreachable`) switches directly to the other one. Coming
+ * back online shows the green step that names the state that ended (`BackOnline` or `ServerBackOnline`) for
+ * [BACK_ONLINE_MILLIS], then `Hidden`; the green step only follows a grey state that was shown, and a new grey state
+ * during it replaces it.
  */
 @HiltViewModel
 class ConnectivityBannerViewModel @Inject constructor(
-    private val connectivity: ConnectivityMonitor,
+    private val status: ConnectivityStatus,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(initial())
@@ -31,24 +34,40 @@ class ConnectivityBannerViewModel @Inject constructor(
 
     init {
         viewModelScope.launch(dispatchers.mainImmediate) {
-            connectivity.online.collect { online -> onOnline(online) }
+            status.state.collect { connection -> onState(connection) }
         }
     }
 
-    private fun initial() =
-        if (connectivity.online.value) MaigoConnectivityState.Hidden else MaigoConnectivityState.Offline
+    private fun initial() = when (status.current()) {
+        ConnectivityState.Online -> MaigoConnectivityState.Hidden
+        ConnectivityState.NoConnection -> MaigoConnectivityState.NoConnection
+        ConnectivityState.ServerUnreachable -> MaigoConnectivityState.ServerUnreachable
+    }
 
-    private fun onOnline(online: Boolean) {
-        if (!online) {
-            hideJob?.cancel()
-            mutableState.value = MaigoConnectivityState.Offline
-        } else if (mutableState.value == MaigoConnectivityState.Offline) {
-            mutableState.value = MaigoConnectivityState.BackOnline
-            hideJob = viewModelScope.launch(dispatchers.main) {
-                delay(BACK_ONLINE_MILLIS)
-                mutableState.value = MaigoConnectivityState.Hidden
-                hideJob = null
+    private fun onState(connection: ConnectivityState) {
+        when (connection) {
+            ConnectivityState.NoConnection -> show(MaigoConnectivityState.NoConnection)
+            ConnectivityState.ServerUnreachable -> show(MaigoConnectivityState.ServerUnreachable)
+            ConnectivityState.Online -> when (mutableState.value) {
+                MaigoConnectivityState.NoConnection -> backOnline(MaigoConnectivityState.BackOnline)
+                MaigoConnectivityState.ServerUnreachable -> backOnline(MaigoConnectivityState.ServerBackOnline)
+                else -> Unit
             }
+        }
+    }
+
+    /** A grey state replaces whatever shows, green step included, without any green step in between. */
+    private fun show(state: MaigoConnectivityState) {
+        hideJob?.cancel()
+        mutableState.value = state
+    }
+
+    private fun backOnline(state: MaigoConnectivityState) {
+        mutableState.value = state
+        hideJob = viewModelScope.launch(dispatchers.main) {
+            delay(BACK_ONLINE_MILLIS)
+            mutableState.value = MaigoConnectivityState.Hidden
+            hideJob = null
         }
     }
 

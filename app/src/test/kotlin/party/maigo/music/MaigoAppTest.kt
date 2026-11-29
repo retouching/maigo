@@ -47,8 +47,21 @@ class MaigoAppTest {
     }
 
     @Test
+    fun `the server unreachable banner shows its own text`() {
+        show(StartupState.NeedsServer, MaigoConnectivityState.ServerUnreachable)
+        composeRule.onNodeWithText("Server unreachable").assertIsDisplayed()
+        composeRule.onNodeWithText("Offline").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the server reachable again banner shows its own text`() {
+        show(StartupState.NeedsServer, MaigoConnectivityState.ServerBackOnline)
+        composeRule.onNodeWithText("Server reachable again").assertIsDisplayed()
+    }
+
+    @Test
     fun `offline banner sits above the navigation when a server exists`() {
-        show(StartupState.NeedsServer, MaigoConnectivityState.Offline)
+        show(StartupState.NeedsServer, MaigoConnectivityState.NoConnection)
         composeRule.onNodeWithText("Offline").assertIsDisplayed()
         val banner = composeRule.onNodeWithText("Offline").getUnclippedBoundsInRoot()
         val nav = composeRule.onNodeWithTag("nav").getUnclippedBoundsInRoot()
@@ -71,19 +84,19 @@ class MaigoAppTest {
     @Test
     @Config(qualifiers = "fr")
     fun `french banner texts`() {
-        show(StartupState.NeedsServer, MaigoConnectivityState.Offline)
+        show(StartupState.NeedsServer, MaigoConnectivityState.NoConnection)
         composeRule.onNodeWithText("Hors connexion").assertIsDisplayed()
     }
 
     @Test
     fun `the startup loader has no banner`() {
-        show(StartupState.Loading, MaigoConnectivityState.Offline)
+        show(StartupState.Loading, MaigoConnectivityState.NoConnection)
         composeRule.onNodeWithText("Offline").assertDoesNotExist()
     }
 
     @Test
     fun `the status bar inset is applied once, above the banner, shown or hidden`() {
-        var banner by mutableStateOf(MaigoConnectivityState.Offline)
+        var banner by mutableStateOf(MaigoConnectivityState.NoConnection)
         composeRule.setContent {
             MaigoTheme {
                 MaigoApp(

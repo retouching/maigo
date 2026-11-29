@@ -32,7 +32,8 @@ import kotlinx.coroutines.withContext
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DispatcherProvider
-import party.maigo.music.core.data.connectivity.ConnectivityMonitor
+import party.maigo.music.core.data.connectivity.ConnectivityState
+import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.data.home.HomeRepository
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ServerState
@@ -43,7 +44,8 @@ private const val MORNING_START_HOUR = 5
 private const val EVENING_START_HOUR = 18
 
 /** The errors that mean « no connection »: nothing else may claim it. */
-private val NETWORK_ERRORS = setOf<DomainError?>(DomainError.NetworkUnavailable, DomainError.Unreachable)
+private val NETWORK_ERRORS =
+    setOf<DomainError?>(DomainError.NetworkUnavailable, DomainError.Unreachable, DomainError.Timeout)
 
 /** How a refresh ended. */
 private sealed interface Outcome {
@@ -99,7 +101,7 @@ private class Cached(val isEmptyCache: Boolean, val loaded: HomeUiContent.Loaded
 class HomeViewModel @Inject constructor(
     private val servers: ServerRepository,
     private val home: HomeRepository,
-    private val connectivity: ConnectivityMonitor,
+    private val connectivity: ConnectivityStatus,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider
 ) : ViewModel() {
@@ -144,9 +146,9 @@ class HomeViewModel @Inject constructor(
         username,
         cached,
         session,
-        connectivity.online
-    ) { greeting, name, cached, session, online ->
-        val content = contentOf(cached, session)
+        connectivity.state
+    ) { greeting, name, cached, session, connection ->
+        val content = contentOf(cached, session, connection)
         HomeUiState(
             greeting = greeting,
             username = name,
@@ -155,7 +157,7 @@ class HomeViewModel @Inject constructor(
             showRefreshError = content is HomeUiContent.Loaded &&
                 session.failedOnline &&
                 !session.dismissed &&
-                online
+                connection == ConnectivityState.Online
         )
     }.stateIn(
         viewModelScope,
@@ -240,7 +242,7 @@ class HomeViewModel @Inject constructor(
                     }
             }
         } finally {
-            val online = connectivity.online.value
+            val online = connectivity.current() == ConnectivityState.Online
             session.update { it.finished(outcome, pulled, online) }
         }
     }
@@ -270,11 +272,18 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    private fun contentOf(cached: Cached?, session: Session): HomeUiContent = when {
+    private fun contentOf(cached: Cached?, session: Session, connection: ConnectivityState): HomeUiContent = when {
         cached == null -> HomeUiContent.Loading
         !cached.isEmptyCache -> if (cached.loaded.isEmpty()) HomeUiContent.EmptyLibrary else cached.loaded
         session.active > 0 -> HomeUiContent.Loading
-        session.failure in NETWORK_ERRORS -> HomeUiContent.OfflineEmpty
+        // No connection wins: NetworkUnavailable and a lost network show it, any other network error means the
+        // server did not answer.
+        session.failure in NETWORK_ERRORS ->
+            if (session.failure == DomainError.NetworkUnavailable || connection == ConnectivityState.NoConnection) {
+                HomeUiContent.NoConnectionEmpty
+            } else {
+                HomeUiContent.ServerUnreachableEmpty
+            }
         session.failure != null -> HomeUiContent.LoadFailed
         else -> HomeUiContent.Loading
     }

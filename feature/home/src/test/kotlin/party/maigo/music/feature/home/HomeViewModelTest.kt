@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.RegisterExtension
 import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.data.connectivity.ConnectivityStatus
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.server.ServerState
 import party.maigo.music.core.designsystem.theme.coverPlaceholderFor
 import party.maigo.music.core.model.DomainError
@@ -46,10 +48,12 @@ class HomeViewModelTest {
     private val servers = FakeServerRepository()
     private val home = FakeHomeRepository()
     private val connectivity = FakeConnectivityMonitor()
+    private val reachability = ServerReachability()
+    private val status = ConnectivityStatus(connectivity, reachability)
     private val clock = FakeClock(at(10, 0), zone)
 
     private fun TestScope.viewModel(opened: Boolean = true): HomeViewModel {
-        val viewModel = HomeViewModel(servers, home, connectivity, clock, TestDispatcherProvider(dispatcher.dispatcher))
+        val viewModel = HomeViewModel(servers, home, status, clock, TestDispatcherProvider(dispatcher.dispatcher))
         if (opened) viewModel.onAction(HomeAction.Opened)
         backgroundScope.launch(dispatcher.dispatcher) { viewModel.uiState.collect {} }
         runCurrent()
@@ -134,6 +138,19 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun `coming back to the app asks again while the server is unreachable`() = runTest(dispatcher.scheduler) {
+        val viewModel = viewModel()
+        reachability.reportFailure(DomainError.Unreachable)
+        runCurrent()
+
+        viewModel.onAction(HomeAction.Opened)
+        runCurrent()
+
+        assertEquals(2, home.calls.size)
+        assertEquals(RefreshCall("srv", force = false), home.calls.last())
+    }
+
+    @Test
     fun `a retry of the previous server does not fail the next server`() = runTest(dispatcher.scheduler) {
         home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
         val viewModel = viewModel()
@@ -193,7 +210,7 @@ class HomeViewModelTest {
         val failing = HomeViewModel(
             other,
             home,
-            connectivity,
+            status,
             clock,
             TestDispatcherProvider(dispatcher.dispatcher)
         )
@@ -249,24 +266,43 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `shows offline empty when the cache is empty and the refresh failed offline`() = runTest(dispatcher.scheduler) {
-        connectivity.setOnline(false)
-        home.results = mutableListOf(AppResult.Failure(DomainError.NetworkUnavailable))
-        val viewModel = viewModel()
+    fun `shows no connection empty when the cache is empty and the refresh failed offline`() =
+        runTest(dispatcher.scheduler) {
+            connectivity.setOnline(false)
+            home.results = mutableListOf(AppResult.Failure(DomainError.NetworkUnavailable))
+            val viewModel = viewModel()
 
-        assertEquals(HomeUiContent.OfflineEmpty, viewModel.uiState.value.content)
-        assertFalse(viewModel.uiState.value.showRefreshError)
-    }
+            assertEquals(HomeUiContent.NoConnectionEmpty, viewModel.uiState.value.content)
+            assertFalse(viewModel.uiState.value.showRefreshError)
+        }
 
     @Test
-    fun `shows offline empty when the cache is empty and the server cannot be reached`() =
+    fun `shows server unreachable empty when the cache is empty and the server cannot be reached`() =
         runTest(dispatcher.scheduler) {
             home.results = mutableListOf(AppResult.Failure(DomainError.Unreachable))
             val viewModel = viewModel()
 
-            assertEquals(HomeUiContent.OfflineEmpty, viewModel.uiState.value.content)
+            assertEquals(HomeUiContent.ServerUnreachableEmpty, viewModel.uiState.value.content)
             assertFalse(viewModel.uiState.value.showRefreshError)
         }
+
+    @Test
+    fun `shows server unreachable empty when the cache is empty and the server does not answer in time`() =
+        runTest(dispatcher.scheduler) {
+            home.results = mutableListOf(AppResult.Failure(DomainError.Timeout))
+            val viewModel = viewModel()
+
+            assertEquals(HomeUiContent.ServerUnreachableEmpty, viewModel.uiState.value.content)
+        }
+
+    @Test
+    fun `no connection wins over a server that cannot be reached on an empty cache`() = runTest(dispatcher.scheduler) {
+        connectivity.setOnline(false)
+        home.results = mutableListOf(AppResult.Failure(DomainError.Unreachable))
+        val viewModel = viewModel()
+
+        assertEquals(HomeUiContent.NoConnectionEmpty, viewModel.uiState.value.content)
+    }
 
     @Test
     fun `an error that is not the network shows load failed, not offline empty`() = runTest(dispatcher.scheduler) {
@@ -311,7 +347,7 @@ class HomeViewModelTest {
     fun `retry from offline empty forces a refresh, shows loading, then the content`() = runTest(dispatcher.scheduler) {
         home.results = mutableListOf(AppResult.Failure(DomainError.NetworkUnavailable))
         val viewModel = viewModel()
-        assertEquals(HomeUiContent.OfflineEmpty, viewModel.uiState.value.content)
+        assertEquals(HomeUiContent.NoConnectionEmpty, viewModel.uiState.value.content)
         home.results = mutableListOf(AppResult.Success(Unit))
         home.onRefreshed = { home.content.value = filled() }
         home.gate = CompletableDeferred()
@@ -379,15 +415,57 @@ class HomeViewModelTest {
 
             home.content.value = FakeHomeRepository.emptyCache()
             connectivity.setOnline(true)
-            home.results = mutableListOf(AppResult.Failure(DomainError.Timeout))
+            home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
             runCurrent()
+            assertFalse(viewModel.uiState.value.showRefreshError)
+        }
+
+    @Test
+    fun `the error line is hidden while the server is unreachable even with a network`() =
+        runTest(dispatcher.scheduler) {
+            home.content.value = filled()
+            home.results = mutableListOf(AppResult.Failure(DomainError.Unreachable))
+            reachability.reportFailure(DomainError.Unreachable)
+            val viewModel = viewModel()
+
+            assertFalse(viewModel.uiState.value.showRefreshError)
+            viewModel.loaded()
+        }
+
+    @Test
+    fun `the error line hides when the server becomes unreachable and shows again when it answers`() =
+        runTest(dispatcher.scheduler) {
+            home.content.value = filled()
+            home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
+            val viewModel = viewModel()
+            assertTrue(viewModel.uiState.value.showRefreshError)
+
+            reachability.reportFailure(DomainError.Unreachable)
+            runCurrent()
+            assertFalse(viewModel.uiState.value.showRefreshError)
+
+            reachability.reportSuccess()
+            runCurrent()
+            assertTrue(viewModel.uiState.value.showRefreshError)
+        }
+
+    @Test
+    fun `a refresh that failed while the server was unreachable never shows its error line`() =
+        runTest(dispatcher.scheduler) {
+            home.content.value = filled()
+            home.results = mutableListOf(AppResult.Failure(DomainError.Unreachable))
+            home.onRefreshed = { reachability.reportFailure(DomainError.Unreachable) }
+            val viewModel = viewModel()
+            reachability.reportSuccess()
+            runCurrent()
+
             assertFalse(viewModel.uiState.value.showRefreshError)
         }
 
     @Test
     fun `the error line hides when the banner goes offline`() = runTest(dispatcher.scheduler) {
         home.content.value = filled()
-        home.results = mutableListOf(AppResult.Failure(DomainError.Timeout))
+        home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
         val viewModel = viewModel()
         assertTrue(viewModel.uiState.value.showRefreshError)
 
@@ -400,7 +478,7 @@ class HomeViewModelTest {
     @Test
     fun `the cross dismisses the error line until the next failure`() = runTest(dispatcher.scheduler) {
         home.content.value = filled()
-        home.results = mutableListOf(AppResult.Failure(DomainError.Timeout))
+        home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
         val viewModel = viewModel()
         assertTrue(viewModel.uiState.value.showRefreshError)
 
@@ -416,7 +494,7 @@ class HomeViewModelTest {
     @Test
     fun `a successful refresh removes the error line`() = runTest(dispatcher.scheduler) {
         home.content.value = filled()
-        home.results = mutableListOf(AppResult.Failure(DomainError.Timeout))
+        home.results = mutableListOf(AppResult.Failure(DomainError.ServerError(500)))
         val viewModel = viewModel()
         assertTrue(viewModel.uiState.value.showRefreshError)
         home.results = mutableListOf(AppResult.Success(Unit))

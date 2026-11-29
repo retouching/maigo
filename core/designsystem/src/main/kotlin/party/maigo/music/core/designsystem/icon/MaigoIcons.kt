@@ -60,6 +60,18 @@ object MaigoIcons {
         )
     }
 
+    val ServerOff: ImageVector by lazy {
+        lucide(
+            "ServerOff",
+            "M5 4h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+            "M3 15.5V15a2 2 0 0 1 2-2h7",
+            "M7 7.5h.01",
+            "M7 17.5h.01",
+            "m16 15 5 5",
+            "m21 15-5 5"
+        )
+    }
+
     val Disc: ImageVector by lazy {
         lucide("Disc", CIRCLE_R10, "M10 12a2 2 0 1 0 4 0a2 2 0 1 0-4 0")
     }

@@ -218,6 +218,48 @@ class AndroidConnectivityMonitorTest {
     }
 
     @Test
+    fun `the generation changes when internet is lost and again when it returns`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+        val start = monitor.generation()
+
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+        val up = monitor.generation()
+        fireDefault { onLost(network) }
+        val down = monitor.generation()
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+        val back = monitor.generation()
+
+        assertTrue(up > start)
+        assertTrue(down > up)
+        assertTrue(back > down)
+    }
+
+    @Test
+    fun `the generation stays the same while the internet state does not change`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+        val before = monitor.generation()
+
+        fireDefault { onCapabilitiesChanged(network, capabilities(*internetOnly)) }
+        fireDefault { onCapabilitiesChanged(network, capabilities(*full)) }
+        fireNonVpn { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+
+        assertEquals(before, monitor.generation())
+    }
+
+    @Test
+    fun `a vpn losing its underlying network changes the generation`() {
+        val monitor = AndroidConnectivityMonitor(manager, logger)
+        fireDefault { onCapabilitiesChanged(vpnNetwork, vpn(*full)) }
+        fireNonVpn { onCapabilitiesChanged(network, capabilities(*full)) }
+        val before = monitor.generation()
+
+        fireNonVpn { onLost(network) }
+
+        assertTrue(monitor.generation() > before)
+    }
+
+    @Test
     fun `starts offline without a connectivity manager`() {
         val monitor = AndroidConnectivityMonitor(null, logger)
 

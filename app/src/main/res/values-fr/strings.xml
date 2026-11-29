@@ -18,5 +18,7 @@
     <string name="startup_reset_cancel">Annuler</string>
 
     <string name="connectivity_offline">Hors connexion</string>
+    <string name="connectivity_server_unreachable">Serveur injoignable</string>
+    <string name="connectivity_server_back_online">Serveur de nouveau joignable</string>
     <string name="connectivity_back_online">Connexion rétablie</string>
 </resources>

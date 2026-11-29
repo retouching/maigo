@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretStore
+import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
 import party.maigo.music.core.data.fakes.FakeMusicProvider
@@ -63,6 +64,7 @@ class DefaultAppDataResetterTest {
     private val coverCache = RecordingCoverCacheCleaner()
     private val servers = FakeCredentialsServerRepository()
     private val coverUrls = CoverArtUrls(servers, FakeMusicProvider())
+    private val reachability = ServerReachability()
 
     private fun resetter(store: SecretStore = secrets, covers: CoverCacheCleaner = coverCache) = DefaultAppDataResetter(
         holder,
@@ -71,7 +73,8 @@ class DefaultAppDataResetterTest {
         logger,
         origins,
         covers,
-        coverUrls
+        coverUrls,
+        reachability
     )
 
     private class RecordingCoverCacheCleaner : CoverCacheCleaner {
@@ -97,6 +100,15 @@ class DefaultAppDataResetterTest {
     }
 
     @Test
+    fun `reset forgets that the server was unreachable`() = runTest {
+        reachability.reportFailure(DomainError.Unreachable)
+
+        assertEquals(AppResult.Success(Unit), resetter().reset())
+
+        assertFalse(reachability.unreachable.value)
+    }
+
+    @Test
     fun `reset forgets the saved server origins`() = runTest {
         origins.setSaved(listOf("https://music.example"))
         assertTrue(origins.contains("https://music.example".toHttpUrl()))
@@ -116,6 +128,20 @@ class DefaultAppDataResetterTest {
 
         assertTrue(logger.entries.isNotEmpty())
         assertTrue(logger.entries.all { it.throwable == null && !it.message.contains("secret-path") })
+    }
+
+    @Test
+    fun `a failed reset still forgets a late report of the unreachable server`() = runTest {
+        val failing = object : SecretStore by secrets {
+            override suspend fun clear() {
+                reachability.reportFailure(DomainError.Unreachable)
+                throw IOException("keystore gone")
+            }
+        }
+
+        assertEquals(AppResult.Failure(DomainError.StorageError), resetter(failing).reset())
+
+        assertFalse(reachability.unreachable.value)
     }
 
     @Test
