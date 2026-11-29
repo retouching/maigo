@@ -63,6 +63,12 @@ interface CatalogReader {
         offset: Int
     ): AppResult<List<AlbumDto>>
 
+    /**
+     * `getRandomSongs`: up to [size] songs drawn at random from the library, with their play count and last play date
+     * when the server gives them. Empty when the library has none.
+     */
+    suspend fun randomSongs(credentials: ServerCredentials, size: Int): AppResult<List<SongDto>>
+
     /** Fallback: one album with its songs. */
     suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto>
 

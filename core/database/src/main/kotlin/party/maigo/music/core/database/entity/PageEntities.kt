@@ -12,6 +12,9 @@ import androidx.room.Index
 object PageKey {
     const val FAVORITES = "favorites"
     const val HOME_ARTISTS = "home:artists"
+
+    /** The track ids of the home quick picks, in order. A track listed here keeps its row when its album drops it. */
+    const val HOME_PICKS = "home:picks"
     const val LIBRARY_PREFIX = "library:"
     const val GENRES = "genres"
 

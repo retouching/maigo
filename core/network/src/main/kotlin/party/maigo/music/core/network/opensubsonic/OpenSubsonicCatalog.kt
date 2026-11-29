@@ -18,6 +18,7 @@ import party.maigo.music.core.network.opensubsonic.dto.AlbumWithSongsDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistWithEntriesDto
 import party.maigo.music.core.network.opensubsonic.dto.SearchResult3Dto
+import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 
 /**
@@ -79,6 +80,11 @@ internal class OpenSubsonicCatalog(
             response.albumList2?.album.orEmpty()
         }
     }
+
+    override suspend fun randomSongs(credentials: ServerCredentials, size: Int): AppResult<List<SongDto>> =
+        caller.call(credentials, "getRandomSongs", listOf("size" to size.toString())) { response ->
+            response.randomSongs?.song.orEmpty()
+        }
 
     override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> =
         caller.call(credentials, "getAlbum", listOf("id" to id)) { response ->

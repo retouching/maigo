@@ -16,6 +16,20 @@ data class AlbumCard(
     val artistId: String? = null
 )
 
+/**
+ * One track of the quick picks. [artists] is the display artist text. [albumId] is null when the track has no album in
+ * the cache. [isFavorite] is true when the track is starred.
+ */
+@Immutable
+data class QuickPick(
+    val id: String,
+    val title: String,
+    val artists: String,
+    val cover: CoverArt?,
+    val albumId: String?,
+    val isFavorite: Boolean
+)
+
 /** One tile of the home grid. */
 @Immutable
 sealed interface HomeTile {
@@ -52,17 +66,19 @@ data class ArtistCard(val id: String, val name: String, val cover: CoverArt?)
 data class GenreRow(val name: String, val albums: List<AlbumCard>)
 
 /**
- * What the home screen shows, read from the cache. [isEmptyCache] is true when no row was ever fetched. A section
- * without item is an empty list: [genreRows] never holds a genre without album. [categoryTiles] is filled only
- * when [tiles] is empty (no favorite, no playlist, no recent album) and something was fetched. The decades row has
- * no data here: its four decades are fixed and built by the screen.
+ * What the home screen shows, read from the cache. [quickPicks] holds at most 25 tracks in display order (played
+ * ones first). [latestFromTopArtists] holds the newest albums of the most played artists. [isEmptyCache] is true
+ * when no row was ever fetched. A section without item is an empty list: [genreRows] never holds a genre without
+ * album. [categoryTiles] is filled only when [tiles] is empty (no favorite, no playlist, no recent album) and
+ * something was fetched. The decades row has no data here: its four decades are fixed and built by the screen.
  */
 @Immutable
 data class HomeContent(
     val tiles: List<HomeTile>,
     val categoryTiles: List<CategoryTile>,
+    val quickPicks: List<QuickPick>,
     val recent: List<AlbumCard>,
-    val frequent: List<AlbumCard>,
+    val latestFromTopArtists: List<AlbumCard>,
     val newest: List<AlbumCard>,
     val random: List<AlbumCard>,
     val artists: List<ArtistCard>,

@@ -27,6 +27,12 @@ import party.maigo.music.core.database.entity.TrackEntity
  */
 class HomeListWrite(val list: String, val albums: List<AlbumWrite>, val entries: List<HomeListEntryEntity>)
 
+/**
+ * The quick picks of a home refresh: the [tracks] in order (rows and links, written through [CatalogRowsWriter]),
+ * listed under [PageKey.HOME_PICKS] and stamped under [HomeListType.PICKS].
+ */
+class HomePicksWrite(val tracks: List<TrackWrite>)
+
 /** The favorites of a home refresh: every starred artist, album and track the server returned. */
 class HomeStarredWrite(val artists: List<ArtistEntity>, val albums: List<AlbumWrite>, val tracks: List<TrackWrite>)
 
@@ -44,9 +50,11 @@ class HomeGenreAlbums(val name: String, val albums: List<AlbumEntity>)
 class HomeSnapshot(
     val lists: List<HomeListEntity>,
     val recent: List<AlbumEntity>,
-    val frequent: List<AlbumEntity>,
+    val latest: List<AlbumEntity>,
     val newest: List<AlbumEntity>,
     val random: List<AlbumEntity>,
+    /** The quick picks in order, at most [HomeDao.PICK_LIMIT]. */
+    val picks: List<TrackEntity>,
     val artists: List<ArtistEntity>,
     val genres: List<GenreEntity>,
     val genreAlbums: List<HomeGenreAlbums>,
@@ -140,13 +148,15 @@ abstract class HomeDao : CatalogRowsWriter() {
         playlists: List<PlaylistEntity>,
         starred: HomeStarredWrite,
         browse: HomeBrowseWrite = HomeBrowseWrite(),
-        fresh: Boolean = true
+        fresh: Boolean = true,
+        picks: HomePicksWrite? = null
     ) {
         clearStarred(serverId)
         deleteGenreEntries(serverId)
         deleteGenreHeaders(serverId)
         val stamp = if (fresh) fetchedAt else 0L
         lists.forEach { writeList(serverId, it.list, stamp, it.albums, it.entries) }
+        picks?.let { writePicks(serverId, it, stamp) }
         upsertPlaylists(playlists)
         deleteMissingPlaylists(serverId, playlists.map { it.id })
         writeBrowse(serverId, browse)
@@ -154,6 +164,14 @@ abstract class HomeDao : CatalogRowsWriter() {
         writeAlbumRows(serverId, starred.albums.distinctBy { it.album.id })
         writeTrackRows(serverId, starred.tracks.distinctBy { it.track.id })
         applyPendingStars(serverId)
+    }
+
+    private suspend fun writePicks(serverId: String, picks: HomePicksWrite, stamp: Long) {
+        val tracks = picks.tracks.distinctBy { it.track.id }
+        writeTrackRows(serverId, tracks)
+        deletePageEntriesOf(serverId, PageKey.HOME_PICKS)
+        upsertPageEntries(tracks.mapIndexed { i, t -> PageEntryEntity(serverId, PageKey.HOME_PICKS, i, t.track.id) })
+        upsertList(HomeListEntity(serverId, HomeListType.PICKS, stamp))
     }
 
     private suspend fun writeBrowse(serverId: String, browse: HomeBrowseWrite) {
@@ -178,7 +196,7 @@ abstract class HomeDao : CatalogRowsWriter() {
      * Reads the list headers, the album rows (at most [listLimit] albums each), the artists row (at most
      * [rowSize]), the [genreLimit] main genres (most albums first), the albums of the genre lists the last refresh
      * wrote, the [playlistLimit] latest playlists and the starred track count in one transaction, so a concurrent
-     * [writeHome] is seen whole or not at all.
+     * [writeHome] is seen whole or not at all. The quick picks are cut at [PICK_LIMIT].
      */
     @Transaction
     open suspend fun snapshot(
@@ -190,23 +208,24 @@ abstract class HomeDao : CatalogRowsWriter() {
     ): HomeSnapshot {
         val genres = mainGenres(serverId, genreLimit)
         val recent = listAlbums(serverId, HomeListType.RECENT, listLimit)
-        val frequent = listAlbums(serverId, HomeListType.FREQUENT, listLimit)
+        val latest = listAlbums(serverId, HomeListType.LATEST, listLimit)
         val newest = listAlbums(serverId, HomeListType.NEWEST, listLimit)
         val random = listAlbums(serverId, HomeListType.RANDOM, listLimit)
         val genreAlbums = writtenGenreNames(serverId).map {
             HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), listLimit))
         }
         val albumIds = (
-            recent + frequent + newest + random + genreAlbums.flatMap {
+            recent + latest + newest + random + genreAlbums.flatMap {
                 it.albums
             }
             ).map { it.id }.distinct()
         return HomeSnapshot(
             lists = listHeaders(serverId),
             recent = recent,
-            frequent = frequent,
+            latest = latest,
             newest = newest,
             random = random,
+            picks = listPicks(serverId, PageKey.HOME_PICKS, PICK_LIMIT),
             artists = homeArtists(serverId, PageKey.HOME_ARTISTS, rowSize),
             genres = genres,
             genreAlbums = genreAlbums,
@@ -260,6 +279,14 @@ abstract class HomeDao : CatalogRowsWriter() {
         """
     )
     protected abstract suspend fun listAlbums(serverId: String, list: String, limit: Int): List<AlbumEntity>
+
+    @Query(
+        "SELECT tracks.* FROM page_entries " +
+            "JOIN tracks ON tracks.server_id = page_entries.server_id AND tracks.id = page_entries.item_id " +
+            "WHERE page_entries.server_id = :serverId AND page_entries.page_key = :key " +
+            "ORDER BY page_entries.position LIMIT :limit"
+    )
+    protected abstract suspend fun listPicks(serverId: String, key: String, limit: Int): List<TrackEntity>
 
     @Query("SELECT * FROM home_lists WHERE server_id = :serverId")
     protected abstract suspend fun listHeaders(serverId: String): List<HomeListEntity>
@@ -324,6 +351,9 @@ abstract class HomeDao : CatalogRowsWriter() {
 
         /** Album ids per artist query, well under SQLite's variable limit (999 on API 26). */
         const val ARTIST_QUERY_CHUNK = 500
+
+        /** The quick picks [snapshot] reads. */
+        const val PICK_LIMIT = 25
 
         /** The genres that get a carousel. */
         const val GENRE_ROWS = 2

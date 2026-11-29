@@ -80,8 +80,9 @@ class HomeViewModelTest {
     ) = HomeContent(
         tiles = tiles,
         categoryTiles = emptyList(),
+        quickPicks = emptyList(),
         recent = recent,
-        frequent = frequent,
+        latestFromTopArtists = frequent,
         newest = newest,
         random = emptyList(),
         artists = emptyList(),

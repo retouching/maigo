@@ -99,6 +99,16 @@ class FakeMusicProvider(
         return albumListAnswer?.invoke(query, size, offset) ?: albumLists[query] ?: unsupported
     }
 
+    /** The answer of `getRandomSongs` (an empty library by default) and the sizes asked, in order. */
+    @Volatile
+    var randomSongsResult: AppResult<List<SongDto>> = AppResult.Success(emptyList())
+    val randomSongsRequests: MutableList<Int> = CopyOnWriteArrayList()
+
+    override suspend fun randomSongs(credentials: ServerCredentials, size: Int): AppResult<List<SongDto>> {
+        randomSongsRequests += size
+        return randomSongsResult
+    }
+
     override fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String? =
         credentials.baseUrl.toHttpUrlOrNull()?.newBuilder()
             ?.addPathSegments("rest/getCoverArt.view")

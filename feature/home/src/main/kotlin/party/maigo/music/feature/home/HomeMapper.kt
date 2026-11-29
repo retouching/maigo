@@ -33,7 +33,7 @@ private val DECADES = listOf(
 internal fun HomeContent.toLoaded() = HomeUiContent.Loaded(
     tileRows = (tiles.map { it.toUi() } + categoryTiles.map { it.toUi() }).inRows(),
     recent = recent.map { it.toUi(RECENT) }.toImmutableList(),
-    frequent = frequent.map { it.toUi(FREQUENT) }.toImmutableList(),
+    frequent = latestFromTopArtists.map { it.toUi(FREQUENT) }.toImmutableList(),
     newest = newest.map { it.toUi(NEWEST) }.toImmutableList(),
     random = random.map { it.toUi(RANDOM) }.toImmutableList(),
     artists = artists.map { it.toUi() }.toImmutableList(),
@@ -47,7 +47,8 @@ internal fun HomeContent.toLoaded() = HomeUiContent.Loaded(
 internal fun HomeContent.isLibraryEmpty(): Boolean = tiles.isEmpty() &&
     categoryTiles.isEmpty() &&
     recent.isEmpty() &&
-    frequent.isEmpty() &&
+    quickPicks.isEmpty() &&
+    latestFromTopArtists.isEmpty() &&
     newest.isEmpty() &&
     random.isEmpty() &&
     artists.isEmpty() &&

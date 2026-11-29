@@ -221,8 +221,9 @@ abstract class DetailDao : CatalogRowsWriter() {
         PageFetchEntity(serverId, key, if (fresh) fetchedAt else 0L, nextOffset = 0, endReached = true)
 
     /**
-     * Drops the tracks of [albumId] that the server no longer lists. A track a star, a cached playlist or a library
-     * track list (`page_entries` under [PageKey.LIBRARY_TRACKS_PREFIX]) still needs keeps its row, detached from the
+     * Drops the tracks of [albumId] that the server no longer lists. A track a star, a cached playlist, a library
+     * track list (`page_entries` under [PageKey.LIBRARY_TRACKS_PREFIX]) or the home quick picks
+     * ([PageKey.HOME_PICKS]) still needs keeps its row, detached from the
      * album (`album_id` null); the others are deleted with their links.
      */
     private suspend fun removeDroppedTracks(serverId: String, albumId: String, keep: Set<String>) {
@@ -322,13 +323,13 @@ abstract class DetailDao : CatalogRowsWriter() {
     @Query("SELECT id FROM tracks WHERE server_id = :serverId AND album_id = :albumId")
     protected abstract suspend fun storedTrackIds(serverId: String, albumId: String): List<String>
 
-    /** The tracks of [ids] a star, a cached playlist or a library track list still needs. */
+    /** The tracks of [ids] a star, a cached playlist, a library track list or the home quick picks still need. */
     @Query(
         "SELECT id FROM tracks WHERE server_id = :serverId AND id IN (:ids) AND (starred_at IS NOT NULL OR id IN (" +
             "SELECT track_id FROM playlist_tracks WHERE server_id = :serverId) OR id IN (" +
-            "SELECT item_id FROM page_entries WHERE server_id = :serverId AND " +
+            "SELECT item_id FROM page_entries WHERE server_id = :serverId AND (" +
             "substr(page_key, 1, length('" + PageKey.LIBRARY_TRACKS_PREFIX + "')) = '" +
-            PageKey.LIBRARY_TRACKS_PREFIX + "'))"
+            PageKey.LIBRARY_TRACKS_PREFIX + "' OR page_key = '" + PageKey.HOME_PICKS + "')))"
     )
     protected abstract suspend fun neededTrackIds(serverId: String, ids: List<String>): List<String>
 

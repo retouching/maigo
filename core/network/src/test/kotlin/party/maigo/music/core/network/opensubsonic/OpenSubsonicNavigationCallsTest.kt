@@ -225,6 +225,37 @@ class OpenSubsonicNavigationCallsTest {
     }
 
     @Test
+    fun `random songs sends the size and decodes played, play count and an absent played`() = runTest {
+        enqueueJson(
+            ok(
+                """"randomSongs":{"song":[""" +
+                    """{"id":"tr-1","title":"One","playCount":3,"played":"2026-11-20T10:00:00Z"},""" +
+                    """{"id":"tr-2","title":"Two"}]}"""
+            )
+        )
+        enqueueJson(ok(""""randomSongs":{}"""))
+        enqueueJson(ok(""""randomSongs":{"song":[]}"""))
+        val p = provider()
+        val songs = success(p.randomSongs(credentials, 100))
+        val url = server.takeRequest().url
+        assertEquals("/rest/getRandomSongs.view", url.encodedPath)
+        assertEquals("100", url.queryParameter("size"))
+        assertEquals(listOf("tr-1", "tr-2"), songs.map { it.id })
+        assertEquals(3L, songs[0].playCount)
+        assertEquals("2026-11-20T10:00:00Z", songs[0].played)
+        assertEquals(0L, songs[1].playCount)
+        assertNull(songs[1].played)
+        assertTrue(success(p.randomSongs(credentials, 100)).isEmpty())
+        assertTrue(success(p.randomSongs(credentials, 100)).isEmpty())
+    }
+
+    @Test
+    fun `code 70 on random songs is not found`() = runTest {
+        enqueueJson(failed(70))
+        assertEquals(DomainError.NotFound, failure(provider().randomSongs(credentials, 100)))
+    }
+
+    @Test
     fun `search sends the encoded query, the three counts and zero offsets`() = runTest {
         enqueueJson(
             ok(
@@ -317,6 +348,7 @@ class OpenSubsonicNavigationCallsTest {
         "artists" to { p -> p.artists(credentials) },
         "genres" to { p -> p.genres(credentials) },
         "songsByGenre" to { p -> p.songsByGenre(credentials, "g", 5, 0) },
+        "randomSongs" to { p -> p.randomSongs(credentials, 5) },
         "search" to { p -> p.search(credentials, "q", 1, 1, 1) },
         "star" to { p -> p.star(credentials, StarKind.Song, "t") },
         "unstar" to { p -> p.unstar(credentials, StarKind.Album, "a") }

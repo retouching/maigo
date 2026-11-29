@@ -37,8 +37,9 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         playlists: List<PlaylistEntity>,
         starred: HomeStarredWrite,
         browse: HomeBrowseWrite,
-        fresh: Boolean
-    ) = delegate.writeHome(serverId, fetchedAt, lists, playlists, starred, browse, fresh)
+        fresh: Boolean,
+        picks: HomePicksWrite?
+    ) = delegate.writeHome(serverId, fetchedAt, lists, playlists, starred, browse, fresh, picks)
 
     override suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int, genreLimit: Int, listLimit: Int) =
         delegate.snapshot(serverId, rowSize, playlistLimit, genreLimit, listLimit)
@@ -94,6 +95,8 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
     override suspend fun knownAlbums(serverId: String, ids: List<String>): List<TrackAlbumRow> = error(UNUSED)
 
     override suspend fun listAlbums(serverId: String, list: String, limit: Int) = error(UNUSED)
+
+    override suspend fun listPicks(serverId: String, key: String, limit: Int) = error(UNUSED)
 
     override suspend fun listHeaders(serverId: String) = error(UNUSED)
 

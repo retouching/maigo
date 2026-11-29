@@ -47,8 +47,9 @@ class HomeViewModelSectionsTest {
     private val blank = HomeContent(
         tiles = emptyList(),
         categoryTiles = emptyList(),
+        quickPicks = emptyList(),
         recent = emptyList(),
-        frequent = emptyList(),
+        latestFromTopArtists = emptyList(),
         newest = emptyList(),
         random = emptyList(),
         artists = emptyList(),

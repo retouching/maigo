@@ -1,8 +1,5 @@
 package party.maigo.music.core.data.catalog
 
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.format.DateTimeParseException
 import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.text.SearchNormalizer
 import party.maigo.music.core.database.entity.AlbumArtistEntity
@@ -160,28 +157,9 @@ class CatalogMapper(private val clock: Clock) {
         return names.ifEmpty { listOfNotNull(fallback?.takeIf(String::isNotBlank)) }
     }
 
-    /** ISO 8601 (any fraction length, up to nanoseconds) to epoch millis; null when absent, unparsable or pre-1970. */
-    private fun epochMillis(iso: String?): Long? {
-        val instant = iso?.takeIf(String::isNotBlank)?.let { parseInstant(it) }
-        val millis = try {
-            instant?.toEpochMilli()
-        } catch (_: ArithmeticException) {
-            null
-        }
-        return millis?.takeIf { it > 0 }
-    }
+    private fun epochMillis(iso: String?): Long? = IsoTime.epochMillis(iso)
 
     private fun playCount(value: Long): Int = value.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt()
-
-    private fun parseInstant(iso: String): Instant? = try {
-        Instant.parse(iso)
-    } catch (_: DateTimeParseException) {
-        try {
-            OffsetDateTime.parse(iso).toInstant()
-        } catch (_: DateTimeParseException) {
-            null
-        }
-    }
 
     private companion object {
         const val MILLIS_PER_SECOND = 1000L

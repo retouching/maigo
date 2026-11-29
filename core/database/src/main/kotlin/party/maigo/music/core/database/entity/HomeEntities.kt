@@ -12,6 +12,12 @@ object HomeListType {
     const val NEWEST = "newest"
     const val RANDOM = "random"
 
+    /** The quick picks: tracks, not albums. Its header stamps the fetch; the tracks sit in `page_entries`. */
+    const val PICKS = "picks"
+
+    /** The newest albums of the most played artists. */
+    const val LATEST = "latest"
+
     /** Prefix of the rows of one genre, followed by the genre name ([genre]). */
     const val GENRE = "genre:"
 
@@ -20,7 +26,8 @@ object HomeListType {
 
 /**
  * One home list of one server (a [HomeListType] value) and when it was last fetched, in epoch millis.
- * Its albums are the [HomeListEntryEntity] rows with the same `server_id` and `list`.
+ * Its albums are the [HomeListEntryEntity] rows with the same `server_id` and `list`; the tracks of
+ * [HomeListType.PICKS] are the `page_entries` under `PageKey.HOME_PICKS`.
  */
 @Entity(
     tableName = "home_lists",

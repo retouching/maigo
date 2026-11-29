@@ -232,6 +232,10 @@ data class GenresDto(val genre: List<GenreDto> = emptyList())
 @Serializable
 data class SongsByGenreDto(val song: List<SongDto> = emptyList())
 
+/** `randomSongs`: `{}` when the library has no song. */
+@Serializable
+data class RandomSongsDto(val song: List<SongDto> = emptyList())
+
 /** What the catalog calls carry that matters here. */
 @Serializable
 internal data class CatalogResponseDto(
@@ -243,6 +247,7 @@ internal data class CatalogResponseDto(
     val artist: ArtistWithAlbumsDto? = null,
     val genres: GenresDto? = null,
     val songsByGenre: SongsByGenreDto? = null,
+    val randomSongs: RandomSongsDto? = null,
     val starred2: Starred2Dto? = null,
     val playlists: PlaylistsDto? = null,
     val playlist: PlaylistWithEntriesDto? = null,
