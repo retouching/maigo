@@ -15,6 +15,8 @@ import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
 import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.GenreEntity
+import party.maigo.music.core.database.entity.OutboxEntity
+import party.maigo.music.core.database.entity.OutboxKey
 import party.maigo.music.core.database.entity.PageEntryEntity
 import party.maigo.music.core.database.entity.PageFetchEntity
 import party.maigo.music.core.database.entity.PageKey
@@ -40,23 +42,37 @@ class TrackWrite(
     val trackGenres: List<TrackGenreEntity>
 )
 
-/** What the album page reads: the album, its tracks by disc, number then id, and their artist links (role `ARTIST`). */
+/**
+ * What the album page reads: the album, its tracks by disc, number then id, and their artist links (role `ARTIST`).
+ * [artistNames] names the linked artists that have a row (by artist id); [pending] holds the items of the server
+ * with a favorite change waiting in the `outbox`.
+ */
 class AlbumSnapshot(
     val album: AlbumEntity,
     val albumArtists: List<AlbumArtistEntity>,
     val tracks: List<TrackEntity>,
-    val trackArtists: List<TrackArtistEntity>
+    val trackArtists: List<TrackArtistEntity>,
+    val artistNames: Map<String, String> = emptyMap(),
+    val pending: Set<OutboxKey> = emptySet()
 )
 
-/** What the artist page reads: the artist and its albums, newest year first. */
-class ArtistSnapshot(val artist: ArtistEntity, val albums: List<AlbumEntity>)
+/** What the artist page reads: the artist and its albums, newest year first, and the pending favorites. */
+class ArtistSnapshot(val artist: ArtistEntity, val albums: List<AlbumEntity>, val pending: Set<OutboxKey> = emptySet())
 
-/** What the playlist page reads: the playlist, its tracks by position (a track twice shows twice), artist links. */
+/**
+ * What the playlist page reads: the playlist, its tracks by position (a track twice shows twice), artist links,
+ * the names of the linked artists that have a row, and the pending favorites.
+ */
 class PlaylistSnapshot(
     val playlist: PlaylistEntity,
     val tracks: List<TrackEntity>,
-    val trackArtists: List<TrackArtistEntity>
+    val trackArtists: List<TrackArtistEntity>,
+    val artistNames: Map<String, String> = emptyMap(),
+    val pending: Set<OutboxKey> = emptySet()
 )
+
+/** The name of one artist row. */
+class ArtistNameRow(val id: String, val name: String)
 
 /** The album a stored track belongs to. */
 class TrackAlbumRow(val id: String, @ColumnInfo(name = "album_id") val albumId: String)
@@ -90,7 +106,8 @@ abstract class DetailDao : CatalogRowsWriter() {
             PlaylistEntity::class,
             PlaylistTrackEntity::class,
             PageFetchEntity::class,
-            PageEntryEntity::class
+            PageEntryEntity::class,
+            OutboxEntity::class
         ]
     )
     protected abstract fun observeTables(query: SupportSQLiteQuery): Flow<Int>
@@ -103,7 +120,9 @@ abstract class DetailDao : CatalogRowsWriter() {
                 album = album,
                 albumArtists = albumArtistsOf(serverId, id),
                 tracks = tracksOfAlbum(serverId, id),
-                trackArtists = trackArtistsOfAlbum(serverId, id)
+                trackArtists = trackArtistsOfAlbum(serverId, id),
+                artistNames = artistNamesOfAlbum(serverId, id).associate { it.id to it.name },
+                pending = pendingKeys(serverId).toSet()
             )
         }
 
@@ -111,14 +130,20 @@ abstract class DetailDao : CatalogRowsWriter() {
     @Transaction
     open suspend fun artistSnapshot(serverId: String, id: String): ArtistSnapshot? =
         artist(serverId, id)?.takeIf { isFetched(serverId, PageKey.artist(id)) }?.let { artist ->
-            ArtistSnapshot(artist, albumsOfArtist(serverId, PageKey.artist(id)))
+            ArtistSnapshot(artist, albumsOfArtist(serverId, PageKey.artist(id)), pendingKeys(serverId).toSet())
         }
 
     /** The playlist [id] with its tracks, or null until its page was fetched. */
     @Transaction
     open suspend fun playlistSnapshot(serverId: String, id: String): PlaylistSnapshot? =
         playlist(serverId, id)?.takeIf { isFetched(serverId, PageKey.playlist(id)) }?.let { playlist ->
-            PlaylistSnapshot(playlist, tracksOfPlaylist(serverId, id), trackArtistsOfPlaylist(serverId, id))
+            PlaylistSnapshot(
+                playlist = playlist,
+                tracks = tracksOfPlaylist(serverId, id),
+                trackArtists = trackArtistsOfPlaylist(serverId, id),
+                artistNames = artistNamesOfPlaylist(serverId, id).associate { it.id to it.name },
+                pending = pendingKeys(serverId).toSet()
+            )
         }
 
     /**
@@ -263,6 +288,24 @@ abstract class DetailDao : CatalogRowsWriter() {
             "ORDER BY owner_id, position"
     )
     protected abstract suspend fun trackArtistsOfPlaylist(serverId: String, playlistId: String): List<TrackArtistEntity>
+
+    @Query(
+        "SELECT id, name FROM artists WHERE server_id = :serverId AND id IN (" +
+            "SELECT artist_id FROM track_artists WHERE server_id = :serverId AND role = 'ARTIST' AND owner_id IN (" +
+            "SELECT id FROM tracks WHERE server_id = :serverId AND album_id = :albumId))"
+    )
+    protected abstract suspend fun artistNamesOfAlbum(serverId: String, albumId: String): List<ArtistNameRow>
+
+    @Query(
+        "SELECT id, name FROM artists WHERE server_id = :serverId AND id IN (" +
+            "SELECT artist_id FROM track_artists WHERE server_id = :serverId AND role = 'ARTIST' AND owner_id IN (" +
+            "SELECT track_id FROM playlist_tracks WHERE server_id = :serverId AND playlist_id = :playlistId))"
+    )
+    protected abstract suspend fun artistNamesOfPlaylist(serverId: String, playlistId: String): List<ArtistNameRow>
+
+    /** The items of [serverId] with a pending favorite change; the `outbox` stays small. */
+    @Query("SELECT kind, remote_id FROM outbox WHERE server_id = :serverId")
+    protected abstract suspend fun pendingKeys(serverId: String): List<OutboxKey>
 
     @Upsert
     protected abstract suspend fun upsertPlaylist(playlist: PlaylistEntity)

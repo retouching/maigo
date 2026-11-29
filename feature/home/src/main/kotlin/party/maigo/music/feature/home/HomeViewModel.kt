@@ -6,7 +6,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -24,7 +23,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import party.maigo.music.core.common.AppResult
@@ -34,53 +32,17 @@ import party.maigo.music.core.data.actions.ItemActions
 import party.maigo.music.core.data.connectivity.ConnectivityState
 import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.data.home.HomeRepository
+import party.maigo.music.core.data.refresh.PageRefreshRunner
 import party.maigo.music.core.data.refresh.RefreshFailureKind
+import party.maigo.music.core.data.refresh.RefreshSession
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ServerState
-import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.library.MenuTarget
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
 private const val AFTERNOON_START_HOUR = 12
 private const val EVENING_START_HOUR = 18
-
-/** How a refresh ended. */
-private sealed interface Outcome {
-    data object Succeeded : Outcome
-
-    data class Failed(val error: DomainError) : Outcome
-
-    data object Cancelled : Outcome
-}
-
-/**
- * What the screen needs to know about the refreshes. [active] counts the refreshes in flight (silent, pulled or
- * retried); [pulls] counts those started by a pull, so the indicator stays until the last one ends. [failure] is the
- * error of the last refresh, null when it succeeded; [failedOnline] tells that it failed while the banner was
- * online, which is the only case the error notification may show.
- */
-private data class Session(
-    val active: Int = 0,
-    val pulls: Int = 0,
-    val failure: DomainError? = null,
-    val failedOnline: Boolean = false,
-    val dismissed: Boolean = false
-) {
-    fun started(pulled: Boolean) = copy(active = active + 1, pulls = if (pulled) pulls + 1 else pulls)
-
-    fun finished(outcome: Outcome, pulled: Boolean, online: Boolean): Session {
-        val ended = copy(active = active - 1, pulls = if (pulled) pulls - 1 else pulls)
-        return when (outcome) {
-            Outcome.Succeeded -> ended.copy(failure = null, failedOnline = false, dismissed = false)
-            is Outcome.Failed -> ended.copy(failure = outcome.error, failedOnline = online, dismissed = false)
-            Outcome.Cancelled -> ended
-        }
-    }
-}
-
-/** The server being served and the scope of the work done for it. */
-private class Serving(val id: String, val scope: CoroutineScope)
 
 /**
  * The cached home once mapped, with what decides between its states. [loaded] is already filtered by the chip;
@@ -109,15 +71,9 @@ class HomeViewModel @Inject constructor(
 ) : ViewModel() {
     private val serverId = MutableStateFlow<String?>(null)
     private val username = MutableStateFlow("")
-    private val session = MutableStateFlow(Session())
+    private val runner = PageRefreshRunner(connectivity) { id, force -> home.refresh(id, force) }
     private val filter = MutableStateFlow(HomeFilter.All)
     private val menuTarget = MutableStateFlow<MenuTarget?>(null)
-
-    /** True once the screen has started at least once: refreshes on open wait for it. */
-    private var opened = false
-
-    /** The server being served and the scope of its work: pulls and retries run in it and end with the server. */
-    private var serving: Serving? = null
 
     /** Emits now, then again at each 5:00, 12:00 and 18:00 of the clock zone, waiting for the computed delay. */
     private val greeting: Flow<HomeGreeting> = flow {
@@ -154,7 +110,7 @@ class HomeViewModel @Inject constructor(
         greeting,
         username,
         cached,
-        session,
+        runner.session,
         connectivity.state
     ) { greeting, name, cached, session, connection ->
         val content = contentOf(cached, session, connection)
@@ -162,11 +118,8 @@ class HomeViewModel @Inject constructor(
             greeting = greeting,
             username = name,
             content = content,
-            isRefreshing = session.pulls > 0,
-            showRefreshError = content is HomeUiContent.Loaded &&
-                session.failedOnline &&
-                !session.dismissed &&
-                connection == ConnectivityState.Online
+            isRefreshing = session.isRefreshing,
+            showRefreshError = session.showsError(content is HomeUiContent.Loaded, connection)
         )
     }.combine(filter) { state, chip -> state.copy(filter = chip) }
         .combine(menu) { state, open -> state.copy(menu = open) }
@@ -186,7 +139,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             serverId.collectLatest { id ->
                 username.value = ""
-                session.value = Session()
+                runner.reset()
                 filter.value = HomeFilter.All
                 menuTarget.value = null
                 if (id != null) serve(id)
@@ -196,10 +149,10 @@ class HomeViewModel @Inject constructor(
 
     fun onAction(action: HomeAction) {
         when (action) {
-            HomeAction.Opened -> onOpened()
-            HomeAction.Refresh -> launchRefresh(pulled = true)
-            HomeAction.Retry -> launchRefresh(pulled = false)
-            HomeAction.DismissError -> session.update { it.copy(dismissed = true) }
+            HomeAction.Opened -> runner.opened()
+            HomeAction.Refresh -> runner.pull()
+            HomeAction.Retry -> runner.retry()
+            HomeAction.DismissError -> runner.dismissError()
             is HomeAction.SelectFilter -> filter.value = action.filter
             is HomeAction.OpenMenu -> menuTarget.value = action.target
             HomeAction.CloseMenu -> menuTarget.value = null
@@ -215,71 +168,27 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { change(id, target) }
     }
 
-    /**
-     * Each start of the screen asks for a silent refresh (free when the cache is fresh). Before the first start no
-     * refresh runs; [serve] makes up for it, so a start gives exactly one refresh.
-     */
-    private fun onOpened() {
-        opened = true
-        serving?.let { it.scope.launch { refresh(it.id, force = false, pulled = false) } }
-    }
-
-    /**
-     * Runs while [id] is the current server: loads the account name, refreshes once the screen is opened and on
-     * reconnection.
-     */
+    /** Runs while [id] is the current server: loads the account name, and the shared refresh triggers. */
     private suspend fun serve(id: String): Unit = coroutineScope {
-        serving = Serving(id, this)
-        try {
-            launch { username.value = loadUsername(id) }
-            if (opened) launch { refresh(id, force = false, pulled = false) }
-            var wasOnline = connectivity.online.value
-            connectivity.online.collect { now ->
-                if (!wasOnline && now) launch { refresh(id, force = false, pulled = false) }
-                wasOnline = now
-            }
-        } finally {
-            serving = null
-        }
+        launch { username.value = loadUsername(id) }
+        runner.serve(id)
     }
 
     private suspend fun loadUsername(id: String): String = withContext(dispatchers.io) {
         (servers.credentials(id) as? AppResult.Success)?.value?.username.orEmpty()
     }
 
-    private fun launchRefresh(pulled: Boolean) {
-        val current = serving ?: return
-        current.scope.launch { refresh(current.id, force = true, pulled = pulled) }
-    }
-
-    private suspend fun refresh(id: String, force: Boolean, pulled: Boolean) {
-        session.update { it.started(pulled) }
-        var outcome: Outcome = Outcome.Cancelled
-        try {
-            outcome = when (val result = home.refresh(id, force)) {
-                is AppResult.Success -> Outcome.Succeeded
-                // Rejected credentials: the repository signed the server out and the navigation leaves the home,
-                // so nothing is shown as failed and an empty cache keeps loading until then.
-                is AppResult.Failure ->
-                    if (result.error == DomainError.Unauthorized) Outcome.Cancelled else Outcome.Failed(result.error)
+    private fun contentOf(cached: Cached?, session: RefreshSession, connection: ConnectivityState): HomeUiContent =
+        when {
+            cached == null -> HomeUiContent.Loading
+            !cached.isEmptyCache -> if (cached.libraryEmpty) HomeUiContent.EmptyLibrary else cached.loaded
+            else -> when (session.emptyState(connection)) {
+                null -> HomeUiContent.Loading
+                RefreshFailureKind.NoConnection -> HomeUiContent.NoConnectionEmpty
+                RefreshFailureKind.ServerUnreachable -> HomeUiContent.ServerUnreachableEmpty
+                RefreshFailureKind.LoadFailed -> HomeUiContent.LoadFailed
             }
-        } finally {
-            val online = connectivity.current() == ConnectivityState.Online
-            session.update { it.finished(outcome, pulled, online) }
         }
-    }
-
-    private fun contentOf(cached: Cached?, session: Session, connection: ConnectivityState): HomeUiContent = when {
-        cached == null -> HomeUiContent.Loading
-        !cached.isEmptyCache -> if (cached.libraryEmpty) HomeUiContent.EmptyLibrary else cached.loaded
-        session.active > 0 -> HomeUiContent.Loading
-        session.failure == null -> HomeUiContent.Loading
-        else -> when (RefreshFailureKind.of(session.failure, connection)) {
-            RefreshFailureKind.NoConnection -> HomeUiContent.NoConnectionEmpty
-            RefreshFailureKind.ServerUnreachable -> HomeUiContent.ServerUnreachableEmpty
-            RefreshFailureKind.LoadFailed -> HomeUiContent.LoadFailed
-        }
-    }
 
     private fun greetingNow(): HomeGreeting {
         val hour = Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(clock.zone()).hour

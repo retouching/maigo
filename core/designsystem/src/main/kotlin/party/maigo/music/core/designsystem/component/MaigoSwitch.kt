@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.IntOffset
 import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
@@ -69,7 +70,7 @@ fun MaigoSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     ) {
         Box(
             Modifier
-                .offset(x = thumbX)
+                .offset { IntOffset(thumbX.roundToPx(), 0) }
                 .size(sizes.switchThumb)
                 .clip(CircleShape)
                 .background(if (checked) colors.onPrimary else colors.textSecondary)

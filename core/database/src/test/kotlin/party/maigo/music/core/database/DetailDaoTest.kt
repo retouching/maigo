@@ -24,6 +24,7 @@ import party.maigo.music.core.database.dao.TrackWrite
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
 import party.maigo.music.core.database.entity.GenreEntity
+import party.maigo.music.core.database.entity.OutboxKey
 import party.maigo.music.core.database.entity.PageKey
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.StarKind
@@ -351,6 +352,54 @@ class DetailDaoTest {
         dao.observeInvalidation().test {
             awaitItem()
             dao.writeAlbum("a", albumWrite("al1"), listOf(trackWrite("t1")), fetchedAt = 100)
+            awaitItem()
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a snapshot lists the pending favorites of its server`() = runTest {
+        dao.writeAlbum("a", albumWrite("al1"), listOf(trackWrite("t1"), trackWrite("t2", number = 2)), fetchedAt = 100)
+        database.outboxDao().enqueue("a", StarKind.ALBUM, "al1", starred = true, currentStarredAt = null, now = 20)
+        database.outboxDao().enqueue("a", StarKind.TRACK, "t2", starred = true, currentStarredAt = null, now = 21)
+        database.outboxDao().enqueue("b", StarKind.TRACK, "t1", starred = true, currentStarredAt = null, now = 22)
+
+        val snapshot = assertNotNull(dao.albumSnapshot("a", "al1"))
+
+        assertEquals(setOf(OutboxKey(StarKind.ALBUM, "al1"), OutboxKey(StarKind.TRACK, "t2")), snapshot.pending)
+        dao.writeArtist("a", artist("a", "ar1"), listOf(albumWrite("al1")), fetchedAt = 100)
+        dao.writePlaylist("a", playlist("p1"), listOf(trackWrite("t2")), fetchedAt = 100)
+        assertEquals(snapshot.pending, assertNotNull(dao.artistSnapshot("a", "ar1")).pending)
+        assertEquals(snapshot.pending, assertNotNull(dao.playlistSnapshot("a", "p1")).pending)
+    }
+
+    @Test
+    fun `a snapshot names the track artists the cache knows`() = runTest {
+        database.catalogDao().upsertArtists(listOf(artist("a", "ar1"), artist("b", "ar2")))
+        dao.writeAlbum(
+            "a",
+            albumWrite("al1"),
+            listOf(trackWrite("t1", artists = listOf("ar1", "ar2"))),
+            fetchedAt = 100
+        )
+        dao.writePlaylist(
+            "a",
+            playlist("p1"),
+            listOf(trackWrite("t1", artists = listOf("ar1", "ar2"))),
+            fetchedAt = 100
+        )
+
+        assertEquals(mapOf("ar1" to "Artist ar1"), assertNotNull(dao.albumSnapshot("a", "al1")).artistNames)
+        assertEquals(mapOf("ar1" to "Artist ar1"), assertNotNull(dao.playlistSnapshot("a", "p1")).artistNames)
+    }
+
+    @Test
+    fun `the invalidation flow emits when a pending favorite is settled`() = runTest {
+        dao.writeAlbum("a", albumWrite("al1"), listOf(trackWrite("t1")), fetchedAt = 100)
+        database.outboxDao().enqueue("a", StarKind.TRACK, "t1", starred = true, currentStarredAt = null, now = 20)
+        dao.observeInvalidation().test {
+            awaitItem()
+            database.outboxDao().deleteIfUnchanged("a", StarKind.TRACK, "t1", createdAt = 20)
             awaitItem()
             cancelAndIgnoreRemainingEvents()
         }

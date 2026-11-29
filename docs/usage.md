@@ -17,6 +17,14 @@ The home screen greets the user by name: "Good morning" from 5:00, "Good afterno
 - **Other failures**: with nothing saved yet, a server error shows "Loading failed" and **Retry**. A server without music shows "Empty library".
 - **Rejected credentials**: when the server refuses the saved username or password, maigo forgets that server (its saved data, covers and credentials) and opens the add-server screen with the address and username filled in, and "Incorrect username or password." shown. Only the password is typed again.
 
+## Album page
+
+An album opens from a card, a tile or a menu. It shows the cover, the title, the artist (tap it to open the artist), then the year, the number of tracks and the total length, for example "2024, 12 tracks, 52 min". Under it, the heart adds the album to the favorites or removes it, and "…" opens the album menu (favorite, pin, go to artist). Play, shuffle and download are shown grayed out: they come with playback and downloads. The tracks follow, with a "Disc 1", "Disc 2" header when the album has several discs; each track shows its number on its disc, its artists when they differ from the album's, a small heart when it is a favorite, and its length. Tapping a track does nothing yet; its "…" opens the track menu (favorite, go to album, go to artist, one entry per artist when there are several).
+
+- **Favorites offline**: a heart changed without a connection shows at once, gray with a small clock until the server receives it. If the server refuses it, the heart goes back to what it was.
+- **Refresh**: the page refreshes when it is opened or when maigo comes back to the foreground and the album is more than 15 minutes old, when the connection comes back, and when you pull down. A failed refresh shows the same notification as the home, with **Retry**.
+- **Offline**: an album opened before shows as it was saved. An album never opened shows "No connection" (or "Server unreachable") and "This album is not saved on the device yet.", with **Retry**. Another failure shows "Loading failed" and **Retry**.
+
 ## Language
 
 maigo is available in English and French and follows the language of your device. On Android 13 and later you can also set it per app in Android settings, under Languages.

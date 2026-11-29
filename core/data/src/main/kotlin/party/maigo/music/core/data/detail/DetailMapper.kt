@@ -4,6 +4,8 @@ import party.maigo.music.core.database.dao.AlbumSnapshot
 import party.maigo.music.core.database.dao.ArtistSnapshot
 import party.maigo.music.core.database.dao.PlaylistSnapshot
 import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.OutboxKey
+import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.model.detail.AlbumDetail
@@ -29,7 +31,15 @@ internal fun AlbumSnapshot.toDetail(serverId: String): AlbumDetail {
         } else {
             track.displayArtist.isNotBlank() && track.displayArtist != album.displayArtist
         }
-        track.toItem(serverId, artists, showArtists = differs, number = track.trackNumber, fallback = albumCover)
+        track.toItem(
+            serverId = serverId,
+            artists = artists,
+            showArtists = differs,
+            number = track.trackNumber,
+            fallback = albumCover,
+            names = artistNames,
+            pending = pending
+        )
     }
     val discs = tracks.zip(items)
         .groupBy({ it.first.discNumber ?: 1 }, { it.second })
@@ -45,7 +55,8 @@ internal fun AlbumSnapshot.toDetail(serverId: String): AlbumDetail {
         durationMs = album.durationMs,
         cover = albumCover,
         favorite = album.starredAt != null,
-        discs = discs
+        discs = discs,
+        favoritePending = OutboxKey(StarKind.ALBUM, album.id) in pending
     )
 }
 
@@ -55,7 +66,8 @@ internal fun ArtistSnapshot.toDetail(serverId: String) = ArtistDetail(
     albumCount = artist.albumCount,
     cover = cover(serverId, artist.coverArtId),
     favorite = artist.starredAt != null,
-    albums = albums.map { ArtistAlbum(it.toCard(serverId), it.year) }
+    albums = albums.map { ArtistAlbum(it.toCard(serverId), it.year) },
+    favoritePending = OutboxKey(StarKind.ARTIST, artist.id) in pending
 )
 
 internal fun PlaylistSnapshot.toDetail(serverId: String): PlaylistDetail {
@@ -66,7 +78,9 @@ internal fun PlaylistSnapshot.toDetail(serverId: String): PlaylistDetail {
             artists = links[track.id].orEmpty(),
             showArtists = track.displayArtist.isNotBlank(),
             number = null,
-            fallback = null
+            fallback = null,
+            names = artistNames,
+            pending = pending
         )
     }
     return PlaylistDetail(
@@ -81,12 +95,15 @@ internal fun PlaylistSnapshot.toDetail(serverId: String): PlaylistDetail {
     )
 }
 
+@Suppress("LongParameterList") // one row and what the page around it tells
 private fun TrackEntity.toItem(
     serverId: String,
     artists: List<TrackArtistEntity>,
     showArtists: Boolean,
     number: Int?,
-    fallback: CoverArt?
+    fallback: CoverArt?,
+    names: Map<String, String>,
+    pending: Set<OutboxKey>
 ) = TrackItem(
     id = id,
     title = title,
@@ -97,7 +114,9 @@ private fun TrackEntity.toItem(
     durationMs = durationMs,
     favorite = starredAt != null,
     albumId = albumId,
-    cover = cover(serverId, coverArtId) ?: fallback
+    cover = cover(serverId, coverArtId) ?: fallback,
+    favoritePending = OutboxKey(StarKind.TRACK, id) in pending,
+    artistNames = artists.mapNotNull { link -> names[link.artistId]?.let { link.artistId to it } }.toMap()
 )
 
 private fun AlbumEntity.toCard(serverId: String) =

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_refresh_error">Actualisation impossible</string>
+    <string name="library_load_failed">Chargement impossible</string>
+    <string name="library_retry">Réessayer</string>
+    <string name="library_action_refresh">Actualiser</string>
+    <string name="library_offline_title">Pas de connexion</string>
+    <string name="library_server_unreachable_title">Serveur injoignable</string>
+    <string name="library_album_offline_body">Cet album n\'est pas encore enregistré sur l\'appareil.</string>
+    <string name="library_album_server_unreachable_body">Le serveur ne répond pas et cet album n\'est pas encore enregistré sur l\'appareil.</string>
+    <plurals name="library_tracks">
+        <item quantity="one">%d titre</item>
+        <item quantity="many">%d titres</item>
+        <item quantity="other">%d titres</item>
+    </plurals>
+    <string name="library_duration_minutes">%d min</string>
+    <string name="library_duration_hours">%1$d h %2$02d</string>
+</resources>

@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -33,14 +34,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -87,8 +86,9 @@ private fun SheetBody(onDismiss: () -> Unit, modifier: Modifier, content: @Compo
     var shown by remember { mutableStateOf(!animations) }
     LaunchedEffect(Unit) { shown = true }
     val closeLabel = stringResource(R.string.maigo_close)
-    val maxHeight = (LocalConfiguration.current.screenHeightDp * sizes.sheetMaxHeightFraction).dp
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // The window's own height, measured: the configuration's screen height depends on the target SDK insets.
+        val panelMaxHeight = maxHeight * sizes.sheetMaxHeightFraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -105,7 +105,7 @@ private fun SheetBody(onDismiss: () -> Unit, modifier: Modifier, content: @Compo
             Column(
                 modifier = modifier
                     .fillMaxWidth()
-                    .heightIn(max = maxHeight)
+                    .heightIn(max = panelMaxHeight)
                     .testTag(SHEET_PANEL_TAG)
                     .clip(MaigoTheme.shapes.sheet)
                     .background(colors.surface)

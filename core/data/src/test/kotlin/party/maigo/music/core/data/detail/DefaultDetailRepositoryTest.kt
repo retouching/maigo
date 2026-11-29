@@ -334,6 +334,59 @@ class DefaultDetailRepositoryTest {
     }
 
     @Test
+    fun `a favorite waiting to be sent is flagged on the album, its track and the artist, then cleared`() =
+        runTest(dispatcher) {
+            serve(albumDto(listOf(song("t1", 1), song("t2", 2))))
+            provider.artistResults["ar1"] =
+                FakeMusicProvider.Programmed(AppResult.Success(ArtistWithAlbumsDto(id = "ar1", name = "Zinc Owls")))
+            val repository = repository()
+            repository.refreshAlbum("s", "al1", force = false)
+            repository.refreshArtist("s", "ar1", force = false)
+
+            repository.observeAlbum("s", "al1").test {
+                val before = awaitItem()
+                assertEquals(false, before?.favoritePending)
+                database.outboxDao().toggle("s", StarKind.ALBUM, "al1", now = 5_000L)
+                database.outboxDao().toggle("s", StarKind.TRACK, "t2", now = 5_001L)
+                database.outboxDao().toggle("s", StarKind.ARTIST, "ar1", now = 5_002L)
+                var album = awaitItem()
+                while (album?.discs?.single()?.tracks?.last()?.favoritePending != true) album = awaitItem()
+                assertEquals(true, album.favoritePending)
+                assertEquals(true, album.favorite)
+                assertEquals(listOf(false, true), album.discs.single().tracks.map { it.favoritePending })
+                assertEquals(true, repository.observeArtist("s", "ar1").first()?.favoritePending)
+
+                database.outboxDao().deleteIfUnchanged("s", StarKind.TRACK, "t2", createdAt = 5_001L)
+                assertEquals(listOf(false, false), awaitItem()?.discs?.single()?.tracks?.map { it.favoritePending })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `a track names the artists the cache knows`() = runTest(dispatcher) {
+        serve(
+            albumDto(
+                listOf(
+                    song(
+                        "t1",
+                        1,
+                        artists = listOf(ArtistRefDto("ar1", "Zinc Owls"), ArtistRefDto("ar9", "Paper Kites")),
+                        display = "Zinc Owls, Paper Kites"
+                    )
+                )
+            )
+        )
+        provider.artistResults["ar1"] =
+            FakeMusicProvider.Programmed(AppResult.Success(ArtistWithAlbumsDto(id = "ar1", name = "Zinc Owls")))
+        val repository = repository()
+        repository.refreshArtist("s", "ar1", force = false)
+        repository.refreshAlbum("s", "al1", force = false)
+
+        val track = repository.observeAlbum("s", "al1").first()?.discs?.single()?.tracks?.single()
+        assertEquals(mapOf("ar1" to "Zinc Owls"), track?.artistNames)
+    }
+
+    @Test
     fun `a refresh that overlapped a send writes but leaves the page stale`() = runTest(dispatcher) {
         serve(albumDto(listOf(song("t1", 1))))
         val repository = repository()

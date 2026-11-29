@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -44,6 +41,7 @@ import party.maigo.music.core.designsystem.component.MaigoIconButton
 import party.maigo.music.core.designsystem.component.MaigoItemMenuCallbacks
 import party.maigo.music.core.designsystem.component.MaigoItemMenuSheet
 import party.maigo.music.core.designsystem.component.MaigoNotificationHost
+import party.maigo.music.core.designsystem.component.MaigoPullToRefreshBox
 import party.maigo.music.core.designsystem.icon.MaigoIcons
 import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
@@ -221,7 +219,6 @@ private fun HomeMenu(menu: HomeMenuUi, targets: HomeTargets) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomeBody(
     state: HomeUiState,
@@ -230,19 +227,10 @@ private fun HomeBody(
     modifier: Modifier = Modifier
 ) {
     val onAction = targets.onAction
-    val pullState = rememberPullToRefreshState()
-    PullToRefreshBox(
+    MaigoPullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { onAction(HomeAction.Refresh) },
-        modifier = modifier,
-        state = pullState,
-        indicator = {
-            PullIndicator(
-                state = pullState,
-                isRefreshing = state.isRefreshing,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
-        }
+        modifier = modifier
     ) {
         val refreshLabel = stringResource(R.string.home_action_refresh)
         val loadingLabel = stringResource(DesignR.string.maigo_loading)

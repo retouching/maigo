@@ -111,6 +111,11 @@ data class MaigoSizes(
     val detailTop: Dp = 4.dp,
     val detailTitleTop: Dp = 14.dp,
     val detailTextGap: Dp = 4.dp,
+    /** Action row of a detail page: 14dp above it, 6dp below (mockup `.acts`). */
+    val actionRowTop: Dp = 14.dp,
+    val actionRowBottom: Dp = 6.dp,
+    /** Empty state of a detail page, under the top bar (mockups 2.4, 2.5 and 2.7). */
+    val detailEmptyStateTop: Dp = 150.dp,
     val footerVerticalPadding: Dp = 16.dp,
     val listCover: Dp = 48.dp,
     val listMinHeight: Dp = 60.dp,

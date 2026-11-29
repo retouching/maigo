@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_refresh_error">Refresh failed</string>
+    <string name="library_load_failed">Loading failed</string>
+    <string name="library_retry">Retry</string>
+    <string name="library_action_refresh">Refresh</string>
+    <string name="library_offline_title">No connection</string>
+    <string name="library_server_unreachable_title">Server unreachable</string>
+    <string name="library_album_offline_body">This album is not saved on the device yet.</string>
+    <string name="library_album_server_unreachable_body">The server is not responding and this album is not saved on the device yet.</string>
+    <plurals name="library_tracks">
+        <item quantity="one">%d track</item>
+        <item quantity="other">%d tracks</item>
+    </plurals>
+    <string name="library_duration_minutes">%d min</string>
+    <string name="library_duration_hours">%1$d h %2$02d min</string>
+</resources>

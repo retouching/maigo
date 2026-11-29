@@ -8,6 +8,7 @@ import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
 import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.GenreEntity
+import party.maigo.music.core.database.entity.OutboxKey
 import party.maigo.music.core.database.entity.PageEntryEntity
 import party.maigo.music.core.database.entity.PageFetchEntity
 import party.maigo.music.core.database.entity.PlaylistEntity
@@ -80,6 +81,13 @@ class HolderDetailDao(private val holder: MaigoDatabaseHolder) : DetailDao() {
 
     override suspend fun trackArtistsOfPlaylist(serverId: String, playlistId: String): List<TrackArtistEntity> =
         error(UNUSED)
+
+    override suspend fun artistNamesOfAlbum(serverId: String, albumId: String): List<ArtistNameRow> = error(UNUSED)
+
+    override suspend fun artistNamesOfPlaylist(serverId: String, playlistId: String): List<ArtistNameRow> =
+        error(UNUSED)
+
+    override suspend fun pendingKeys(serverId: String): List<OutboxKey> = error(UNUSED)
 
     override suspend fun upsertAlbums(albums: List<AlbumEntity>) = error(UNUSED)
 
