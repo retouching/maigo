@@ -138,6 +138,8 @@ dependencies {
     androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(libs.androidx.room.runtime)
+    androidTestImplementation(libs.androidx.datastore.preferences)
+    androidTestImplementation(libs.sqlcipher.android)
     kspAndroidTest(libs.hilt.compiler)
 }
 

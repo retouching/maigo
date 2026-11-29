@@ -60,6 +60,14 @@ class FakeOpenSubsonicServerDecodingTest {
     }
 
     @Test
+    fun anEmptyLibraryDecodesAsEmptyLists() = runBlocking {
+        fake.emptyLibrary = true
+        assertTrue(provider.albumList(credentials, AlbumListQuery.Newest, size = 50, offset = 0).value().isEmpty())
+        assertTrue(provider.artists(credentials).value().isEmpty())
+        assertTrue(provider.playlists(credentials).value().isEmpty())
+    }
+
+    @Test
     fun anAlbumWithTwoDiscsDecodes() = runBlocking {
         val album = provider.album(credentials, "al-3").value()
         assertEquals("Les Heures Bleues", album.name)

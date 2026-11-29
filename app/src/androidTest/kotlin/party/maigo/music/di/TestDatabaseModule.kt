@@ -9,6 +9,8 @@ import dagger.hilt.components.SingletonComponent
 import dagger.hilt.testing.TestInstallIn
 import java.io.File
 import javax.inject.Singleton
+import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
+import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.dao.CatalogDao
@@ -40,6 +42,7 @@ import party.maigo.music.core.database.dao.SearchRowsDao
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.dao.StorageDao
 import party.maigo.music.core.database.di.DatabaseModule
+import party.maigo.music.core.database.search.SearchIndexCallback
 
 /**
  * Replaces the encrypted on-disk database with an in-memory one, so each test starts from an empty store.
@@ -48,13 +51,20 @@ import party.maigo.music.core.database.di.DatabaseModule
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [DatabaseModule::class])
 object TestDatabaseModule {
+    private val TEST_PASSPHRASE = "test-passphrase".toByteArray()
+
     @Provides
     @Singleton
-    fun provideDatabaseHolder(@ApplicationContext context: Context): MaigoDatabaseHolder = MaigoDatabaseHolder(
-        databaseFile = File(context.cacheDir, "test-${MaigoDatabase.FILE_NAME}")
-    ) {
-        Room.inMemoryDatabaseBuilder(context, MaigoDatabase::class.java).build()
-    }
+    fun provideDatabaseHolder(@ApplicationContext context: Context, logger: AppLogger): MaigoDatabaseHolder =
+        MaigoDatabaseHolder(databaseFile = File(context.cacheDir, "test-${MaigoDatabase.FILE_NAME}")) {
+            // The search index needs FTS5, which the system SQLite lacks: the in-memory database opens through
+            // SQLCipher like the real one. The callback builds the index, as in production.
+            System.loadLibrary("sqlcipher")
+            Room.inMemoryDatabaseBuilder(context, MaigoDatabase::class.java)
+                .openHelperFactory(SupportOpenHelperFactory(TEST_PASSPHRASE))
+                .addCallback(SearchIndexCallback(logger))
+                .build()
+        }
 
     @Provides
     @Singleton

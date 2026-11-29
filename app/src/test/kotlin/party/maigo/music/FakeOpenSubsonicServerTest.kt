@@ -249,6 +249,24 @@ class FakeOpenSubsonicServerTest {
     }
 
     @Test
+    fun anEmptyLibraryAnswersEveryListEmptyAndComesBack() {
+        fake.emptyLibrary = true
+        assertTrue(albumList("newest").isEmpty())
+        assertTrue(albumList("alphabeticalByName").isEmpty())
+        assertTrue(call("getArtists").getValue("artists").jsonObject.items("index").isEmpty())
+        assertTrue(call("getPlaylists").list("playlists", "playlist").isEmpty())
+        assertTrue(call("getGenres").list("genres", "genre").isEmpty())
+        assertTrue(call("getSongsByGenre", "genre" to "Ambient").list("songsByGenre", "song").isEmpty())
+        assertTrue(call("getRandomSongs", "size" to "50").list("randomSongs", "song").isEmpty())
+        assertTrue(call("getStarred2")["starred2"]?.jsonObject.orEmpty().isEmpty())
+        val found = call("search3", "query" to "a")["searchResult3"]?.jsonObject.orEmpty()
+        assertTrue(found.isEmpty())
+        assertEquals("ok", call("ping").text("status"))
+        fake.emptyLibrary = false
+        assertTrue(albumList("newest").isNotEmpty())
+    }
+
+    @Test
     fun aNewAccountHidesTheStarsAndShowsThemBackAfterwards() {
         call("star", "id" to "tr-1")
         call("star", "albumId" to "al-3")

@@ -30,7 +30,8 @@ import okio.ByteString.Companion.toByteString
  *
  * The test sets, while the app runs: [down] (the connection is cut before any answer, like a stopped server),
  * [pingError] and [homeError] (a Subsonic error code answered instead of the ping or of the home calls),
- * [errorFor] (a Subsonic error code, 40, 50 or 70, for one path such as `/rest/getAlbum.view`) and [freshAccount]
+ * [errorFor] (a Subsonic error code, 40, 50 or 70, for one path such as `/rest/getAlbum.view`), [emptyLibrary] (a
+ * server with no music) and [freshAccount]
  * (no play, no favorite, nothing played lately; the stars kept come back when it is off). [callsTo] counts the
  * calls of an endpoint and [calls] keeps their parameters (never the credentials), the calls received while [down]
  * included.
@@ -60,6 +61,10 @@ class FakeOpenSubsonicServer {
         set(value) {
             catalog.fresh = value
         }
+
+    /** A server that holds no music: every list answers empty (albums, artists, playlists, genres, songs, search). */
+    @Volatile
+    var emptyLibrary = false
 
     val port: Int get() = server.port
 
@@ -120,7 +125,32 @@ class FakeOpenSubsonicServer {
         return json(body)
     }
 
-    private fun bodyFor(path: String, url: HttpUrl): String? = when (path) {
+    private fun bodyFor(path: String, url: HttpUrl): String? {
+        if (emptyLibrary) emptyBodyFor(path)?.let { return it }
+        return catalogBodyFor(path, url)
+    }
+
+    private fun emptyBodyFor(path: String): String? {
+        val nothing = buildJsonObject {}
+        return when (path) {
+            "/rest/getAlbumList2.view" -> ok("albumList2" to nothing)
+            "/rest/getArtists.view" -> ok(
+                "artists" to buildJsonObject {
+                    put("ignoredArticles", "")
+                    put("index", JsonArray(emptyList()))
+                }
+            )
+            "/rest/getPlaylists.view" -> ok("playlists" to nothing)
+            "/rest/getGenres.view" -> ok("genres" to nothing)
+            "/rest/search3.view" -> ok("searchResult3" to nothing)
+            "/rest/getRandomSongs.view" -> ok("randomSongs" to nothing)
+            "/rest/getSongsByGenre.view" -> ok("songsByGenre" to nothing)
+            "/rest/getStarred2.view" -> ok("starred2" to nothing)
+            else -> null
+        }
+    }
+
+    private fun catalogBodyFor(path: String, url: HttpUrl): String? = when (path) {
         "/rest/getAlbumList2.view" -> albumList(url)
         "/rest/getAlbum.view" -> catalog.album(url.id())?.let { ok("album" to catalog.albumJson(it, withSongs = true)) }
             ?: failure(CODE_NOT_FOUND)
