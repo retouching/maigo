@@ -30,4 +30,9 @@ dependencies {
     testImplementation(libs.robolectric)
     // Robolectric needs the JUnit 4 runner; the vintage engine runs it on the JUnit Platform.
     testRuntimeOnly(libs.junit.vintage.engine)
+
+    androidTestImplementation(libs.androidx.room.runtime)
+    androidTestImplementation(libs.androidx.room.ktx)
+    androidTestImplementation(libs.sqlcipher.android)
+    androidTestImplementation(libs.kotlinx.coroutines.core)
 }

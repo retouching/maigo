@@ -17,6 +17,8 @@ import party.maigo.music.core.data.pins.DefaultPinsRepository
 import party.maigo.music.core.data.pins.PinsRepository
 import party.maigo.music.core.data.reset.AppDataResetter
 import party.maigo.music.core.data.reset.DefaultAppDataResetter
+import party.maigo.music.core.data.search.DefaultSearchRepository
+import party.maigo.music.core.data.search.SearchRepository
 import party.maigo.music.core.data.server.DefaultServerRepository
 import party.maigo.music.core.data.server.ServerRepository
 
@@ -50,4 +52,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindItemActions(actions: DefaultItemActions): ItemActions
+
+    @Binds
+    @Singleton
+    abstract fun bindSearchRepository(repository: DefaultSearchRepository): SearchRepository
 }

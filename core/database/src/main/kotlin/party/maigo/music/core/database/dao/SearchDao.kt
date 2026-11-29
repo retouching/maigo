@@ -5,7 +5,9 @@ import androidx.room.Dao
 import androidx.room.RawQuery
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
+import party.maigo.music.core.database.search.SearchLimits
 import party.maigo.music.core.database.search.SearchQueryBuilder
+import party.maigo.music.core.database.search.SearchSql
 
 /** What a search hit is: one of the three indexed tables. */
 enum class SearchKind(val value: String) {
@@ -40,9 +42,15 @@ abstract class SearchDao {
     @RawQuery
     abstract suspend fun rawSearch(query: SupportSQLiteQuery): List<SearchHitRow>
 
-    /** Best hits first, at most [limit]. A blank query returns nothing. */
-    open suspend fun search(serverId: String, rawQuery: String, limit: Int): List<SearchHit> {
-        val built = SearchQueryBuilder.build(serverId, rawQuery, limit, healthyKinds())
+    /** Best hits first, at most [limit] all kinds together. A blank query returns nothing. */
+    open suspend fun search(serverId: String, rawQuery: String, limit: Int): List<SearchHit> =
+        run(SearchQueryBuilder.build(serverId, rawQuery, limit, healthyKinds()))
+
+    /** Best hits first, at most the [limits] of each kind, so a kind with many good matches hides no other. */
+    open suspend fun search(serverId: String, rawQuery: String, limits: SearchLimits): List<SearchHit> =
+        run(SearchQueryBuilder.build(serverId, rawQuery, limits, healthyKinds()))
+
+    private suspend fun run(built: SearchSql?): List<SearchHit> {
         val rows = if (built == null) {
             emptyList()
         } else {

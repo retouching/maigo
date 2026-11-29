@@ -2,6 +2,15 @@ package party.maigo.music.core.database.search
 
 import party.maigo.music.core.common.text.SearchNormalizer
 
+/** How many hits of each kind a search returns, best first. A negative count is read as 0. */
+data class SearchLimits(val tracks: Int, val albums: Int, val artists: Int) {
+    internal fun of(kind: String): Int = when (kind) {
+        "track" -> tracks
+        "album" -> albums
+        else -> artists
+    }.coerceAtLeast(0)
+}
+
 /** A parameterized SQL statement: [sql] holds only `?` placeholders, every value is in [args]. */
 class SearchSql(val sql: String, val args: List<Any>)
 
@@ -18,6 +27,8 @@ class SearchSql(val sql: String, val args: List<Any>)
  * - `rank`, lower is better: 0 exact name, 1000 name starts with the query, 1500 artist equals the query,
  *   2000 any other match, plus the `bm25` score (a small negative number) for trigram matches, with weights
  *   title 10, artist 5, album name 3. Ties are ordered by `kind`, then `id`, so the result is stable.
+ * - With [SearchLimits] each kind is cut on its own, best first, in a subselect before the `UNION ALL`, so a kind
+ *   with many good matches never hides another.
  */
 object SearchQueryBuilder {
     private const val MIN_TRIGRAM_LENGTH = 3
@@ -45,25 +56,49 @@ object SearchQueryBuilder {
      * [healthyKinds] (the tables whose index setup succeeded); a short query reads the base tables and ignores it.
      * A negative [limit] counts as 0 (SQLite reads a negative `LIMIT` as no limit).
      */
-    fun build(serverId: String, rawQuery: String, limit: Int, healthyKinds: Set<String> = allKinds): SearchSql? {
-        val query = SearchNormalizer.normalize(rawQuery)
-        return if (query.isEmpty()) null else buildFor(serverId, query, limit, healthyKinds)
-    }
+    fun build(serverId: String, rawQuery: String, limit: Int, healthyKinds: Set<String> = allKinds): SearchSql? =
+        buildFor(serverId, SearchNormalizer.normalize(rawQuery), healthyKinds, null, limit)
 
-    private fun buildFor(serverId: String, query: String, limit: Int, healthyKinds: Set<String>): SearchSql? {
+    /** Like the overload with one limit, but each kind is limited by [limits] on its own. */
+    fun build(
+        serverId: String,
+        rawQuery: String,
+        limits: SearchLimits,
+        healthyKinds: Set<String> = allKinds
+    ): SearchSql? = buildFor(serverId, SearchNormalizer.normalize(rawQuery), healthyKinds, limits, 0)
+
+    private fun buildFor(
+        serverId: String,
+        query: String,
+        healthyKinds: Set<String>,
+        limits: SearchLimits?,
+        limit: Int
+    ): SearchSql? {
+        if (query.isEmpty()) return null
         val useTrigram = query.codePointCount(0, query.length) >= MIN_TRIGRAM_LENGTH
         val args = mutableListOf<Any>()
-        val selects = sources.flatMap { source ->
-            if (useTrigram) {
-                if (source.kind in healthyKinds) listOf(trigramSelect(source, serverId, query, args)) else emptyList()
-            } else {
-                listOf(prefixSelect(source, serverId, query, args), scanSelect(source, serverId, query, args))
+        val groups = sources.mapNotNull { source ->
+            val selects = when {
+                !useTrigram -> listOf(
+                    prefixSelect(source, serverId, query, args),
+                    scanSelect(source, serverId, query, args)
+                )
+                source.kind in healthyKinds -> listOf(trigramSelect(source, serverId, query, args))
+                else -> emptyList()
+            }
+            val union = selects.joinToString(" UNION ALL ")
+            when {
+                selects.isEmpty() -> null
+                limits == null -> union
+                else -> {
+                    args += limits.of(source.kind)
+                    "SELECT kind, id, rank FROM (SELECT kind, id, rank FROM ($union) ORDER BY rank, id LIMIT ?)"
+                }
             }
         }
-        if (selects.isEmpty()) return null
-        args += limit.coerceAtLeast(0)
-        val sql = "SELECT kind, id, rank FROM (${selects.joinToString(" UNION ALL ")}) ORDER BY rank, kind, id LIMIT ?"
-        return SearchSql(sql, args)
+        val all = "SELECT kind, id, rank FROM (${groups.joinToString(" UNION ALL ")}) ORDER BY rank, kind, id"
+        if (limits == null) args += limit.coerceAtLeast(0)
+        return if (groups.isEmpty()) null else SearchSql(if (limits == null) "$all LIMIT ?" else all, args)
     }
 
     /** A quoted FTS5 phrase: `"` doubled, everything else (`*`, `NOT`, `NEAR`, `:`...) is literal inside quotes. */

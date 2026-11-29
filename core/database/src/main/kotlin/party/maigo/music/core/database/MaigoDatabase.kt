@@ -12,6 +12,7 @@ import party.maigo.music.core.database.dao.PinDao
 import party.maigo.music.core.database.dao.PlaylistDao
 import party.maigo.music.core.database.dao.RecentSearchDao
 import party.maigo.music.core.database.dao.SearchDao
+import party.maigo.music.core.database.dao.SearchRowsDao
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
@@ -67,6 +68,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun homeDao(): HomeDao
 
     abstract fun searchDao(): SearchDao
+
+    abstract fun searchRowsDao(): SearchRowsDao
 
     abstract fun pinDao(): PinDao
 

@@ -23,6 +23,7 @@ import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.database.migrations.MIGRATION_1_2
 import party.maigo.music.core.database.migrations.MIGRATION_2_3
 import party.maigo.music.core.database.search.SearchIndexCallback
+import party.maigo.music.core.database.search.SearchLimits
 
 /** Real FTS5 trigram queries on a SQLCipher database with `SearchIndexCallback`. Run on a device. */
 class SearchOnDeviceTest {
@@ -374,6 +375,21 @@ class SearchOnDeviceTest {
         // the table that failed is reported once, with a fixed message; the healthy kinds still answer
         assertEquals(listOf("Search index setup failed for tracks"), errors)
         assertEquals(listOf(SearchKind.ALBUM to "al1"), ids(db, "still"))
+    }
+
+    @Test
+    fun aKindIsNotStarvedByBetterRankedHitsOfAnother() = runBlocking {
+        val db = open().apply { seed() }
+        db.catalogDao().upsertTracks((1..150).map { track("a", "t$it", "Love song $it") } + track("a", "tx", "Love"))
+        db.catalogDao().upsertArtists(listOf(artist("a", "ar1", "Lovesick Owls")))
+        db.catalogDao().upsertAlbums(listOf(album("a", "al1", "Loveless")))
+
+        val hits = db.searchDao().search("a", "love", SearchLimits(tracks = 20, albums = 10, artists = 10))
+
+        assertEquals(20, hits.count { it.kind == SearchKind.TRACK })
+        assertEquals(listOf("ar1"), hits.filter { it.kind == SearchKind.ARTIST }.map { it.id })
+        assertEquals(listOf("al1"), hits.filter { it.kind == SearchKind.ALBUM }.map { it.id })
+        assertEquals("tx", hits.first { it.kind == SearchKind.TRACK }.id)
     }
 }
 

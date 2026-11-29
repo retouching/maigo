@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import party.maigo.music.core.database.search.SearchLimits
 import party.maigo.music.core.database.search.SearchQueryBuilder
 
 class SearchQueryBuilderTest {
@@ -138,5 +139,33 @@ class SearchQueryBuilderTest {
             val query = checkNotNull(SearchQueryBuilder.build("s", text, 5))
             assertEquals(query.sql.count { it == '?' }, query.args.size)
         }
+    }
+
+    @Test
+    fun `per kind limits cut each kind before the union`() {
+        val query =
+            checkNotNull(SearchQueryBuilder.build("s", "Beyoncé", SearchLimits(tracks = 7, albums = 5, artists = 3)))
+
+        // one limited subselect per kind: the three limits are bound, in the order of the kinds' selects
+        assertEquals(3, Regex("LIMIT \\?").findAll(query.sql).count())
+        assertEquals(listOf(7, 5, 3), query.args.filterIsInstance<Int>())
+        assertFalse(query.sql.contains("7"))
+    }
+
+    @Test
+    fun `short queries are limited per kind too`() {
+        val query = checkNotNull(SearchQueryBuilder.build("s", "be", SearchLimits(tracks = 7, albums = 5, artists = 3)))
+
+        assertEquals(3, Regex("LIMIT \\?").findAll(query.sql).count())
+        assertEquals(listOf(7, 5, 3), query.args.filterIsInstance<Int>())
+    }
+
+    @Test
+    fun `a kind without an index is left out of a limited trigram query`() {
+        val query = checkNotNull(
+            SearchQueryBuilder.build("s", "beyonce", SearchLimits(7, 5, 3), healthyKinds = setOf("artist"))
+        )
+
+        assertEquals(listOf(3), query.args.filterIsInstance<Int>())
     }
 }

@@ -146,10 +146,13 @@ class FakeMusicProvider(
         @Volatile
         var gate: CompletableDeferred<Unit>? = null
 
+        /** When true, the call waits for the gate even if its caller is cancelled (a call already sent). */
+        var ignoresCancellation = false
+
         suspend fun answer(): AppResult<T> {
             if (delayMs > 0) delay(delayMs)
             val answer = result
-            gate?.await()
+            gate?.let { if (ignoresCancellation) withContext(NonCancellable) { it.await() } else it.await() }
             return answer
         }
 
