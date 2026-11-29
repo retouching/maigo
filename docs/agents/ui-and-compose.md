@@ -20,6 +20,7 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 - **Soft and rounded.** Large radii, pill-shaped buttons and tabs, related fields grouped in one card.
 - **Quiet chrome.** One primary action per screen, at the bottom. Secondary information is short, muted, and placed where it does not compete with the title.
 - The brand icon (`docs/assets/icon.svg`, `ic_maigo` in `:core:designsystem`) is a compass with a faceted 5-point star, tilted 10.5°. It is shown as is: no background tile, no tint, no effect. Launcher: `ic_launcher_foreground` (logo inside the 66dp safe zone of the 108dp canvas) on `background`, plus `ic_launcher_monochrome` for themed icons.
+- The README header (`docs/assets/header.png`, 1200×630) is the same picture as the site preview image: logo, name, tagline and a phone screenshot of the home on the page background. Regenerate it when the home screen changes; the badges stay below it.
 
 ### Typography
 - Two families (SIL OFL), bundled as variable fonts in `:core:designsystem/src/main/res/font/`. Never use downloadable fonts (they require Google Play Services).

@@ -1,11 +1,5 @@
 <p align="center">
-  <img alt="maigo" src="docs/assets/icon.svg" width="160">
-</p>
-
-<h1 align="center">maigo</h1>
-
-<p align="center">
-  Fast, private, offline-first Navidrome client for Android.
+  <img alt="maigo, a fast, private, offline-first Navidrome client for Android" src="docs/assets/header.png" width="1200">
 </p>
 
 <p align="center">
