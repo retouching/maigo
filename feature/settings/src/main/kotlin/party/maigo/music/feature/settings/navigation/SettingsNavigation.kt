@@ -14,8 +14,8 @@ import party.maigo.music.feature.settings.search.SettingsSearchRoute
  * [navController] in the graph they are declared in; [onBack] leaves the settings page. Signing out is not a callback:
  * [party.maigo.music.core.data.session.SessionEvents] tells the app's navigation, which clears the whole stack.
  *
- * A search result goes back to the page under it and sets its `focus` (the page scrolls to the row and lights it);
- * without a settings page under the search, it opens one with that focus in place of the search.
+ * A search result opens the settings page with that `focus` (the page scrolls to the row and lights it), in place of
+ * the search and of the settings page under it.
  */
 fun NavGraphBuilder.settingsScreens(navController: NavController, onBack: () -> Unit) {
     composable<SettingsDestination> {
@@ -42,14 +42,17 @@ fun NavGraphBuilder.settingsScreens(navController: NavController, onBack: () -> 
     }
 }
 
-/** Goes back to the settings page under the search with [id] as its focus, or opens one in place of the search. */
+/**
+ * Opens the settings page with [id] as its focus, in place of the search and of the settings page under it, if any.
+ * The focus is an argument of the new page: a value set on the saved state of the page under the search never
+ * reached its view model (that one has a saved state of its own).
+ */
 internal fun NavController.openSetting(id: String) {
-    val page = previousBackStackEntry?.takeIf { it.destination.hasRoute<SettingsDestination>() }
-    if (page != null) {
-        page.savedStateHandle[SettingsDestination.FOCUS] = id
-        popBackStack()
-    } else {
-        navigate(SettingsDestination(focus = id)) {
+    val pageUnder = previousBackStackEntry?.destination?.hasRoute<SettingsDestination>() == true
+    navigate(SettingsDestination(focus = id)) {
+        if (pageUnder) {
+            popUpTo<SettingsDestination> { inclusive = true }
+        } else {
             popUpTo<SettingsSearchDestination> { inclusive = true }
         }
     }

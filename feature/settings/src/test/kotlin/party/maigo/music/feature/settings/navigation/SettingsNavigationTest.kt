@@ -40,16 +40,20 @@ class SettingsNavigationTest {
         navController.currentBackStack.value.any { it.destination.hasRoute<SettingsSearchDestination>() }
 
     @Test
-    fun `a result goes back to the page under the search and sets its focus`() {
+    fun `a result replaces the page under the search with one that has the focus`() {
         host(SettingsDestination())
         composeRule.runOnIdle { navController.navigate(SettingsSearchDestination) }
         composeRule.runOnIdle { navController.openSetting(SettingIds.VERSION) }
         composeRule.waitForIdle()
         val page = navController.currentBackStackEntry
         assertTrue(page?.destination?.hasRoute<SettingsDestination>() == true)
-        assertEquals(SettingIds.VERSION, page?.savedStateHandle?.get<String>(SettingsDestination.FOCUS))
+        // The focus travels as the route's argument: the view model reads it from its own saved state, which is not
+        // the one of the back stack entry (a value set on the entry never reached it on a device).
+        assertEquals(SettingIds.VERSION, page?.toRoute<SettingsDestination>()?.focus)
+        // The key the view model reads is the name of the route property: the arguments feed its saved state.
+        assertEquals(SettingIds.VERSION, page?.arguments?.getString(SettingsDestination.FOCUS))
         assertFalse(searchStillThere())
-        // The page is the one that was there: no second settings page on the stack.
+        // The page that was there is gone: still one settings page on the stack.
         assertEquals(
             1,
             navController.currentBackStack.value.count { it.destination.hasRoute<SettingsDestination>() }

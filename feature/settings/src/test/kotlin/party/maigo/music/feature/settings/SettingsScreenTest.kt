@@ -310,6 +310,17 @@ class SettingsScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-w360dp-h640dp")
+    fun `an unknown focus scrolls nowhere and is still reported shown`() {
+        show(loaded().copy(focus = "nope", focusKey = 1))
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(2_000)
+        assertEquals(SettingsAction.FocusShown(1), actions.last())
+        composeRule.onNodeWithText("Salon").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Server").assertIsSelected()
+    }
+
+    @Test
     fun `a page that leaves before the highlight ends still reports the focus shown`() {
         show(loaded().copy(focus = SettingIds.USER, focusKey = 3))
         composeRule.waitForIdle()

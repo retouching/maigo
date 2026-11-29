@@ -227,6 +227,16 @@ class SettingsViewModelTest {
     }
 
     @Test
+    fun `an unknown focus is taken like any other and forgotten once shown`() = runTest(main) {
+        handle[SettingsDestination.FOCUS] = "nope"
+        val viewModel = viewModel()
+        assertEquals("nope", viewModel.uiState.value.focus)
+        viewModel.onAction(SettingsAction.FocusShown(1))
+        runCurrent()
+        assertNull(viewModel.uiState.value.focus)
+    }
+
+    @Test
     fun `the settings server never prints its address nor its username`() {
         val text = SettingsFixtures.server().toUi().toString()
         assertFalse(text.contains("alice"))

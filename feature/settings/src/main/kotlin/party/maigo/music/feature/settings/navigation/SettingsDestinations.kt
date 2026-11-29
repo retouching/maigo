@@ -9,7 +9,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SettingsDestination(val focus: String? = null) {
     companion object {
-        /** The saved state entry holding [focus]: the settings search sets it on the page it goes back to. */
+        /** The saved state key of [focus] (a route argument): the view model reads the row to show from it. */
         const val FOCUS = "focus"
     }
 }

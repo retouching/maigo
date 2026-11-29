@@ -26,7 +26,7 @@ import party.maigo.music.feature.settings.navigation.SettingsDestination
  * The settings page. The sizes are measured off the main thread by [StorageRepository] on each start of the screen
  * and after a clearing. Signing out goes through [SessionEvents], which erases everything kept for the server and
  * tells the navigation; this screen never navigates on it. A row asked through the `focus` entry of the saved state
- * ([SettingsDestination.focus], or set by the settings search on its way back) is read once (the entry is emptied)
+ * ([SettingsDestination.focus], also what a settings search result opens) is read once (the entry is emptied)
  * and kept in the state until the screen reports it shown ([SettingsAction.FocusShown]), so a page that comes back
  * into composition neither scrolls to it nor lights it again.
  */
