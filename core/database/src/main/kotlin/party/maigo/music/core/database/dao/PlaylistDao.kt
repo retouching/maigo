@@ -7,6 +7,10 @@ import androidx.room.Upsert
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.PlaylistTrackEntity
 
+/**
+ * Playlist writes by whole rows. Not provided to Hilt: it ignores the stars still waiting in the outbox, so only the
+ * Room tests use it; production writes go through [DetailDao] and [LibraryDao], which apply the pending stars.
+ */
 @Dao
 abstract class PlaylistDao {
     /** Writes [playlist] and replaces its entries with [tracks], in one transaction. */

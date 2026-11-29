@@ -30,6 +30,10 @@ import party.maigo.music.core.model.library.LibraryCounts
  *
  * Genre ids are the raw genre names as the server sends them: `Rock` and `rock` are two genres. The sync mapper
  * decides whether to trim or fold case.
+ *
+ * Not provided to Hilt: the batch writes replace whole rows, `starred_at` included, and ignore the stars still
+ * waiting in the outbox. Production writers use [DetailDao], [SearchRowsDao], [LibraryDao], [FavoritesDao] or
+ * [HomeDao], which apply the pending stars; this DAO serves the Room tests.
  */
 @Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of row
 @Dao
