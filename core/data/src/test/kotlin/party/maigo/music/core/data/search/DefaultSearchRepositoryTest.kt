@@ -47,11 +47,13 @@ import party.maigo.music.core.database.search.SearchLimits
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.search.RecentSearch
+import party.maigo.music.core.model.search.SearchArtistRef
 import party.maigo.music.core.model.search.SearchFilter
 import party.maigo.music.core.model.search.SearchResults
 import party.maigo.music.core.model.search.SearchSort
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistRefDto
 import party.maigo.music.core.network.opensubsonic.dto.SearchResult3Dto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.testing.FakeClock
@@ -60,6 +62,7 @@ import party.maigo.music.core.testing.TestDispatcherProvider
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Suppress("LargeClass") // one repository, one test class sharing its Room and fake server setup
 class DefaultSearchRepositoryTest {
     private val scheduler = TestCoroutineScheduler()
     private val dispatcher = StandardTestDispatcher(scheduler)
@@ -193,18 +196,99 @@ class DefaultSearchRepositoryTest {
         repository.results("s", "bl").test {
             val cached = awaitItem()
             assertEquals(Triple(listOf("t1"), emptyList<String>(), emptyList<String>()), cached.ids())
-            assertFalse(cached.isServerPending)
+            // Pending from the start of the debounce, so the screen never shows « No results » meanwhile.
+            assertTrue(cached.isServerPending)
             advanceTimeBy(DEBOUNCE)
             runCurrent()
-            val pending = awaitItem()
-            assertTrue(pending.isServerPending)
-            assertEquals(listOf("t1"), pending.tracks.map { it.id })
             val merged = awaitItem()
             assertFalse(merged.isServerPending)
             assertEquals(Triple(listOf("t1", "t2"), listOf("ar1"), emptyList<String>()), merged.ids())
             cancelAndIgnoreRemainingEvents()
         }
         assertEquals(listOf(listOf("search", "bl", 20, 20, 20)), searches())
+    }
+
+    @Test
+    fun `the results are pending from the start of the debounce when the server will be asked`() = runTest(dispatcher) {
+        answer(songs = listOf(song("t1")))
+        val repository = repository()
+        val latest = MutableStateFlow(SearchResults.Empty)
+        repository.results("s", "zinc").onEach { latest.value = it }.launchIn(backgroundScope)
+
+        runCurrent()
+        assertTrue(latest.value.isServerPending)
+        advanceTimeBy(DEBOUNCE - 1)
+        runCurrent()
+        assertTrue(latest.value.isServerPending)
+        assertTrue(searches().isEmpty())
+        advanceTimeBy(1)
+        settle()
+        assertFalse(latest.value.isServerPending)
+        assertEquals(listOf("t1"), latest.value.tracks.map { it.id })
+    }
+
+    @Test
+    fun `results are never pending when the server will not be asked`() = runTest(dispatcher) {
+        val repository = repository()
+        val offline = MutableStateFlow(true)
+        connectivity.setOnline(false)
+        repository.results("s", "zinc").onEach { offline.value = it.isServerPending }.launchIn(backgroundScope)
+        runCurrent()
+        assertFalse(offline.value)
+
+        connectivity.setOnline(true)
+        val short = MutableStateFlow(true)
+        repository.results("s", " é ").onEach { short.value = it.isServerPending }.launchIn(backgroundScope)
+        runCurrent()
+        assertFalse(short.value)
+    }
+
+    @Test
+    fun `an item carries its artist links with the cached names`() = runTest(dispatcher) {
+        seed(
+            songs = listOf(
+                SongDto(
+                    id = "t1",
+                    title = "Blue",
+                    albumId = "al1",
+                    displayArtist = "Zinc Owls, Pale Fox",
+                    duration = 100,
+                    artists = listOf(ArtistRefDto("ar1", "Zinc Owls"), ArtistRefDto("ar2", "Pale Fox"))
+                )
+            ),
+            albums = listOf(
+                AlbumDto(id = "al1", name = "Quiet", artists = listOf(ArtistRefDto("ar1", "Zinc Owls")))
+            ),
+            artists = listOf(artistDto("ar1", "Zinc Owls"))
+        )
+        searchDao.hits = listOf(hit(SearchKind.TRACK, "t1"), hit(SearchKind.ALBUM, "al1"))
+        connectivity.setOnline(false)
+
+        val results = repository().results("s", "x").first()
+
+        // ar2 has no artist row: its name is empty.
+        assertEquals(
+            listOf(SearchArtistRef("ar1", "Zinc Owls"), SearchArtistRef("ar2", "")),
+            results.tracks.single().artists
+        )
+        assertEquals("ar1", results.albums.single().artistId)
+    }
+
+    @Test
+    fun `a track without artist link takes the artists of its album`() = runTest(dispatcher) {
+        seed(
+            songs = listOf(SongDto(id = "t1", title = "Blue", albumId = "al1", displayArtist = "Zinc Owls")),
+            albums = listOf(
+                AlbumDto(id = "al1", name = "Quiet", artists = listOf(ArtistRefDto("ar1", "Zinc Owls")))
+            ),
+            artists = listOf(artistDto("ar1", "Zinc Owls"))
+        )
+        searchDao.hits = listOf(hit(SearchKind.TRACK, "t1"))
+        connectivity.setOnline(false)
+
+        val track = repository().results("s", "x").first().tracks.single()
+
+        assertEquals(listOf(SearchArtistRef("ar1", "Zinc Owls")), track.artists)
     }
 
     @Test
@@ -407,9 +491,15 @@ class DefaultSearchRepositoryTest {
         val repository = repository()
 
         repository.results("s", "song").test {
-            assertEquals(listOf("t1"), awaitItem().tracks.map { it.id })
+            val cached = awaitItem()
+            assertEquals(listOf("t1"), cached.tracks.map { it.id })
+            assertTrue(cached.isServerPending)
             advanceTimeBy(DEBOUNCE + 1)
             runCurrent()
+            // The call failed: the cache stays and the bar stops.
+            val settled = awaitItem()
+            assertEquals(listOf("t1"), settled.tracks.map { it.id })
+            assertFalse(settled.isServerPending)
             expectNoEvents()
             cancelAndIgnoreRemainingEvents()
         }

@@ -9,7 +9,14 @@ enum class SearchFilter { All, Tracks, Artists, Albums }
 /** The order of the results: search rank, normalized name, or year (newest first). The caller applies it. */
 enum class SearchSort { Relevance, AToZ, Year }
 
-/** One track result, [year] null when unknown. [artist] is the display artist, empty when the server has none. */
+/** An artist a result links to. [name] is empty when the artist row is not in the cache. */
+@Immutable
+data class SearchArtistRef(val id: String, val name: String)
+
+/**
+ * One track result, [year] null when unknown. [artist] is the display artist, empty when the server has none.
+ * [artists] are the linked artists in order (empty when the answer had no link).
+ */
 @Immutable
 data class SearchTrack(
     val id: String,
@@ -18,16 +25,24 @@ data class SearchTrack(
     val albumId: String?,
     val durationMs: Long,
     val year: Int?,
-    val cover: CoverArt?
+    val cover: CoverArt?,
+    val artists: List<SearchArtistRef> = emptyList()
 )
 
 /** One artist result. */
 @Immutable
 data class SearchArtist(val id: String, val name: String, val albumCount: Int, val cover: CoverArt?)
 
-/** One album result. */
+/** One album result. [artistId] is its first linked artist, null when none is known. */
 @Immutable
-data class SearchAlbum(val id: String, val name: String, val artist: String, val year: Int?, val cover: CoverArt?)
+data class SearchAlbum(
+    val id: String,
+    val name: String,
+    val artist: String,
+    val year: Int?,
+    val cover: CoverArt?,
+    val artistId: String? = null
+)
 
 /**
  * The results of one query, whole: the screen takes a few of each kind under the "All" filter. [isServerPending] is

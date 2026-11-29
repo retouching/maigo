@@ -43,6 +43,10 @@ class HolderSearchRowsDao(private val holder: MaigoDatabaseHolder) : SearchRowsD
 
     override suspend fun artistsById(serverId: String, ids: List<String>): List<ArtistEntity> = error(UNUSED)
 
+    override suspend fun trackArtistsOf(serverId: String, ids: List<String>): List<TrackArtistEntity> = error(UNUSED)
+
+    override suspend fun albumArtistsOf(serverId: String, ids: List<String>): List<AlbumArtistEntity> = error(UNUSED)
+
     override suspend fun knownAlbums(serverId: String, ids: List<String>): List<TrackAlbumRow> = error(UNUSED)
 
     override suspend fun upsertArtists(artists: List<ArtistEntity>) = error(UNUSED)

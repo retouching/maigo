@@ -85,7 +85,8 @@ constructor(
         val text = query.trim()
         if (SearchNormalizer.normalize(text).isEmpty()) return flowOf(SearchResults.Empty)
         return channelFlow {
-            val server = MutableStateFlow(ServerState())
+            // Pending from the start of the debounce when the server will be asked, so no empty answer flashes.
+            val server = MutableStateFlow(ServerState(pending = mayAsk(serverId, text)))
             launch { askServer(serverId, text, server) }
             combine(rowsDao.observeInvalidation(), server) { _, state -> state }
                 .mapLatest { read(serverId, text, it) }
@@ -100,7 +101,11 @@ constructor(
      */
     private suspend fun askServer(serverId: String, query: String, state: MutableStateFlow<ServerState>) {
         delay(DEBOUNCE_MILLIS)
-        val credentials = credentialsToAsk(serverId, query) ?: return
+        val credentials = credentialsToAsk(serverId, query)
+        if (credentials == null) {
+            state.update { it.copy(pending = false) }
+            return
+        }
         state.update { it.copy(pending = true) }
         try {
             repeat(MAX_ATTEMPTS) { if (askOnce(serverId, query, credentials, state)) return }
@@ -110,13 +115,15 @@ constructor(
     }
 
     /** The credentials when the server may be asked: online, reachable, signed in and a long enough query. */
-    private suspend fun credentialsToAsk(serverId: String, query: String): ServerCredentials? {
+    private suspend fun credentialsToAsk(serverId: String, query: String): ServerCredentials? =
+        if (mayAsk(serverId, query)) (servers.credentials(serverId) as? AppResult.Success)?.value else null
+
+    private suspend fun mayAsk(serverId: String, query: String): Boolean {
         val normalized = SearchNormalizer.normalize(query)
-        val ask = normalized.codePointCount(0, normalized.length) >= MIN_SERVER_LENGTH &&
+        return normalized.codePointCount(0, normalized.length) >= MIN_SERVER_LENGTH &&
             connectivity.isOnline() &&
             !reachability.unreachable.value &&
             !session.isSignedOut(serverId)
-        return if (ask) (servers.credentials(serverId) as? AppResult.Success)?.value else null
     }
 
     /** True when done (answered or failed); false when the answer overlapped a send and is not to be written. */
@@ -184,13 +191,21 @@ constructor(
         val artistIds = ids(SearchKind.ARTIST, server.artists)
         val albumIds = ids(SearchKind.ALBUM, server.albums)
         val rows = rowsDao.rows(serverId, trackIds, albumIds, artistIds)
+        val trackLinks = rows.trackArtists.groupBy({ it.ownerId }, { it.artistId })
+        val albumLinks = rows.albumArtists.groupBy({ it.ownerId }, { it.artistId })
+        val albumArtist = albumLinks.mapValues { it.value.first() }
         val byTrack = rows.tracks.associateBy { it.id }
         val byArtist = rows.artists.associateBy { it.id }
         val byAlbum = rows.albums.associateBy { it.id }
         return SearchResults(
-            tracks = trackIds.mapNotNull { byTrack[it]?.toResult(serverId) },
+            tracks = trackIds.mapNotNull { id ->
+                byTrack[id]?.let { track ->
+                    val links = trackLinks[id] ?: albumLinks[track.albumId].orEmpty()
+                    track.toResult(serverId, links, rows.linkedArtistNames)
+                }
+            },
             artists = artistIds.mapNotNull { byArtist[it]?.toResult(serverId) },
-            albums = albumIds.mapNotNull { byAlbum[it]?.toResult(serverId) },
+            albums = albumIds.mapNotNull { byAlbum[it]?.toResult(serverId, albumArtist[it]) },
             isServerPending = server.pending
         )
     }

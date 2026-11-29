@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Recherche</string>
+    <string name="search_placeholder">Titres, artistes, albums</string>
+    <string name="search_recent">Recherches récentes</string>
+    <string name="search_clear">Effacer</string>
+    <string name="search_remove">Retirer « %1$s »</string>
+    <string name="search_all">Tout</string>
+    <string name="search_tracks">Titres</string>
+    <string name="search_artists">Artistes</string>
+    <string name="search_albums">Albums</string>
+    <string name="search_see_all">Tout voir</string>
+    <string name="search_artist">Artiste</string>
+    <string name="search_album">Album</string>
+    <string name="search_album_by">Album, %1$s</string>
+    <string name="search_sort_relevance">Pertinence</string>
+    <string name="search_sort_a_z">A-Z</string>
+    <string name="search_sort_year">Année</string>
+    <string name="search_sort_description">Tri, %1$s</string>
+    <string name="search_no_results">Aucun résultat</string>
+    <string name="search_no_results_all">Aucun titre, artiste ou album pour « %1$s ».</string>
+    <string name="search_no_results_tracks">Aucun titre pour « %1$s ».</string>
+    <string name="search_no_results_artists">Aucun artiste pour « %1$s ».</string>
+    <string name="search_no_results_albums">Aucun album pour « %1$s ».</string>
+</resources>

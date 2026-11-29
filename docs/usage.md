@@ -31,6 +31,14 @@ Artists show their number of albums, playlists their number of tracks and their 
 - **Refresh**: pulling down loads the list again from the server. Coming back to the tab, or to maigo, loads it again when it is more than 15 minutes old. A failed load shows the same notification as the home, with **Retry**. When the connection comes back, the list goes on loading from where it stopped.
 - **Offline**: the list shows what the device kept, with filters and sort working on it, and a line such as "4 albums saved on the device" at the end. With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
 
+## Search
+
+The search tab holds a field ("Tracks, artists, albums"). Before anything is typed, it lists the last ten searches kept on the device for that server, with **Clear** to forget them all and a cross on each line; tapping one runs it again. With no recent search, nothing shows under the field. A search counts as recent when the keyboard's search key is pressed, or when an artist or an album from the results is opened. Signing out forgets them.
+
+Results appear as the text is typed, matching accents and parts of words, first from what the device holds, then from the server (a thin bar under the field while it answers). Chips choose what shows: All, Tracks, Artists or Albums. Under All, each kind shows a few rows, with **See all** to open that kind alone. The sort button at the end of the chips offers Relevance, A-Z or Year (newest first); it turns blue when another sort than Relevance is on. Artists and albums open their page; a track does nothing yet, and "…" or a long press opens the menu. Offline, the results come from the device only.
+
+"No results" and the searched text show when nothing matches.
+
 ## Album page
 
 An album opens from a card, a tile or a menu. It shows the cover, the title, the artist (tap it to open the artist), then the year, the number of tracks and the total length, for example "2024, 12 tracks, 52 min". Under it, the heart adds the album to the favorites or removes it, and "…" opens the album menu (favorite, pin, go to artist). Play, shuffle and download are shown grayed out: they come with playback and downloads. The tracks follow, with a "Disc 1", "Disc 2" header when the album has several discs; each track shows its number on its disc, its artists when they differ from the album's, a small heart when it is a favorite, and its length. Tapping a track does nothing yet; its "…" opens the track menu (favorite, go to album, go to artist, one entry per artist when there are several).

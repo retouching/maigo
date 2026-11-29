@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_title">Search</string>
+    <string name="search_placeholder">Tracks, artists, albums</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_remove">Remove “%1$s”</string>
+    <string name="search_all">All</string>
+    <string name="search_tracks">Tracks</string>
+    <string name="search_artists">Artists</string>
+    <string name="search_albums">Albums</string>
+    <string name="search_see_all">See all</string>
+    <string name="search_artist">Artist</string>
+    <string name="search_album">Album</string>
+    <string name="search_album_by">Album, %1$s</string>
+    <string name="search_sort_relevance">Relevance</string>
+    <string name="search_sort_a_z">A-Z</string>
+    <string name="search_sort_year">Year</string>
+    <string name="search_sort_description">Sort, %1$s</string>
+    <string name="search_no_results">No results</string>
+    <string name="search_no_results_all">No track, artist or album for “%1$s”.</string>
+    <string name="search_no_results_tracks">No track for “%1$s”.</string>
+    <string name="search_no_results_artists">No artist for “%1$s”.</string>
+    <string name="search_no_results_albums">No album for “%1$s”.</string>
+</resources>

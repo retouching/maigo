@@ -10,27 +10,30 @@ import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.search.SearchAlbum
 import party.maigo.music.core.model.search.SearchArtist
+import party.maigo.music.core.model.search.SearchArtistRef
 import party.maigo.music.core.model.search.SearchTrack
 
-internal fun TrackEntity.toResult(serverId: String) = SearchTrack(
+internal fun TrackEntity.toResult(serverId: String, artistIds: List<String>, names: Map<String, String>) = SearchTrack(
     id = id,
     title = title,
     artist = displayArtist,
     albumId = albumId,
     durationMs = durationMs,
     year = year,
-    cover = cover(serverId, coverArtId)
+    cover = cover(serverId, coverArtId),
+    artists = artistIds.map { SearchArtistRef(it, names[it].orEmpty()) }
 )
 
 internal fun ArtistEntity.toResult(serverId: String) =
     SearchArtist(id = id, name = name, albumCount = albumCount, cover = cover(serverId, coverArtId))
 
-internal fun AlbumEntity.toResult(serverId: String) = SearchAlbum(
+internal fun AlbumEntity.toResult(serverId: String, artistId: String?) = SearchAlbum(
     id = id,
     name = name,
     artist = displayArtist,
     year = year,
-    cover = cover(serverId, coverArtId)
+    cover = cover(serverId, coverArtId),
+    artistId = artistId
 )
 
 internal fun MappedAlbum.toWrite() = AlbumWrite(album, artists, genres, albumGenres)

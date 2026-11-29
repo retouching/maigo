@@ -87,6 +87,62 @@ class SearchRowsDaoTest {
     }
 
     @Test
+    fun `the artist links of tracks and albums are read in order with the names of the artists`() = runTest {
+        dao.write(
+            "a",
+            artists = listOf(artist("a", "ar1"), artist("a", "ar2")),
+            albums = listOf(albumWrite("al1", artists = listOf("ar2"))),
+            tracks = listOf(trackWrite("t1", artists = listOf("ar2", "ar1")), trackWrite("t2"))
+        )
+
+        val rows = dao.rows("a", listOf("t1", "t2"), listOf("al1"), emptyList())
+
+        assertEquals(listOf("ar2", "ar1"), rows.trackArtists.filter { it.ownerId == "t1" }.map { it.artistId })
+        assertEquals(listOf("ar2"), rows.albumArtists.map { it.artistId })
+        assertEquals(setOf("ar1", "ar2"), rows.linkedArtistNames.keys)
+        assertEquals(artist("a", "ar1").name, rows.linkedArtistNames["ar1"])
+        val other = dao.rows("b", listOf("t1"), listOf("al1"), emptyList())
+        assertEquals(0, other.trackArtists.size + other.albumArtists.size)
+    }
+
+    @Test
+    fun `more than a chunk of linked tracks reads every link`() = runTest {
+        val ids = (1..1_200).map { "t$it" }
+        dao.write(
+            "a",
+            artists = listOf(artist("a", "ar1")),
+            albums = emptyList(),
+            tracks = ids.map { trackWrite(it, artists = listOf("ar1")) }
+        )
+
+        val rows = dao.rows("a", ids, emptyList(), emptyList())
+
+        assertEquals(1_200, rows.trackArtists.size)
+        assertEquals(ids.toSet(), rows.trackArtists.map { it.ownerId }.toSet())
+        assertEquals(mapOf("ar1" to artist("a", "ar1").name), rows.linkedArtistNames)
+    }
+
+    @Test
+    fun `a track without link brings the links of its album, and only then`() = runTest {
+        dao.write(
+            "a",
+            artists = listOf(artist("a", "ar1"), artist("a", "ar2")),
+            albums = listOf(albumWrite("al1", artists = listOf("ar1")), albumWrite("al2", artists = listOf("ar2"))),
+            tracks = listOf(
+                trackWrite("t1", albumId = "al1"),
+                trackWrite("t2", albumId = "al2", artists = listOf("ar2")),
+                trackWrite("t3", albumId = null)
+            )
+        )
+
+        val rows = dao.rows("a", listOf("t1", "t2", "t3"), emptyList(), emptyList())
+
+        assertEquals(listOf("al1"), rows.albumArtists.map { it.ownerId })
+        assertEquals(listOf("ar1"), rows.albumArtists.map { it.artistId })
+        assertEquals(setOf("ar1", "ar2"), rows.linkedArtistNames.keys)
+    }
+
+    @Test
     fun `a pending favorite survives a write that carries the old state`() = runTest {
         database.catalogDao().upsertTracks(listOf(track("a", "t1", starred = null)))
         database.catalogDao().upsertAlbums(listOf(album("a", "al1", starred = 50)))
