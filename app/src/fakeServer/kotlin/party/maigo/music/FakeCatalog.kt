@@ -219,6 +219,14 @@ internal class FakeCatalog {
         true
     }
 
+    fun isStarred(kind: Kind, id: String): Boolean = synchronized(this) {
+        when (kind) {
+            Kind.Song -> id in starredSongs
+            Kind.Album -> id in starredAlbums
+            Kind.Artist -> id in starredArtists
+        }
+    }
+
     enum class Kind { Song, Album, Artist }
 
     // JSON ---------------------------------------------------------------------------------------------------------

@@ -31,7 +31,7 @@ import okio.ByteString.Companion.toByteString
  * The test sets, while the app runs: [down] (the connection is cut before any answer, like a stopped server),
  * [pingError] and [homeError] (a Subsonic error code answered instead of the ping or of the home calls),
  * [errorFor] (a Subsonic error code, 40, 50 or 70, for one path such as `/rest/getAlbum.view`), [emptyLibrary] (a
- * server with no music) and [freshAccount]
+ * server with no music), [serverType] and [freshAccount]
  * (no play, no favorite, nothing played lately; the stars kept come back when it is off). [callsTo] counts the
  * calls of an endpoint and [calls] keeps their parameters (never the credentials), the calls received while [down]
  * included.
@@ -62,9 +62,22 @@ class FakeOpenSubsonicServer {
             catalog.fresh = value
         }
 
+    /** The server type every answer announces (`navidrome`, `airsonic`...): the settings show a mark for it. */
+    @Volatile
+    var serverType = "navidrome"
+
     /** A server that holds no music: every list answers empty (albums, artists, playlists, genres, songs, search). */
     @Volatile
     var emptyLibrary = false
+
+    /** Stars a song or an album as if the user had, with no call recorded. */
+    fun starSong(id: String) = check(catalog.star(FakeCatalog.Kind.Song, id, on = true)) { "unknown song" }
+
+    fun starAlbum(id: String) = check(catalog.star(FakeCatalog.Kind.Album, id, on = true)) { "unknown album" }
+
+    fun isSongStarred(id: String) = catalog.isStarred(FakeCatalog.Kind.Song, id)
+
+    fun isAlbumStarred(id: String) = catalog.isStarred(FakeCatalog.Kind.Album, id)
 
     val port: Int get() = server.port
 
@@ -274,7 +287,7 @@ class FakeOpenSubsonicServer {
                 buildMap {
                     put("status", JsonPrimitive("ok"))
                     put("version", JsonPrimitive("1.16.1"))
-                    put("type", JsonPrimitive("navidrome"))
+                    put("type", JsonPrimitive(serverType))
                     put("serverVersion", JsonPrimitive("0.54.0"))
                     put("openSubsonic", JsonPrimitive(true))
                     putAll(parts)

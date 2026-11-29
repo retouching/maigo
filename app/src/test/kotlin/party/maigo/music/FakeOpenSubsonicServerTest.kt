@@ -363,4 +363,25 @@ class FakeOpenSubsonicServerTest {
         fake.down = false
         assertEquals("ok", call("ping").text("status"))
     }
+
+    @Test
+    fun theServerTypeIsSetByTheTestAndAnsweredByEveryCall() {
+        assertEquals("navidrome", call("ping").text("type"))
+        fake.serverType = "airsonic"
+        assertEquals("airsonic", call("ping").text("type"))
+        assertEquals("airsonic", call("getStarred2").text("type"))
+    }
+
+    @Test
+    fun aTestSeedsAndReadsTheStarsWithoutACall() {
+        fake.starSong("tr-4")
+        fake.starAlbum("al-3")
+        assertTrue(fake.isSongStarred("tr-4"))
+        assertTrue(fake.isAlbumStarred("al-3"))
+        assertEquals(listOf("tr-4"), ids(call("getStarred2").getValue("starred2").jsonObject.items("song")))
+        assertEquals(0, fake.callsTo("star"))
+        call("unstar", "id" to "tr-4")
+        assertTrue(!fake.isSongStarred("tr-4"))
+        assertTrue(!fake.isAlbumStarred("al-1"))
+    }
 }
