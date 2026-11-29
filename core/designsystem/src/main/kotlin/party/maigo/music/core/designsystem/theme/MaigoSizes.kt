@@ -77,5 +77,43 @@ data class MaigoSizes(
     val bottomBarBottomPadding: Dp = 14.dp,
     val bottomBarLabelGap: Dp = 3.dp,
     val bottomBarSingleTabInset: Dp = 36.dp,
-    val bottomBarShadow: Dp = 10.dp
+    val bottomBarShadow: Dp = 10.dp,
+    val actionIcon: Dp = 24.dp,
+    /** Clock badge on a favorite waiting to be sent, in the action row. */
+    val actionBadge: Dp = 13.dp,
+    val actionBadgeIcon: Dp = 10.dp,
+    /** Distance from the badge to the right and bottom edges of its 48dp button. */
+    val actionBadgeEndInset: Dp = 9.dp,
+    val actionBadgeBottomInset: Dp = 10.dp,
+    /** The play triangle sits 1dp right of the circle's center to look centered. */
+    val playIconNudge: Dp = 2.dp,
+    val trackMinHeight: Dp = 52.dp,
+    val trackNumberWidth: Dp = 20.dp,
+    val trackCover: Dp = 40.dp,
+    val trackGap: Dp = 12.dp,
+    val trackHeart: Dp = 14.dp,
+    /** Badge disc and clock of a pending heart: 11dp and 9dp, hanging 5dp right and 4dp below the 14dp heart. */
+    val trackHeartBadge: Dp = 11.dp,
+    val trackHeartBadgeIcon: Dp = 9.dp,
+    val trackHeartBadgeEnd: Dp = 5.dp,
+    val trackHeartBadgeBottom: Dp = 4.dp,
+    val trackMoreIcon: Dp = 18.dp,
+    /**
+     * The gap before the « … » button is trackGap minus this (a 4dp spacer); [trackMoreEndCenter] puts its icon
+     * centre 8dp inside the screen margin.
+     */
+    val trackMoreOverlap: Dp = 8.dp,
+    val trackMoreEndCenter: Dp = 8.dp,
+    val discIcon: Dp = 16.dp,
+    val discGap: Dp = 8.dp,
+    val discTop: Dp = 24.dp,
+    val discBottom: Dp = 4.dp,
+    val detailAlbumCover: Dp = 200.dp,
+    val detailArtistCover: Dp = 160.dp,
+    val detailArtistIcon: Dp = 56.dp,
+    val detailMosaic: Dp = 176.dp,
+    val detailTop: Dp = 4.dp,
+    val detailTitleTop: Dp = 14.dp,
+    val detailTextGap: Dp = 4.dp,
+    val footerVerticalPadding: Dp = 16.dp
 )

@@ -5,4 +5,13 @@
     <string name="maigo_back">Back</string>
     <string name="maigo_loading">Loading</string>
     <string name="maigo_close">Close</string>
+    <string name="maigo_favorite_add">Add to favorites</string>
+    <string name="maigo_favorite_remove">Remove from favorites</string>
+    <string name="maigo_favorite_pending">Favorite waiting to be sent</string>
+    <string name="maigo_favorite">Favorite</string>
+    <string name="maigo_download">Download</string>
+    <string name="maigo_more_actions">More actions</string>
+    <string name="maigo_shuffle">Shuffle</string>
+    <string name="maigo_play">Play</string>
+    <string name="maigo_disc">Disc %1$d</string>
 </resources>
