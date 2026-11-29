@@ -5,10 +5,14 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import party.maigo.music.core.data.actions.DefaultItemActions
+import party.maigo.music.core.data.actions.ItemActions
 import party.maigo.music.core.data.favorites.DefaultFavoritesRepository
 import party.maigo.music.core.data.favorites.FavoritesRepository
 import party.maigo.music.core.data.home.DefaultHomeRepository
 import party.maigo.music.core.data.home.HomeRepository
+import party.maigo.music.core.data.pins.DefaultPinsRepository
+import party.maigo.music.core.data.pins.PinsRepository
 import party.maigo.music.core.data.reset.AppDataResetter
 import party.maigo.music.core.data.reset.DefaultAppDataResetter
 import party.maigo.music.core.data.server.DefaultServerRepository
@@ -32,4 +36,12 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindFavoritesRepository(repository: DefaultFavoritesRepository): FavoritesRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindPinsRepository(repository: DefaultPinsRepository): PinsRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindItemActions(actions: DefaultItemActions): ItemActions
 }
