@@ -39,7 +39,7 @@ import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.home.AlbumCard
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.HomeTile
-import party.maigo.music.core.network.AlbumListType
+import party.maigo.music.core.network.AlbumListQuery
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
@@ -97,9 +97,9 @@ class DefaultHomeRepositoryTest {
             clock,
             dispatchers
         )
-        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 3))
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Success(albums("f", 2))
-        provider.albumLists[AlbumListType.Newest] = AppResult.Success(albums("n", 2))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 3))
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("f", 2))
+        provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(albums("n", 2))
         provider.starredResult = AppResult.Success(Starred2Dto())
         provider.playlistsResult = AppResult.Success(emptyList())
     }
@@ -136,7 +136,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
         assertEquals(AlbumCard("r1", "Name r1", "Artist", CoverArt("s", "cov-r1")), home.recent.first())
         assertEquals(
-            setOf(AlbumListType.Recent, AlbumListType.Frequent, AlbumListType.Newest),
+            setOf(AlbumListQuery.Recent, AlbumListQuery.Frequent, AlbumListQuery.Newest),
             provider.albumListRequests.map { it.first }.toSet()
         )
         assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
@@ -144,7 +144,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `rows hold at most 20 albums`() = runTest {
-        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 25))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 25))
         repository.refresh("s", force = false)
         assertEquals(20, repository.observeHome("s").first().recent.size)
     }
@@ -158,7 +158,7 @@ class DefaultHomeRepositoryTest {
                 playlist("new", "2025-06-01T00:00:00Z")
             )
         )
-        provider.albumLists[AlbumListType.Recent] =
+        provider.albumLists[AlbumListQuery.Recent] =
             AppResult.Success(albums("r", 3) + AlbumDto(id = "r1", name = "Name r1", coverArt = "cov-r1"))
         repository.refresh("s", force = false)
         val tiles = repository.observeHome("s").first().tiles
@@ -177,7 +177,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `tiles hold at most 8 entries and skip favorites without a starred track`() = runTest {
-        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("r", 20))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 20))
         repository.refresh("s", force = false)
         val tiles = repository.observeHome("s").first().tiles
         assertEquals(8, tiles.size)
@@ -210,9 +210,9 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `an empty library after a successful refresh is not an empty cache`() = runTest {
-        provider.albumLists[AlbumListType.Recent] = AppResult.Success(emptyList())
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Success(emptyList())
-        provider.albumLists[AlbumListType.Newest] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(emptyList())
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
@@ -257,7 +257,7 @@ class DefaultHomeRepositoryTest {
         provider.starredResult = AppResult.Success(starredTrack())
         repository.refresh("s", force = false)
         val before = repository.observeHome("s").first()
-        provider.albumLists[AlbumListType.Recent] = AppResult.Success(albums("x", 2))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("x", 2))
         provider.starredResult = AppResult.Failure(DomainError.Timeout)
         clock.advanceBy(60_000L)
         assertEquals(AppResult.Failure(DomainError.Timeout), repository.refresh("s", force = true))
@@ -266,7 +266,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `rows never repeat an album id`() = runTest {
-        provider.albumLists[AlbumListType.Frequent] =
+        provider.albumLists[AlbumListQuery.Frequent] =
             AppResult.Success(albums("f", 2) + AlbumDto(id = "f1", name = "Name f1", coverArt = "cov-f1"))
         repository.refresh("s", force = false)
         assertEquals(listOf("f1", "f2"), repository.observeHome("s").first().frequent.map { it.id })
@@ -274,7 +274,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `a failing call writes nothing and returns its error`() = runTest {
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.Timeout)
         assertEquals(AppResult.Failure(DomainError.Timeout), repository.refresh("s", force = false))
         assertTrue(repository.observeHome("s").first().isEmptyCache)
         assertTrue(repository.isStale("s"))
@@ -387,7 +387,7 @@ class DefaultHomeRepositoryTest {
     fun `a waiting refresh retries when the first one failed`() = runTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.ServerError(500))
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.ServerError(500))
         val (first, second) = parkedPair(force = false)
         gate.complete(Unit)
         assertEquals(AppResult.Failure(DomainError.ServerError(500)), first.await())
@@ -400,7 +400,7 @@ class DefaultHomeRepositoryTest {
     fun `a waiting refresh does not repeat a call that failed on the network`() = runTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Unreachable)
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.Unreachable)
         val (first, second) = parkedPair(force = false)
         gate.complete(Unit)
         assertEquals(AppResult.Failure(DomainError.Unreachable), first.await())
@@ -414,7 +414,7 @@ class DefaultHomeRepositoryTest {
     fun `a forced refresh that waited for a network failure does not repeat the calls`() = runTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.Timeout)
         val (first, second) = parkedPair(force = true)
         gate.complete(Unit)
         assertEquals(AppResult.Failure(DomainError.Timeout), first.await())
@@ -426,7 +426,7 @@ class DefaultHomeRepositoryTest {
     fun `a waiter calls the server again when the network came back while the failed series ran`() = runTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
-        provider.albumLists[AlbumListType.Frequent] = AppResult.Failure(DomainError.Timeout)
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.Timeout)
         val first = parked(force = true)
         awaitCredentials(1)
         awaitRequests(3)
@@ -434,7 +434,7 @@ class DefaultHomeRepositoryTest {
         connectivity.setOnline(true)
         val second = parked(force = true)
         settle()
-        onSecondSeries = { provider.albumLists[AlbumListType.Frequent] = AppResult.Success(albums("f", 2)) }
+        onSecondSeries = { provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("f", 2)) }
         gate.complete(Unit)
         assertEquals(AppResult.Failure(DomainError.Timeout), first.await())
         assertEquals(AppResult.Success(Unit), second.await())
@@ -447,7 +447,7 @@ class DefaultHomeRepositoryTest {
         val gate = CompletableDeferred<Unit>()
         provider.albumListGate = gate
         provider.albumListIgnoresCancellation = true
-        provider.albumLists[AlbumListType.Recent] = AppResult.Failure(DomainError.Unreachable)
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Failure(DomainError.Unreachable)
         val refresh = parked(force = true)
         awaitCredentials(1)
         awaitRequests(3)
@@ -459,7 +459,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `a network failure on a later call is reported even when an earlier call fails otherwise`() = runTest {
-        provider.albumLists[AlbumListType.Recent] = AppResult.Failure(DomainError.Unauthorized)
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Failure(DomainError.Unauthorized)
         provider.playlistsResult = AppResult.Failure(DomainError.Unreachable)
         assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
         assertTrue(reachability.unreachable.value)
@@ -511,7 +511,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `a refresh that fails on the network reports the server unreachable`() = runTest {
-        provider.albumLists[AlbumListType.Newest] = AppResult.Failure(DomainError.Unreachable)
+        provider.albumLists[AlbumListQuery.Newest] = AppResult.Failure(DomainError.Unreachable)
         repository.refresh("s", force = false)
         assertTrue(reachability.unreachable.value)
     }

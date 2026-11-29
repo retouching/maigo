@@ -21,8 +21,10 @@ import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerInfo
 import party.maigo.music.core.network.CatalogReader
+import party.maigo.music.core.network.FavoritesWriter
 import party.maigo.music.core.network.HandshakeState
 import party.maigo.music.core.network.KnownServerOrigins
+import party.maigo.music.core.network.LibraryBrowser
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.PingResult
 import party.maigo.music.core.network.opensubsonic.dto.SubsonicEnvelopeDto
@@ -32,14 +34,26 @@ private const val CODE_CLIENT_TOO_OLD = 20
 private const val CODE_SERVER_TOO_OLD = 30
 private const val CODE_WRONG_CREDENTIALS = 40
 
-class OpenSubsonicProvider @Inject constructor(
+class OpenSubsonicProvider private constructor(
     private val client: OkHttpClient,
     private val json: Json,
     private val auth: SubsonicAuth,
     private val dispatchers: DispatcherProvider,
-    private val origins: KnownServerOrigins
+    private val origins: KnownServerOrigins,
+    private val library: OpenSubsonicLibrary
 ) : MusicProvider,
-    CatalogReader by OpenSubsonicCatalog(client, json, auth, dispatchers) {
+    CatalogReader by OpenSubsonicCatalog(client, json, auth, dispatchers),
+    LibraryBrowser by library,
+    FavoritesWriter by library {
+    @Inject
+    constructor(
+        client: OkHttpClient,
+        json: Json,
+        auth: SubsonicAuth,
+        dispatchers: DispatcherProvider,
+        origins: KnownServerOrigins
+    ) : this(client, json, auth, dispatchers, origins, OpenSubsonicLibrary(client, json, auth, dispatchers))
+
     override suspend fun ping(credentials: ServerCredentials): AppResult<PingResult> = withContext(dispatchers.io) {
         val base = credentials.baseUrl.toHttpUrlOrNull()
             ?: return@withContext AppResult.Failure(DomainError.InvalidUrl)

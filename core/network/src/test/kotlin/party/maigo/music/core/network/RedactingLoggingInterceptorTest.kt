@@ -18,7 +18,7 @@ class RedactingLoggingInterceptorTest {
         .build()
 
     @Test
-    fun `logs method, masked host, path, redacted query and code`() {
+    fun `logs method, masked host, path and code, never the query`() {
         MockWebServer().use { server ->
             server.enqueue(MockResponse.Builder().code(200).build())
             server.start()
@@ -26,10 +26,27 @@ class RedactingLoggingInterceptorTest {
             client.newCall(Request.Builder().url(url).build()).execute().close()
             val message = logger.entries.single().message
             assertEquals(
-                "GET [server]/rest/ping.view?u=[REDACTED]&t=[REDACTED]&s=[REDACTED]&v=1.16.1 -> 200",
+                "GET [server]/rest/ping.view -> 200",
                 message
             )
             assertFalse(message.contains(server.hostName))
+        }
+    }
+
+    @Test
+    fun `search text, genre and ids never reach the log`() {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse.Builder().code(200).build())
+            server.enqueue(MockResponse.Builder().code(200).build())
+            server.start()
+            val search = server.url("/rest/search3.view?query=quiet+night&artistCount=3")
+            val byGenre = server.url("/rest/getSongsByGenre.view?genre=Dream%20Pop&id=tr-77&albumId=al-9")
+            client.newCall(Request.Builder().url(search).build()).execute().close()
+            client.newCall(Request.Builder().url(byGenre).build()).execute().close()
+            val text = logger.entries.joinToString("\n") { it.message }
+            listOf("quiet", "night", "Dream", "Pop", "tr-77", "al-9", "?").forEach {
+                assertFalse(text.contains(it), it)
+            }
         }
     }
 

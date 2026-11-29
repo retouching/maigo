@@ -22,7 +22,7 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.SecretRedactor
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
-import party.maigo.music.core.network.AlbumListType
+import party.maigo.music.core.network.AlbumListQuery
 import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.Extension
 import party.maigo.music.core.network.KnownServerOrigins
@@ -145,7 +145,6 @@ class OpenSubsonicCatalogTest {
     fun `each endpoint uses its own path and parameters`() = runTest {
         enqueueFixture("scan-status.json")
         enqueueFixture("extensions.json")
-        enqueueFixture("artists.json")
         enqueueFixture("album-list2-0.json")
         enqueueFixture("album.json")
         enqueueFixture("starred.json")
@@ -154,18 +153,16 @@ class OpenSubsonicCatalogTest {
         val p = provider()
         p.scanStatus(credentials)
         p.openSubsonicExtensions(credentials)
-        p.artistsIndexLastModified(credentials)
-        p.albumList(credentials, AlbumListType.AlphabeticalByName, size = 20, offset = 40)
+        p.albumList(credentials, AlbumListQuery.AlphabeticalByName, size = 20, offset = 40)
         p.album(credentials, "al-1")
         p.starred(credentials)
         p.playlists(credentials)
         p.playlist(credentials, "pl-1")
-        val urls = List(8) { server.takeRequest().url }
+        val urls = List(7) { server.takeRequest().url }
         assertEquals(
             listOf(
                 "getScanStatus",
                 "getOpenSubsonicExtensions",
-                "getArtists",
                 "getAlbumList2",
                 "getAlbum",
                 "getStarred2",
@@ -174,11 +171,11 @@ class OpenSubsonicCatalogTest {
             ).map { "/rest/$it.view" },
             urls.map { it.encodedPath }
         )
-        assertEquals("alphabeticalByName", urls[3].queryParameter("type"))
-        assertEquals("20", urls[3].queryParameter("size"))
-        assertEquals("40", urls[3].queryParameter("offset"))
-        assertEquals("al-1", urls[4].queryParameter("id"))
-        assertEquals("pl-1", urls[7].queryParameter("id"))
+        assertEquals("alphabeticalByName", urls[2].queryParameter("type"))
+        assertEquals("20", urls[2].queryParameter("size"))
+        assertEquals("40", urls[2].queryParameter("offset"))
+        assertEquals("al-1", urls[3].queryParameter("id"))
+        assertEquals("pl-1", urls[6].queryParameter("id"))
     }
 
     @Test
@@ -284,10 +281,10 @@ class OpenSubsonicCatalogTest {
         repeat(4) { enqueueFixture("album-list2-0.json") }
         val p = provider()
         val types = listOf(
-            AlbumListType.AlphabeticalByName to "alphabeticalByName",
-            AlbumListType.Recent to "recent",
-            AlbumListType.Frequent to "frequent",
-            AlbumListType.Newest to "newest"
+            AlbumListQuery.AlphabeticalByName to "alphabeticalByName",
+            AlbumListQuery.Recent to "recent",
+            AlbumListQuery.Frequent to "frequent",
+            AlbumListQuery.Newest to "newest"
         )
         types.forEach { (type, _) ->
             assertEquals(listOf("al-1", "al-2"), success(p.albumList(credentials, type, 12, 24)).map { it.id })
@@ -306,7 +303,7 @@ class OpenSubsonicCatalogTest {
         enqueueFixture("album-list2-0.json")
         enqueueFixture("album.json")
         val p = provider()
-        val albums = success(p.albumList(credentials, AlbumListType.AlphabeticalByName, 500, 0))
+        val albums = success(p.albumList(credentials, AlbumListQuery.AlphabeticalByName, 500, 0))
         assertEquals(listOf("al-1", "al-2"), albums.map { it.id })
         assertNull(albums[1].releaseDate?.year)
         val album = success(p.album(credentials, "al-1"))
@@ -352,7 +349,6 @@ class OpenSubsonicCatalogTest {
     fun `scan status and extensions decode`() = runTest {
         enqueueFixture("scan-status.json")
         enqueueFixture("extensions.json")
-        enqueueFixture("artists.json")
         val p = provider()
         assertEquals(
             ScanStatus(scanning = false, count = 42, lastScanMs = 1_768_464_000_123L),
@@ -362,7 +358,6 @@ class OpenSubsonicCatalogTest {
             listOf(Extension("formPost", listOf(1)), Extension("songLyrics", listOf(1, 2))),
             success(p.openSubsonicExtensions(credentials))
         )
-        assertEquals(1768464000456L, success(p.artistsIndexLastModified(credentials)))
     }
 
     @Test
@@ -408,15 +403,6 @@ class OpenSubsonicCatalogTest {
         val p = provider()
         assertTrue(success(p.openSubsonicExtensions(credentials)).isEmpty())
         assertTrue(success(p.openSubsonicExtensions(credentials)).isEmpty())
-    }
-
-    @Test
-    fun `artists last modified is null when absent or unsupported`() = runTest {
-        enqueueJson("""{"subsonic-response":{"status":"ok","version":"1.16.1","artists":{"index":[]}}}""")
-        enqueueJson(failed(70))
-        val p = provider()
-        assertNull(success(p.artistsIndexLastModified(credentials)))
-        assertNull(success(p.artistsIndexLastModified(credentials)))
     }
 
     @Test

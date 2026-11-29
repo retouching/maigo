@@ -4,23 +4,30 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerInfo
-import party.maigo.music.core.network.AlbumListType
+import party.maigo.music.core.network.AlbumListQuery
 import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.Extension
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.PingResult
 import party.maigo.music.core.network.ScanStatus
+import party.maigo.music.core.network.StarKind
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.AlbumWithSongsDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistWithAlbumsDto
+import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistWithEntriesDto
+import party.maigo.music.core.network.opensubsonic.dto.SearchResult3Dto
+import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 
 class FakeMusicProvider(
@@ -57,7 +64,7 @@ class FakeMusicProvider(
     ): AppResult<CatalogPage> = unsupported
 
     /** Programmable album lists by type; a type without an entry answers "unsupported". */
-    val albumLists = mutableMapOf<AlbumListType, AppResult<List<AlbumDto>>>()
+    val albumLists = mutableMapOf<AlbumListQuery, AppResult<List<AlbumDto>>>()
 
     /** When set, every album list call suspends until it completes. */
     @Volatile
@@ -66,19 +73,19 @@ class FakeMusicProvider(
     /** When true, the album list calls wait for the gate even if their caller is cancelled (a call already sent). */
     var albumListIgnoresCancellation = false
 
-    val albumListRequests: MutableList<Triple<AlbumListType, Int, Int>> = CopyOnWriteArrayList()
+    val albumListRequests: MutableList<Triple<AlbumListQuery, Int, Int>> = CopyOnWriteArrayList()
 
     override suspend fun albumList(
         credentials: ServerCredentials,
-        type: AlbumListType,
+        query: AlbumListQuery,
         size: Int,
         offset: Int
     ): AppResult<List<AlbumDto>> {
-        albumListRequests += Triple(type, size, offset)
+        albumListRequests += Triple(query, size, offset)
         albumListGate?.let { gate ->
             if (albumListIgnoresCancellation) withContext(NonCancellable) { gate.await() } else gate.await()
         }
-        return albumLists[type] ?: unsupported
+        return albumLists[query] ?: unsupported
     }
 
     override fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String? =
@@ -90,8 +97,6 @@ class FakeMusicProvider(
             ?.toString()
 
     override suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto> = unsupported
-
-    override suspend fun artistsIndexLastModified(credentials: ServerCredentials): AppResult<Long?> = unsupported
 
     /** Programmable favorites and playlists; unset answers "unsupported". */
     var starredResult: AppResult<Starred2Dto> = unsupported
@@ -116,4 +121,82 @@ class FakeMusicProvider(
 
     override suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto> =
         unsupported
+
+    /** One programmable call: its answer ([result], "unsupported" until set) and an optional [delayMs] first. */
+    class Programmed<T>(var result: AppResult<T>) {
+        /** Virtual milliseconds the call suspends before it answers. */
+        var delayMs: Long = 0
+
+        suspend fun answer(): AppResult<T> {
+            if (delayMs > 0) delay(delayMs)
+            return result
+        }
+
+        /** Makes the call fail with [error]. */
+        fun fail(error: DomainError) {
+            result = AppResult.Failure(error)
+        }
+
+        /** Makes the call succeed with [value]. */
+        fun succeed(value: T) {
+            result = AppResult.Success(value)
+        }
+    }
+
+    /** Every call of the navigation set, in order: `name`, then its arguments (credentials left out). */
+    val callLog: MutableList<List<Any?>> = CopyOnWriteArrayList()
+
+    val artistResults = mutableMapOf<String, Programmed<ArtistWithAlbumsDto>>()
+    val artistsResult = Programmed<List<ArtistDto>>(unsupported)
+    val genresResult = Programmed<List<GenreDto>>(unsupported)
+    val songsByGenreResult = Programmed<List<SongDto>>(unsupported)
+    val searchResult = Programmed<SearchResult3Dto>(unsupported)
+    val starResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
+    val unstarResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
+
+    override suspend fun artist(credentials: ServerCredentials, id: String): AppResult<ArtistWithAlbumsDto> {
+        callLog += listOf("artist", id)
+        return artistResults[id]?.answer() ?: unsupported
+    }
+
+    override suspend fun artists(credentials: ServerCredentials): AppResult<List<ArtistDto>> {
+        callLog += listOf("artists")
+        return artistsResult.answer()
+    }
+
+    override suspend fun genres(credentials: ServerCredentials): AppResult<List<GenreDto>> {
+        callLog += listOf("genres")
+        return genresResult.answer()
+    }
+
+    override suspend fun songsByGenre(
+        credentials: ServerCredentials,
+        genre: String,
+        count: Int,
+        offset: Int
+    ): AppResult<List<SongDto>> {
+        callLog += listOf("songsByGenre", genre, count, offset)
+        return songsByGenreResult.answer()
+    }
+
+    override suspend fun search(
+        credentials: ServerCredentials,
+        query: String,
+        artistCount: Int,
+        albumCount: Int,
+        songCount: Int
+    ): AppResult<SearchResult3Dto> {
+        callLog += listOf("search", query, artistCount, albumCount, songCount)
+        return searchResult.answer()
+    }
+
+    override suspend fun star(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit> {
+        callLog += listOf("star", kind, id)
+        return starResult.answer()
+    }
+
+    override suspend fun unstar(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit> {
+        callLog += listOf("unstar", kind, id)
+        return unstarResult.answer()
+    }
 }

@@ -6,15 +6,21 @@ import party.maigo.music.core.model.ServerInfo
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.AlbumWithSongsDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistWithAlbumsDto
+import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistWithEntriesDto
+import party.maigo.music.core.network.opensubsonic.dto.SearchResult3Dto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 
 /**
  * Backend abstraction: everything the app needs from a music server.
  */
-interface MusicProvider : CatalogReader {
+interface MusicProvider :
+    CatalogReader,
+    LibraryBrowser,
+    FavoritesWriter {
     /**
      * Checks that the server answers and the credentials are accepted. A redirect that only upgrades the
      * address to https (same host and path) is followed once; [PingResult.baseUrl] is then the https address.
@@ -49,19 +55,16 @@ interface CatalogReader {
         size: Int
     ): AppResult<CatalogPage>
 
-    /** One page of `getAlbumList2` of the given [type]: [size] albums from [offset]. */
+    /** One page of `getAlbumList2` for [query]: [size] albums from [offset]. */
     suspend fun albumList(
         credentials: ServerCredentials,
-        type: AlbumListType,
+        query: AlbumListQuery,
         size: Int,
         offset: Int
     ): AppResult<List<AlbumDto>>
 
     /** Fallback: one album with its songs. */
     suspend fun album(credentials: ServerCredentials, id: String): AppResult<AlbumWithSongsDto>
-
-    /** `getArtists.lastModified` in milliseconds, or `null` when the server does not give it. */
-    suspend fun artistsIndexLastModified(credentials: ServerCredentials): AppResult<Long?>
 
     /** Every starred artist, album and song of the account, in one call. */
     suspend fun starred(credentials: ServerCredentials): AppResult<Starred2Dto>
@@ -73,12 +76,71 @@ interface CatalogReader {
     suspend fun playlist(credentials: ServerCredentials, id: String): AppResult<PlaylistWithEntriesDto>
 }
 
-/** The `getAlbumList2` list kinds, with the Subsonic `type` value of each. */
-enum class AlbumListType(val value: String) {
-    AlphabeticalByName("alphabeticalByName"),
-    Recent("recent"),
-    Frequent("frequent"),
-    Newest("newest")
+/**
+ * Library browsing calls, with the same rules as [CatalogReader] (saved base URL only, no redirect, 8 MiB cap).
+ * `NotFound` is code 70.
+ */
+interface LibraryBrowser {
+    /** One artist with its albums (`getArtist`); `NotFound` when the server has no such artist (code 70). */
+    suspend fun artist(credentials: ServerCredentials, id: String): AppResult<ArtistWithAlbumsDto>
+
+    /** Every artist of the library (`getArtists`), the index letters flattened and `ignoredArticles` ignored. */
+    suspend fun artists(credentials: ServerCredentials): AppResult<List<ArtistDto>>
+
+    /** The genres of the library with their song and album counters (`getGenres`). */
+    suspend fun genres(credentials: ServerCredentials): AppResult<List<GenreDto>>
+
+    /** One page of the songs of [genre] (`getSongsByGenre`): [count] songs from [offset]. */
+    suspend fun songsByGenre(
+        credentials: ServerCredentials,
+        genre: String,
+        count: Int,
+        offset: Int
+    ): AppResult<List<SongDto>>
+
+    /** `search3` for [query] (all offsets at 0), with at most the given number of artists, albums and songs. */
+    suspend fun search(
+        credentials: ServerCredentials,
+        query: String,
+        artistCount: Int,
+        albumCount: Int,
+        songCount: Int
+    ): AppResult<SearchResult3Dto>
+}
+
+/**
+ * Server writes on favorites. Like every call they go to the saved base URL only; errors: 40 `Unauthorized`,
+ * 50 `Forbidden`, 70 `NotFound`.
+ */
+interface FavoritesWriter {
+    /** Stars the [kind] item [id] (`star` with `id`, `albumId` or `artistId`). */
+    suspend fun star(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit>
+
+    /** Removes the star of the [kind] item [id] (`unstar`). */
+    suspend fun unstar(credentials: ServerCredentials, kind: StarKind, id: String): AppResult<Unit>
+}
+
+/** What a star targets; it picks the request parameter (`id` for a song, `albumId`, `artistId`). */
+enum class StarKind { Song, Album, Artist }
+
+/** The `getAlbumList2` queries: the Subsonic [type] of each and, for some, the extra parameters it needs. */
+sealed class AlbumListQuery(val type: String) {
+    data object AlphabeticalByName : AlbumListQuery("alphabeticalByName")
+
+    data object Recent : AlbumListQuery("recent")
+
+    data object Frequent : AlbumListQuery("frequent")
+
+    data object Newest : AlbumListQuery("newest")
+
+    data object Random : AlbumListQuery("random")
+
+    data object Starred : AlbumListQuery("starred")
+
+    /** Albums released from [fromYear] to [toYear]; the server lists them backwards when [fromYear] is larger. */
+    data class ByYear(val fromYear: Int, val toYear: Int) : AlbumListQuery("byYear")
+
+    data class ByGenre(val genre: String) : AlbumListQuery("byGenre")
 }
 
 /** Which `search3` result list a page is read from. */

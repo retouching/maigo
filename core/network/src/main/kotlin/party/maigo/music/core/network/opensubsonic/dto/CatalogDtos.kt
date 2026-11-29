@@ -199,10 +199,40 @@ data class ScanStatusDto(val scanning: Boolean = false, val count: Long = 0, val
 @Serializable
 data class ExtensionDto(val name: String = "", val versions: List<Int> = emptyList())
 
+/** `getArtist`: the artist fields and its `album` list sit at the same level in the JSON. */
 @Serializable
-data class ArtistsIndexDto(val lastModified: Long? = null)
+data class ArtistWithAlbumsDto(
+    val id: String = "",
+    val name: String = "",
+    val sortName: String? = null,
+    val albumCount: Int = 0,
+    val starred: String? = null,
+    val coverArt: String? = null,
+    val musicBrainzId: String? = null,
+    val album: List<AlbumDto> = emptyList()
+)
 
-/** What `getArtists` carries that matters here; the `index` list is skipped without being decoded. */
+/** One letter of the `getArtists` index; `artist` is absent for an empty letter. */
+@Serializable
+data class ArtistIndexDto(val name: String? = null, val artist: List<ArtistDto> = emptyList())
+
+/** `getArtists`: `lastModified` and `ignoredArticles` are not declared, so they are never decoded. */
+@Serializable
+data class ArtistsIndexDto(val index: List<ArtistIndexDto> = emptyList())
+
+/** One `getGenres` entry: the name is the `value` field. */
+@Serializable
+data class GenreDto(val value: String = "", val songCount: Int = 0, val albumCount: Int = 0)
+
+/** `genres`: `{}` when the library has none. */
+@Serializable
+data class GenresDto(val genre: List<GenreDto> = emptyList())
+
+/** `songsByGenre`: `{}` when no song matches. */
+@Serializable
+data class SongsByGenreDto(val song: List<SongDto> = emptyList())
+
+/** What the catalog calls carry that matters here. */
 @Serializable
 internal data class CatalogResponseDto(
     val status: String = "",
@@ -210,6 +240,9 @@ internal data class CatalogResponseDto(
     val searchResult3: SearchResult3Dto? = null,
     val albumList2: AlbumList2Dto? = null,
     val album: AlbumWithSongsDto? = null,
+    val artist: ArtistWithAlbumsDto? = null,
+    val genres: GenresDto? = null,
+    val songsByGenre: SongsByGenreDto? = null,
     val starred2: Starred2Dto? = null,
     val playlists: PlaylistsDto? = null,
     val playlist: PlaylistWithEntriesDto? = null,

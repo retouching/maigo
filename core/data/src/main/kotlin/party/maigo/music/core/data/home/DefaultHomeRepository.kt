@@ -36,7 +36,7 @@ import party.maigo.music.core.model.home.AlbumCard
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.HomeContent
 import party.maigo.music.core.model.home.HomeTile
-import party.maigo.music.core.network.AlbumListType
+import party.maigo.music.core.network.AlbumListQuery
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
@@ -230,9 +230,9 @@ constructor(
         const val MAX_TILES = 8
         const val MAX_AGE_MILLIS = 15 * 60_000L
         val LIST_TYPES = listOf(
-            HomeListType.RECENT to AlbumListType.Recent,
-            HomeListType.FREQUENT to AlbumListType.Frequent,
-            HomeListType.NEWEST to AlbumListType.Newest
+            HomeListType.RECENT to AlbumListQuery.Recent,
+            HomeListType.FREQUENT to AlbumListQuery.Frequent,
+            HomeListType.NEWEST to AlbumListQuery.Newest
         )
         val LISTS = LIST_TYPES.map { it.first }
     }
