@@ -76,6 +76,14 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
 
     override suspend fun clearStarredArtists(serverId: String) = error(UNUSED)
 
+    override suspend fun applyPendingStars(serverId: String) = error(UNUSED)
+
+    override suspend fun applyPendingTrackStars(serverId: String) = error(UNUSED)
+
+    override suspend fun applyPendingAlbumStars(serverId: String) = error(UNUSED)
+
+    override suspend fun applyPendingArtistStars(serverId: String) = error(UNUSED)
+
     private companion object {
         const val UNUSED = "Internal DAO primitive, not reachable through the holder"
     }

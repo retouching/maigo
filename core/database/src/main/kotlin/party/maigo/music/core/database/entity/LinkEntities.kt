@@ -52,7 +52,10 @@ data class AlbumArtistEntity(
     val position: Int
 )
 
-/** A genre of one server's catalog; [id] is the genre name as the server sends it. */
+/**
+ * A genre of one server's catalog; [id] is the genre name as the server sends it. [albumCount] and [songCount] are
+ * the server's counts (`getGenres`), 0 until that list is fetched.
+ */
 @Entity(
     tableName = "genres",
     primaryKeys = ["server_id", "id"],
@@ -65,7 +68,12 @@ data class AlbumArtistEntity(
         )
     ]
 )
-data class GenreEntity(@ColumnInfo(name = "server_id") val serverId: String, val id: String)
+data class GenreEntity(
+    @ColumnInfo(name = "server_id") val serverId: String,
+    val id: String,
+    @ColumnInfo(name = "album_count", defaultValue = "0") val albumCount: Int = 0,
+    @ColumnInfo(name = "song_count", defaultValue = "0") val songCount: Int = 0
+)
 
 @Entity(
     tableName = "track_genres",

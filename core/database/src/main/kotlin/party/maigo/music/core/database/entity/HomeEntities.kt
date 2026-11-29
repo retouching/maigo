@@ -10,6 +10,12 @@ object HomeListType {
     const val RECENT = "recent"
     const val FREQUENT = "frequent"
     const val NEWEST = "newest"
+    const val RANDOM = "random"
+
+    /** Prefix of the rows of one genre, followed by the genre name ([genre]). */
+    const val GENRE = "genre:"
+
+    fun genre(name: String) = "$GENRE$name"
 }
 
 /**

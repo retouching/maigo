@@ -25,6 +25,7 @@ import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.HomeListType
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.database.entity.TrackEntity
 
 @RunWith(RobolectricTestRunner::class)
@@ -356,6 +357,50 @@ class HomeDaoTest {
         assertNotNull(database.catalogDao().getAlbums("b").single().starredAt)
         assertNotNull(database.catalogDao().getArtists("b").single().starredAt)
         assertNull(database.catalogDao().getAlbums("a").single().starredAt)
+    }
+
+    @Test
+    fun `a pending favorite survives writeHome`() = runTest {
+        val outbox = database.outboxDao()
+        database.catalogDao().upsertTracks(listOf(track("a", "t1"), track("a", "t2", starred = 3)))
+        database.catalogDao().upsertAlbums(listOf(album("a", "x1", starred = 4)))
+        database.catalogDao().upsertArtists(listOf(artist("a", "r1")))
+        outbox.starOptimistically("a", StarKind.TRACK, "t1", starred = true, now = 50)
+        outbox.starOptimistically("a", StarKind.ALBUM, "x1", starred = false, now = 51)
+        outbox.starOptimistically("a", StarKind.ARTIST, "r1", starred = true, now = 52)
+        outbox.enqueue("b", StarKind.TRACK, "t2", starred = true, currentStarredAt = null, now = 53)
+
+        // The server does not know the pending actions yet: it still sends the old favorites.
+        dao.writeHome(
+            serverId = "a",
+            fetchedAt = 60,
+            lists = listOf(
+                HomeListWrite(
+                    HomeListType.RECENT,
+                    listOf(album("a", "x1", starred = 4)),
+                    entries("a", HomeListType.RECENT, "x1")
+                )
+            ),
+            playlists = emptyList(),
+            starred = HomeStarredWrite(
+                emptyList(),
+                listOf(album("a", "x1", starred = 4)),
+                listOf(track("a", "t2", starred = 3))
+            )
+        )
+
+        val tracks = database.catalogDao().getTracks("a").associate { it.id to it.starredAt }
+        assertEquals(50L, tracks["t1"])
+        assertEquals(3L, tracks["t2"])
+        assertNull(database.catalogDao().getAlbums("a").single().starredAt)
+        assertEquals(52L, database.catalogDao().getArtists("a").single().starredAt)
+    }
+
+    @Test
+    fun `the home list types include random and genre rows`() {
+        assertEquals("random", HomeListType.RANDOM)
+        assertEquals("genre:Jazz", HomeListType.genre("Jazz"))
+        assertTrue(HomeListType.genre("Jazz").startsWith(HomeListType.GENRE))
     }
 
     @Test

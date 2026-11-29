@@ -23,9 +23,13 @@ import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.database.dao.HolderServerDao
+import party.maigo.music.core.database.entity.PinEntity
+import party.maigo.music.core.database.entity.PinKind
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.database.migrations.MIGRATION_1_2
+import party.maigo.music.core.database.migrations.MIGRATION_2_3
 import party.maigo.music.core.model.DomainError
 
 class EncryptedDatabaseTest {
@@ -73,7 +77,7 @@ class EncryptedDatabaseTest {
         val passphrase = DatabasePassphrase(store, file, logger)
         return Room.databaseBuilder(context, MaigoDatabase::class.java, dbName)
             .openHelperFactory(PassphraseOpenHelperFactory(passphrase, dispatchers))
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .setJournalMode(androidx.room.RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
             .build()
     }
@@ -93,7 +97,7 @@ class EncryptedDatabaseTest {
     }
 
     @Test
-    fun aVersion1EncryptedDatabaseMigratesToVersion2AndKeepsItsServer() {
+    fun aVersion1EncryptedDatabaseMigratesToVersion3AndKeepsItsServer() {
         migrationHelper.createDatabase(dbName, 1).apply {
             execSQL(
                 "INSERT INTO servers (id, type, name, server_type, server_version, api_version, open_subsonic, " +
@@ -111,6 +115,38 @@ class EncryptedDatabaseTest {
         db.close()
         val header = file.inputStream().use { input -> ByteArray(16).also { input.read(it) } }
         assertNotEquals("SQLite format 3\u0000", String(header, Charsets.ISO_8859_1))
+    }
+
+    @Test
+    fun aVersion2EncryptedDatabaseMigratesToVersion3AndKeepsItsCatalog() {
+        migrationHelper.createDatabase(dbName, 2).apply {
+            execSQL(
+                "INSERT INTO servers (id, type, name, server_type, server_version, api_version, open_subsonic, " +
+                    "created_at) VALUES ('s1', 'OPEN_SUBSONIC', 'Home', 'navidrome', '0.55.0', '1.16.1', 1, 1)"
+            )
+            execSQL(
+                "INSERT INTO tracks (server_id, id, title, title_norm, display_artist, display_artist_norm, " +
+                    "duration_ms, play_count, starred_at, fetched_at) " +
+                    "VALUES ('s1', 't1', 'Track', 'track', 'Artist', 'artist', 1000, 0, 5, 1)"
+            )
+            execSQL("INSERT INTO genres (server_id, id) VALUES ('s1', 'Jazz')")
+            close()
+        }
+
+        val db = openDatabase()
+        runBlocking {
+            assertEquals(entity, db.serverDao().observeFirst().first())
+            assertEquals(5L, db.catalogDao().getTracks("s1").single().starredAt)
+            val genre = db.catalogDao().getGenres("s1").single()
+            assertEquals(0, genre.albumCount)
+            assertEquals(0, genre.songCount)
+            db.pinDao().pin(PinEntity("s1", PinKind.ALBUM, "al1", "Album", null, null, 2))
+            assertEquals(1, db.pinDao().observePins("s1").first().size)
+            db.outboxDao().starOptimistically("s1", StarKind.TRACK, "t1", starred = false, now = 3)
+            assertEquals(null, db.catalogDao().getTracks("s1").single().starredAt)
+            assertEquals(1, db.outboxDao().count("s1").first())
+        }
+        db.close()
     }
 
     private fun track() = TrackEntity(

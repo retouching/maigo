@@ -67,10 +67,22 @@ abstract class HomeDao {
      * in one transaction.
      *
      * It rewrites whole album rows, `starred_at` included: an album already starred is overwritten with the star
-     * of the list row. A refresh must therefore go through [writeHome], never through [replaceList] alone.
+     * of the list row. A refresh must therefore go through [writeHome], never through [replaceList] alone. Pending
+     * favorites are applied again at the end ([applyPendingStars]).
      */
     @Transaction
     open suspend fun replaceList(
+        serverId: String,
+        list: String,
+        fetchedAt: Long,
+        albums: List<AlbumEntity>,
+        entries: List<HomeListEntryEntity>
+    ) {
+        writeList(serverId, list, fetchedAt, albums, entries)
+        applyPendingStars(serverId)
+    }
+
+    private suspend fun writeList(
         serverId: String,
         list: String,
         fetchedAt: Long,
@@ -86,7 +98,8 @@ abstract class HomeDao {
     /**
      * Writes a whole home refresh at once. Favorites are reset first, then the lists, the playlists (the ones
      * missing from [playlists] are deleted) and the [starred] rows are written, so a favorite removed on the server
-     * ends up with no star. Starred rows come last: they carry the star the lists' rows may lack.
+     * ends up with no star. Starred rows come last: they carry the star the lists' rows may lack. The pending
+     * favorites of the `outbox` are applied last ([applyPendingStars]), so a refresh never undoes them.
      */
     @Transaction
     open suspend fun writeHome(
@@ -97,12 +110,20 @@ abstract class HomeDao {
         starred: HomeStarredWrite
     ) {
         clearStarred(serverId)
-        lists.forEach { replaceList(serverId, it.list, fetchedAt, it.albums, it.entries) }
+        lists.forEach { writeList(serverId, it.list, fetchedAt, it.albums, it.entries) }
         upsertPlaylists(playlists)
         deleteMissingPlaylists(serverId, playlists.map { it.id })
         upsertArtists(starred.artists)
         upsertAlbums(starred.albums)
         upsertTracks(starred.tracks)
+        applyPendingStars(serverId)
+    }
+
+    /** Sets `starred_at` of every row of [serverId] with a pending `outbox` line to the wanted state. */
+    protected open suspend fun applyPendingStars(serverId: String) {
+        applyPendingTrackStars(serverId)
+        applyPendingAlbumStars(serverId)
+        applyPendingArtistStars(serverId)
     }
 
     /** Sets `starred_at` to null on every track, album and artist of [serverId]. */
@@ -173,6 +194,15 @@ abstract class HomeDao {
 
     @Query("DELETE FROM playlists WHERE server_id = :serverId AND id NOT IN (:keepIds)")
     protected abstract suspend fun deleteMissingPlaylists(serverId: String, keepIds: List<String>)
+
+    @Query(PendingStars.TRACKS)
+    protected abstract suspend fun applyPendingTrackStars(serverId: String)
+
+    @Query(PendingStars.ALBUMS)
+    protected abstract suspend fun applyPendingAlbumStars(serverId: String)
+
+    @Query(PendingStars.ARTISTS)
+    protected abstract suspend fun applyPendingArtistStars(serverId: String)
 
     @Query("UPDATE tracks SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
     protected abstract suspend fun clearStarredTracks(serverId: String)

@@ -4,7 +4,11 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 import party.maigo.music.core.database.dao.CatalogDao
 import party.maigo.music.core.database.dao.HomeDao
+import party.maigo.music.core.database.dao.OutboxDao
+import party.maigo.music.core.database.dao.PageDao
+import party.maigo.music.core.database.dao.PinDao
 import party.maigo.music.core.database.dao.PlaylistDao
+import party.maigo.music.core.database.dao.RecentSearchDao
 import party.maigo.music.core.database.dao.SearchDao
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.entity.AlbumArtistEntity
@@ -14,8 +18,13 @@ import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.HomeListEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
+import party.maigo.music.core.database.entity.OutboxEntity
+import party.maigo.music.core.database.entity.PageEntryEntity
+import party.maigo.music.core.database.entity.PageFetchEntity
+import party.maigo.music.core.database.entity.PinEntity
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.PlaylistTrackEntity
+import party.maigo.music.core.database.entity.RecentSearchEntity
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
@@ -35,9 +44,14 @@ import party.maigo.music.core.database.entity.TrackGenreEntity
         PlaylistEntity::class,
         PlaylistTrackEntity::class,
         HomeListEntity::class,
-        HomeListEntryEntity::class
+        HomeListEntryEntity::class,
+        PinEntity::class,
+        OutboxEntity::class,
+        RecentSearchEntity::class,
+        PageFetchEntity::class,
+        PageEntryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class MaigoDatabase : RoomDatabase() {
@@ -50,6 +64,14 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun homeDao(): HomeDao
 
     abstract fun searchDao(): SearchDao
+
+    abstract fun pinDao(): PinDao
+
+    abstract fun outboxDao(): OutboxDao
+
+    abstract fun recentSearchDao(): RecentSearchDao
+
+    abstract fun pageDao(): PageDao
 
     companion object {
         const val FILE_NAME = "maigo.db"

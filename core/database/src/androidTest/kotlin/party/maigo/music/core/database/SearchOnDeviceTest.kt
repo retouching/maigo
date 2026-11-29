@@ -3,6 +3,7 @@ package party.maigo.music.core.database
 import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
@@ -10,6 +11,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import party.maigo.music.core.common.AppLogger
 import party.maigo.music.core.common.text.SearchNormalizer
@@ -18,6 +20,8 @@ import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.database.entity.TrackEntity
+import party.maigo.music.core.database.migrations.MIGRATION_1_2
+import party.maigo.music.core.database.migrations.MIGRATION_2_3
 import party.maigo.music.core.database.search.SearchIndexCallback
 
 /** Real FTS5 trigram queries on a SQLCipher database with `SearchIndexCallback`. Run on a device. */
@@ -25,6 +29,15 @@ class SearchOnDeviceTest {
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
     private val dbName = "search-test.db"
     private var database: MaigoDatabase? = null
+    private val key = ByteArray(32) { 7 }
+
+    @get:Rule
+    val migrationHelper = MigrationTestHelper(
+        InstrumentationRegistry.getInstrumentation(),
+        MaigoDatabase::class.java,
+        emptyList(),
+        SupportOpenHelperFactory(key)
+    )
 
     @Before
     fun setUp() {
@@ -41,7 +54,8 @@ class SearchOnDeviceTest {
     private fun open(withSearch: Boolean = true): MaigoDatabase {
         database?.close()
         val builder = Room.databaseBuilder(context, MaigoDatabase::class.java, dbName)
-            .openHelperFactory(SupportOpenHelperFactory(ByteArray(32) { 7 }))
+            .openHelperFactory(SupportOpenHelperFactory(key))
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         if (withSearch) builder.addCallback(SearchIndexCallback(NoopLogger))
         return builder.build().also { database = it }
     }
@@ -167,6 +181,31 @@ class SearchOnDeviceTest {
 
         db.openHelper.writableDatabase.execSQL("DELETE FROM servers WHERE id = 'a'")
         assertTrue(ids(db, "gamma").isEmpty())
+    }
+
+    @Test
+    fun theIndexStaysHealthyAfterTheMigrationTo3() = runBlocking {
+        migrationHelper.createDatabase(dbName, 2).apply {
+            execSQL(
+                "INSERT INTO servers (id, type, name, server_type, server_version, api_version, open_subsonic, " +
+                    "created_at) VALUES ('a', 'OPEN_SUBSONIC', 'a', 'navidrome', '0.58.0', '1.16.1', 1, 1)"
+            )
+            execSQL(
+                "INSERT INTO tracks (server_id, id, title, title_norm, display_artist, display_artist_norm, " +
+                    "duration_ms, play_count, fetched_at) " +
+                    "VALUES ('a', 't1', 'Invented Song', 'invented song', 'x', 'x', 1000, 0, 1)"
+            )
+            // the version 2 app had built its index and triggers on open
+            SearchIndexCallback(NoopLogger).onOpen(this)
+            close()
+        }
+
+        val db = open()
+        assertEquals(listOf(SearchKind.TRACK to "t1"), ids(db, "invented"))
+        db.catalogDao().upsertTracks(listOf(track("a", "t2", "Another Invention")))
+        assertEquals(listOf(SearchKind.TRACK to "t2"), ids(db, "another"))
+        db.serverDao().delete("a")
+        assertTrue(ids(db, "invented").isEmpty())
     }
 
     @Test
@@ -321,7 +360,8 @@ class SearchOnDeviceTest {
             }
         }
         val db = Room.databaseBuilder(context, MaigoDatabase::class.java, dbName)
-            .openHelperFactory(SupportOpenHelperFactory(ByteArray(32) { 7 }))
+            .openHelperFactory(SupportOpenHelperFactory(key))
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .addCallback(blocker)
             .addCallback(SearchIndexCallback(logger))
             .build()
