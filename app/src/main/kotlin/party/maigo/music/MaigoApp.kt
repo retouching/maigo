@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import party.maigo.music.connectivity.ConnectivityTags
 import party.maigo.music.core.designsystem.component.MaigoConnectivityBanner
 import party.maigo.music.core.designsystem.component.MaigoConnectivityState
 import party.maigo.music.core.designsystem.component.MaigoStartupLoader
@@ -46,6 +48,7 @@ fun MaigoApp(
         ) {
             MaigoConnectivityBanner(
                 state = connectivity,
+                modifier = Modifier.testTag(ConnectivityTags.BANNER),
                 noConnectionText = stringResource(R.string.connectivity_offline),
                 serverUnreachableText = stringResource(R.string.connectivity_server_unreachable),
                 backOnlineText = stringResource(R.string.connectivity_back_online),

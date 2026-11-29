@@ -142,7 +142,9 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                         actionLabel = stringResource(R.string.home_retry),
                         onAction = { onAction(HomeAction.Retry) },
                         onDismiss = { onAction(HomeAction.DismissError) },
-                        modifier = Modifier.padding(horizontal = MaigoTheme.sizes.screenHorizontalPadding)
+                        modifier = Modifier
+                            .padding(horizontal = MaigoTheme.sizes.screenHorizontalPadding)
+                            .testTag(HomeTags.REFRESH_ERROR)
                     )
                 }
             }
@@ -154,7 +156,7 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                     MaigoEmptyState(
                         icon = MaigoIcons.ServerOff,
                         title = stringResource(R.string.home_server_unreachable_title),
-                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
+                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop).testTag(HomeTags.EMPTY_STATE),
                         body = stringResource(R.string.home_server_unreachable_body),
                         actionLabel = stringResource(R.string.home_retry),
                         onAction = { onAction(HomeAction.Retry) }
@@ -164,7 +166,7 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                     MaigoEmptyState(
                         icon = MaigoIcons.WifiOff,
                         title = stringResource(R.string.home_offline_title),
-                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
+                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop).testTag(HomeTags.EMPTY_STATE),
                         body = stringResource(R.string.home_offline_body),
                         actionLabel = stringResource(R.string.home_retry),
                         onAction = { onAction(HomeAction.Retry) }
@@ -174,7 +176,7 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                     MaigoEmptyState(
                         icon = MaigoIcons.CircleAlert,
                         title = stringResource(R.string.home_load_failed),
-                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
+                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop).testTag(HomeTags.EMPTY_STATE),
                         actionLabel = stringResource(R.string.home_retry),
                         onAction = { onAction(HomeAction.Retry) }
                     )
@@ -183,7 +185,7 @@ private fun HomeBody(state: HomeUiState, onAction: (HomeAction) -> Unit, modifie
                     MaigoEmptyState(
                         icon = MaigoIcons.Disc,
                         title = stringResource(R.string.home_empty_title),
-                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop),
+                        modifier = Modifier.padding(top = MaigoTheme.sizes.emptyStateTop).testTag(HomeTags.EMPTY_STATE),
                         body = stringResource(R.string.home_empty_body)
                     )
                 }

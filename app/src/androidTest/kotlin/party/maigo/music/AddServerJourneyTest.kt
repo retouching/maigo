@@ -19,15 +19,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
-import mockwebserver3.Dispatcher
-import mockwebserver3.MockResponse
-import mockwebserver3.MockWebServer
-import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -36,6 +32,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import party.maigo.music.core.database.MaigoDatabaseHolder
+import party.maigo.music.feature.home.R as HomeR
 import party.maigo.music.feature.server.AddServerTags
 
 /**
@@ -60,8 +57,7 @@ class AddServerJourneyTest {
     @Inject
     lateinit var holder: MaigoDatabaseHolder
 
-    private val server = MockWebServer()
-    private val pings = AtomicInteger()
+    private val server = FakeOpenSubsonicServer()
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @After
@@ -70,22 +66,7 @@ class AddServerJourneyTest {
         server.close()
     }
 
-    /**
-     * Answers the validation ping with [pingBody] and every other Subsonic call (the home refreshes after the
-     * save) with [otherBody], an empty successful response by default.
-     */
-    private fun serve(pingBody: String, otherBody: String = OK_EMPTY) {
-        server.dispatcher = object : Dispatcher() {
-            override fun dispatch(request: RecordedRequest): MockResponse {
-                val isPing = request.url.encodedPath == "/rest/ping.view"
-                if (isPing) pings.incrementAndGet()
-                return MockResponse.Builder()
-                    .addHeader("Content-Type", "application/json")
-                    .body(if (isPing) pingBody else otherBody)
-                    .build()
-            }
-        }
-    }
+    private fun text(id: Int) = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     private fun greeting() = composeRule.onNode(isHeading() and hasText("alice", substring = true))
 
@@ -108,8 +89,8 @@ class AddServerJourneyTest {
 
     private fun fillCredentials(password: String) {
         waitForTag(AddServerTags.CONNECT)
-        field(AddServerTags.ADDRESS).performTextInput("http://localhost:${server.port}")
-        field(AddServerTags.USERNAME).performTextInput("alice")
+        field(AddServerTags.ADDRESS).performTextInput(server.baseUrl)
+        field(AddServerTags.USERNAME).performTextInput(FakeOpenSubsonicServer.USERNAME)
         field(AddServerTags.PASSWORD).performTextInput(password)
     }
 
@@ -141,7 +122,6 @@ class AddServerJourneyTest {
     @Test
     fun aFreshInstallAddsAServerThenRoutesStraightToTheHomeOnRelaunch() {
         server.start()
-        serve(OK_PING)
         launch()
 
         fillCredentials(password = "secret")
@@ -168,13 +148,13 @@ class AddServerJourneyTest {
         greeting().assertIsDisplayed()
         composeRule.onNodeWithTag(AddServerTags.CONNECT).assertDoesNotExist()
         // The relaunch goes straight to the home: the only validation ping is the one of the add-server form.
-        assertEquals(1, pings.get())
+        assertEquals(1, server.pings)
     }
 
     @Test
     fun aWrongPasswordShowsTheCredentialsErrorAndStaysOnTheForm() {
         server.start()
-        serve(WRONG_CREDENTIALS)
+        server.pingError = CODE_WRONG_CREDENTIALS
         launch()
 
         fillCredentials(password = "wrong")
@@ -189,7 +169,7 @@ class AddServerJourneyTest {
     @Test
     fun rejectedCredentialsOnTheHomeRefreshForgetTheServerAndReopenTheFormPrefilled() {
         server.start()
-        serve(OK_PING, otherBody = WRONG_CREDENTIALS)
+        server.homeError = CODE_WRONG_CREDENTIALS
         launch()
 
         fillCredentials(password = "secret")
@@ -200,7 +180,7 @@ class AddServerJourneyTest {
         // The home opens, its refresh is refused (Subsonic error 40): the form comes back with the credentials alert.
         waitForTag(AddServerTags.FIELD_ERROR)
         composeRule.onNodeWithTag(AddServerTags.FIELD_ERROR).assertIsDisplayed()
-        field(AddServerTags.ADDRESS).assertTextContains("http://localhost:${server.port}")
+        field(AddServerTags.ADDRESS).assertTextContains(server.baseUrl)
         field(AddServerTags.USERNAME).assertTextContains("alice")
         composeRule.onNodeWithTag(AddServerTags.CONNECT).assertIsNotEnabled()
         composeRule.onNode(isHeading() and hasText("alice", substring = true)).assertDoesNotExist()
@@ -214,7 +194,7 @@ class AddServerJourneyTest {
     @Test
     fun aForbiddenOperationOnTheHomeRefreshKeepsTheServerAndShowsLoadingFailed() {
         server.start()
-        serve(OK_PING, otherBody = NOT_AUTHORIZED)
+        server.homeError = CODE_NOT_AUTHORIZED
         launch()
 
         fillCredentials(password = "secret")
@@ -222,7 +202,7 @@ class AddServerJourneyTest {
         waitForTag(AddServerTags.CONNECTED)
         clickWhenEnabled(AddServerTags.SAVE)
 
-        composeRule.waitUntilExactlyOneExists(hasText("Loading failed"), TIMEOUT_MILLIS)
+        composeRule.waitUntilExactlyOneExists(hasText(text(HomeR.string.home_load_failed)), TIMEOUT_MILLIS)
         composeRule.onNodeWithTag(AddServerTags.CONNECT).assertDoesNotExist()
         composeRule.onNodeWithTag(AddServerTags.FIELD_ERROR).assertDoesNotExist()
     }
@@ -233,12 +213,7 @@ class AddServerJourneyTest {
         const val TIMEOUT_MILLIS = 10_000L
         const val BOUNDS_POLL_MILLIS = 100L
         const val REQUEST_TIMEOUT_SECONDS = 5L
-        const val OK_PING = """{"subsonic-response":{"status":"ok","version":"1.16.1","type":"navidrome",""" +
-            """"serverVersion":"0.54.0","openSubsonic":true}}"""
-        const val OK_EMPTY = """{"subsonic-response":{"status":"ok","version":"1.16.1"}}"""
-        const val NOT_AUTHORIZED = """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
-            """"error":{"code":50,"message":"Not authorized"}}}"""
-        const val WRONG_CREDENTIALS = """{"subsonic-response":{"status":"failed","version":"1.16.1",""" +
-            """"error":{"code":40,"message":"Wrong username or password"}}}"""
+        const val CODE_NOT_AUTHORIZED = 50
+        const val CODE_WRONG_CREDENTIALS = 40
     }
 }

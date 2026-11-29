@@ -46,3 +46,4 @@ Every point below is something the owner corrected at least once. Read this file
 - Never commit the owner's server dumps; test fixtures use invented names and numbers only.
 - RAM is limited: one Gradle invocation at a time, stop Gradle and Kotlin daemons after heavy runs.
 - Device and AVD tests run only when the owner allows them; the owner can pause them at any time.
+- Every behavior must be testable without a real server: a fake server (MockWebServer) and fake connectivity in tests. A state that only a real server can show is a test gap to fix. A real account is for exceptional manual checks only, and its values never enter the repository.
