@@ -16,7 +16,7 @@
     <string name="home_offline_title">No connection</string>
     <string name="home_offline_body">Nothing is saved on the device yet.</string>
     <string name="home_server_unreachable_title">Server unreachable</string>
-    <string name="home_server_unreachable_body">The server is not responding and nothing is saved on this device yet.</string>
+    <string name="home_server_unreachable_body">The server is not responding and nothing is saved on the device yet.</string>
     <string name="home_empty_title">Empty library</string>
     <string name="home_empty_body">No music on the server yet.</string>
     <string name="home_tab">Home</string>

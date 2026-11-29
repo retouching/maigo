@@ -180,7 +180,7 @@ class HomeScreenTest {
         show(state(HomeUiContent.ServerUnreachableEmpty))
 
         composeRule.onNodeWithText("Server unreachable").assertIsDisplayed()
-        composeRule.onNodeWithText("The server is not responding and nothing is saved on this device yet.")
+        composeRule.onNodeWithText("The server is not responding and nothing is saved on the device yet.")
             .assertIsDisplayed()
         composeRule.onNodeWithText("Retry").performClick()
 
