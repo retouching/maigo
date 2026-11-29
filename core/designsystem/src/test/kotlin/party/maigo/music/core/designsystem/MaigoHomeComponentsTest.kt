@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.RectangleShape
@@ -355,13 +357,17 @@ class MaigoHomeComponentsTest {
     fun `banner paints surfaceHigh offline and successSurface back online`() {
         var state by mutableStateOf(MaigoConnectivityState.NoConnection)
         composeRule.setContent {
-            MaigoTheme { MaigoConnectivityBanner(state, "off", "srv", "on", "srv on", Modifier.testTag("b")) }
+            MaigoTheme {
+                Box(Modifier.drawBehind { redraw }) {
+                    MaigoConnectivityBanner(state, "off", "srv", "on", "srv on", Modifier.testTag("b"))
+                }
+            }
         }
 
-        assertEquals(colors.surfaceHigh, edgePixel("b"))
+        assertEdgePixel("b", colors.surfaceHigh)
         state = MaigoConnectivityState.BackOnline
         composeRule.waitForIdle()
-        assertEquals(colors.successSurface, edgePixel("b"))
+        assertEdgePixel("b", colors.successSurface)
     }
 
     @Test
@@ -369,13 +375,15 @@ class MaigoHomeComponentsTest {
         var state by mutableStateOf(MaigoConnectivityState.ServerUnreachable)
         composeRule.setContent {
             MaigoTheme {
-                MaigoConnectivityBanner(state, "no net", "no srv", "net back", "srv back", Modifier.testTag("b"))
+                Box(Modifier.drawBehind { redraw }) {
+                    MaigoConnectivityBanner(state, "no net", "no srv", "net back", "srv back", Modifier.testTag("b"))
+                }
             }
         }
         composeRule.onNodeWithText("no srv").assertIsDisplayed()
         composeRule.onNodeWithTag("b").assertHeightIsEqualTo(26.dp)
         composeRule.waitForIdle()
-        assertEquals(colors.surfaceHigh, edgePixel("b"))
+        assertEdgePixel("b", colors.surfaceHigh)
 
         state = MaigoConnectivityState.NoConnection
         composeRule.waitForIdle()
@@ -385,7 +393,7 @@ class MaigoHomeComponentsTest {
         state = MaigoConnectivityState.ServerBackOnline
         composeRule.waitForIdle()
         composeRule.onNodeWithText("srv back").assertIsDisplayed()
-        assertEquals(colors.successSurface, edgePixel("b"))
+        assertEdgePixel("b", colors.successSurface)
 
         state = MaigoConnectivityState.BackOnline
         composeRule.waitForIdle()
@@ -396,6 +404,20 @@ class MaigoHomeComponentsTest {
     fun `the server off icon is a 24dp stroked vector`() {
         assertEquals(24f, MaigoIcons.ServerOff.defaultWidth.value)
         assertEquals(24f, MaigoIcons.ServerOff.defaultHeight.value)
+    }
+
+    /** Bumped to request a new frame when a capture comes back blank. */
+    private var redraw by mutableIntStateOf(0)
+
+    /**
+     * Robolectric can hand back the blank window before the first frame reaches the surface, and nothing asks for
+     * another one: request a frame until the expected color shows up instead of sampling once.
+     */
+    private fun assertEdgePixel(tag: String, expected: Color) {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            (edgePixel(tag) == expected).also { if (!it) redraw++ }
+        }
+        assertEquals(expected, edgePixel(tag))
     }
 
     private fun edgePixel(tag: String): Color {
