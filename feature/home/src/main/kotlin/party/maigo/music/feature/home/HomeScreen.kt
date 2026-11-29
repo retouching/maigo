@@ -68,6 +68,7 @@ fun HomeScreen(state: HomeUiState, onAction: (HomeAction) -> Unit, modifier: Mod
     val greeting = stringResource(
         when (state.greeting) {
             HomeGreeting.Morning -> R.string.home_greeting_morning
+            HomeGreeting.Afternoon -> R.string.home_greeting_afternoon
             HomeGreeting.Evening -> R.string.home_greeting_evening
         }
     )

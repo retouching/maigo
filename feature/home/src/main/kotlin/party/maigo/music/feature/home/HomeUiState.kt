@@ -5,8 +5,11 @@ import kotlinx.collections.immutable.ImmutableList
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
 import party.maigo.music.core.model.home.CoverArt
 
-/** « Bonjour » from 5:00 to 17:59, « Bonsoir » otherwise. */
-enum class HomeGreeting { Morning, Evening }
+/**
+ * Morning 5:00 to 11:59, Afternoon 12:00 to 17:59, Evening 18:00 to 4:59. English has three forms; French reads
+ * « Bonjour » for the first two and « Bonsoir » for the last.
+ */
+enum class HomeGreeting { Morning, Afternoon, Evening }
 
 /** One tile of the quick-access grid. [key] is the stable lazy-list key. */
 @Immutable

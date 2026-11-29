@@ -138,11 +138,38 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Recent").assertIsDisplayed()
     }
 
-    @Test
-    fun `morning greeting reads hello`() {
-        show(state(loaded(), greeting = HomeGreeting.Morning))
+    private fun assertGreeting(greeting: HomeGreeting, expected: String) {
+        show(state(loaded(), greeting = greeting))
 
-        composeRule.onNodeWithText("Hello alice").assertIsDisplayed()
+        composeRule.onNodeWithText("$expected alice").assertIsDisplayed()
+    }
+
+    @Test
+    fun `english morning greeting reads good morning`() {
+        assertGreeting(HomeGreeting.Morning, "Good morning")
+    }
+
+    @Test
+    fun `english afternoon greeting reads good afternoon`() {
+        assertGreeting(HomeGreeting.Afternoon, "Good afternoon")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w360dp-h2000dp")
+    fun `french afternoon greeting reads bonjour`() {
+        assertGreeting(HomeGreeting.Afternoon, "Bonjour")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w360dp-h2000dp")
+    fun `french morning greeting reads bonjour`() {
+        assertGreeting(HomeGreeting.Morning, "Bonjour")
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w360dp-h2000dp")
+    fun `french evening greeting reads bonsoir`() {
+        assertGreeting(HomeGreeting.Evening, "Bonsoir")
     }
 
     @Test

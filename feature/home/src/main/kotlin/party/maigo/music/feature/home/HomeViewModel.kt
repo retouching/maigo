@@ -39,6 +39,7 @@ import party.maigo.music.core.model.DomainError
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
+private const val AFTERNOON_START_HOUR = 12
 private const val EVENING_START_HOUR = 18
 
 /** How a refresh ended. */
@@ -88,7 +89,7 @@ private class Cached(val isEmptyCache: Boolean, val loaded: HomeUiContent.Loaded
  * The refreshes, including the one on reconnection, run in the scope of the current server inside `viewModelScope`:
  * they continue silently while the screen is in the background, and stop with the server or the view model. The
  * greeting is only computed while the state is collected. A manual change of the clock or of the time zone is picked
- * up at the next 5:00 or 18:00 boundary or when the state is collected again.
+ * up at the next 5:00, 12:00 or 18:00 boundary or when the state is collected again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -109,7 +110,7 @@ class HomeViewModel @Inject constructor(
     /** The server being served and the scope of its work: pulls and retries run in it and end with the server. */
     private var serving: Serving? = null
 
-    /** Emits now, then again at each 5:00 and 18:00 of the clock zone, waiting for the computed delay. */
+    /** Emits now, then again at each 5:00, 12:00 and 18:00 of the clock zone, waiting for the computed delay. */
     private val greeting: Flow<HomeGreeting> = flow {
         while (true) {
             emit(greetingNow())
@@ -243,16 +244,21 @@ class HomeViewModel @Inject constructor(
 
     private fun greetingNow(): HomeGreeting {
         val hour = Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(clock.zone()).hour
-        return if (hour in MORNING_START_HOUR until EVENING_START_HOUR) HomeGreeting.Morning else HomeGreeting.Evening
+        return when (hour) {
+            in MORNING_START_HOUR until AFTERNOON_START_HOUR -> HomeGreeting.Morning
+            in AFTERNOON_START_HOUR until EVENING_START_HOUR -> HomeGreeting.Afternoon
+            else -> HomeGreeting.Evening
+        }
     }
 
-    /** Time until the next 5:00 or 18:00 in the clock zone, at least 1 ms. */
+    /** Time until the next 5:00, 12:00 or 18:00 in the clock zone, at least 1 ms. */
     private fun millisToNextBoundary(): Long {
         val zone = clock.zone()
         val now = Instant.ofEpochMilli(clock.nowEpochMillis()).atZone(zone)
         val today = now.toLocalDate()
         val next = listOf(
             today.atTime(MORNING_START_HOUR, 0),
+            today.atTime(AFTERNOON_START_HOUR, 0),
             today.atTime(EVENING_START_HOUR, 0),
             today.plusDays(1).atTime(MORNING_START_HOUR, 0)
         ).map { it.atZone(zone) }.first { it.isAfter(now) }

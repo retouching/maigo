@@ -10,7 +10,7 @@
 
 ## Home
 
-The home screen greets the user by name: "Hello" from 5:00 to 17:59, "Good evening" after. It shows quick tiles (favorites, recent playlists and albums), then the rows Recent, Most played and New albums, with covers loaded from the server. Tiles, cards and filter chips are not tappable yet.
+The home screen greets the user by name: "Good morning" from 5:00, "Good afternoon" from 12:00 and "Good evening" from 18:00 (in French, « Bonjour » until 17:59, then « Bonsoir »). It shows quick tiles (favorites, recent playlists and albums), then the rows Recent, Most played and New albums, with covers loaded from the server. Tiles, cards and filter chips are not tappable yet.
 
 - **Refresh**: the home refreshes by itself when it is opened or when maigo comes back to the foreground, and the data is more than 15 minutes old. Pulling down refreshes it at any time. If a refresh fails, a line under the title says so, with **Retry** and a close button.
 - **Offline**: a grey banner shows at the top: "Offline" while the device has no connection, or "Server unreachable" when the connection works but the server does not answer. When the connection comes back, the home refreshes if its data is more than 15 minutes old, and a green banner, "Back online" or "Server reachable again", shows for 3 seconds. The home stays visible: tiles, albums, playlists and the covers seen before. When nothing was ever loaded, the screen reads "No connection" (or "Server unreachable" when only the server does not answer) with a **Retry** button.

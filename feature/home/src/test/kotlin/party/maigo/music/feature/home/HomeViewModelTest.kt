@@ -535,11 +535,13 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun `greeting follows the local hour at 4h59, 5h00, 17h59 and 18h00`() = runTest(dispatcher.scheduler) {
+    fun `greeting follows the local hour at every boundary`() = runTest(dispatcher.scheduler) {
         val expected = listOf(
             at(4, 59) to HomeGreeting.Evening,
             at(5, 0) to HomeGreeting.Morning,
-            at(17, 59) to HomeGreeting.Morning,
+            at(11, 59) to HomeGreeting.Morning,
+            at(12, 0) to HomeGreeting.Afternoon,
+            at(17, 59) to HomeGreeting.Afternoon,
             at(18, 0) to HomeGreeting.Evening
         )
         expected.forEach { (moment, greeting) ->
@@ -557,31 +559,57 @@ class HomeViewModelTest {
         assertEquals(HomeGreeting.Evening, viewModel().uiState.value.greeting)
     }
 
+    private fun TestScope.elapse(millis: Long) {
+        advanceTimeBy(millis)
+        clock.advanceBy(millis)
+        runCurrent()
+    }
+
     @Test
-    fun `greeting switches at 18h00 while the screen is shown, then at 5h00`() = runTest(dispatcher.scheduler) {
-        clock.set(at(17, 59, 30))
+    fun `greeting switches at 12h00, 18h00 then 5h00 while the screen is shown`() = runTest(dispatcher.scheduler) {
+        clock.set(at(11, 59, 30))
         val viewModel = viewModel()
         assertEquals(HomeGreeting.Morning, viewModel.uiState.value.greeting)
 
-        advanceTimeBy(29 * SECOND)
-        clock.advanceBy(29 * SECOND)
-        runCurrent()
+        elapse(29 * SECOND)
         assertEquals(HomeGreeting.Morning, viewModel.uiState.value.greeting)
+        elapse(SECOND)
+        assertEquals(HomeGreeting.Afternoon, viewModel.uiState.value.greeting)
 
-        advanceTimeBy(SECOND)
-        clock.advanceBy(SECOND)
-        runCurrent()
+        elapse(5 * HOUR + 59 * MINUTE)
+        assertEquals(HomeGreeting.Afternoon, viewModel.uiState.value.greeting)
+        elapse(MINUTE)
         assertEquals(HomeGreeting.Evening, viewModel.uiState.value.greeting)
 
-        advanceTimeBy(10 * HOUR + 59 * MINUTE)
-        clock.advanceBy(10 * HOUR + 59 * MINUTE)
-        runCurrent()
+        elapse(10 * HOUR + 59 * MINUTE)
+        assertEquals(HomeGreeting.Evening, viewModel.uiState.value.greeting)
+        elapse(MINUTE)
+        assertEquals(HomeGreeting.Morning, viewModel.uiState.value.greeting)
+    }
+
+    @Test
+    fun `greeting switches at the local boundary on a daylight saving day`() = runTest(dispatcher.scheduler) {
+        // Paris 2026-03-29: 2:00 jumps to 3:00, so 23:30 the evening before is 4h30 of real time before 5:00.
+        val paris = ZoneId.of("Europe/Paris")
+        clock.zoneId = paris
+        clock.set(LocalDateTime.of(2026, 3, 28, 23, 30).atZone(paris).toInstant().toEpochMilli())
+        val viewModel = viewModel()
         assertEquals(HomeGreeting.Evening, viewModel.uiState.value.greeting)
 
-        advanceTimeBy(MINUTE)
-        clock.advanceBy(MINUTE)
-        runCurrent()
+        elapse(4 * HOUR + 29 * MINUTE)
+        assertEquals(HomeGreeting.Evening, viewModel.uiState.value.greeting)
+        elapse(MINUTE)
         assertEquals(HomeGreeting.Morning, viewModel.uiState.value.greeting)
+
+        // Paris 2026-10-25: 3:00 falls back to 2:00, so 23:30 on the 24th is 6h30 of real time before 5:00.
+        clock.set(LocalDateTime.of(2026, 10, 24, 23, 30).atZone(paris).toInstant().toEpochMilli())
+        val fall = viewModel()
+        assertEquals(HomeGreeting.Evening, fall.uiState.value.greeting)
+
+        elapse(6 * HOUR + 29 * MINUTE)
+        assertEquals(HomeGreeting.Evening, fall.uiState.value.greeting)
+        elapse(MINUTE)
+        assertEquals(HomeGreeting.Morning, fall.uiState.value.greeting)
     }
 
     private val rejected = AppResult.Failure(DomainError.Unauthorized)

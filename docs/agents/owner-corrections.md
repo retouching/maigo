@@ -9,6 +9,7 @@ Every point below is something the owner corrected at least once. Read this file
 - No instruction sentences in body text, empty states or errors (« Réessayez », « Vérifiez l'adresse », « Tirer vers le bas pour actualiser », « Donnez un nom à ce serveur »). State the fact; a button carries the action.
 - Empty states have a title and at most one short factual sentence (« Bibliothèque vide » / « Aucune musique sur le serveur pour l'instant. »). No text that promises what will happen later (« L'accueil se remplira dès que… »).
 - English and French ship together from the start; every string exists in both.
+- Home greeting (2026-11-29): English « Good morning » 5:00 to 11:59, « Good afternoon » 12:00 to 17:59, « Good evening » 18:00 to 4:59; French « Bonjour » 5:00 to 17:59, « Bonsoir » otherwise (`home_greeting_afternoon` is « Bonjour »).
 - Server naming: a single « Nom » field, optional when the server reports its type, required otherwise.
 
 ## Visual design
