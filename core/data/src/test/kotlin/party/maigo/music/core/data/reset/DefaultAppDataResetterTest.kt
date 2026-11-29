@@ -86,6 +86,8 @@ class DefaultAppDataResetterTest {
         var clears = 0
             private set
 
+        override fun sizeBytes(): Long = 0L
+
         override fun clear() {
             clears++
         }
@@ -237,6 +239,8 @@ class DefaultAppDataResetterTest {
     fun `reset clears the cover caches after the database is deleted`() = runTest {
         var databaseExistedAtClear: Boolean? = null
         val observing = object : CoverCacheCleaner {
+            override fun sizeBytes(): Long = 0L
+
             override fun clear() {
                 databaseExistedAtClear = file.exists()
             }
@@ -251,6 +255,8 @@ class DefaultAppDataResetterTest {
     @Test
     fun `a failing cover cache maps to StorageError and logs no throwable`() = runTest {
         val failing = object : CoverCacheCleaner {
+            override fun sizeBytes(): Long = 0L
+
             override fun clear() = throw IOException("disk gone at /cache/covers-path")
         }
 

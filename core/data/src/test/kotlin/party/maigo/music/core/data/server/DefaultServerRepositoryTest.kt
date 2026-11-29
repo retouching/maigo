@@ -610,6 +610,8 @@ class DefaultServerRepositoryTest {
         var clears = 0
             private set
 
+        override fun sizeBytes(): Long = 0L
+
         override fun clear() {
             clears++
             events?.add("covers")
@@ -846,6 +848,8 @@ class DefaultServerRepositoryTest {
     @Test
     fun `signOut survives a failing cover cache`() = runTest {
         val broken = object : CoverCacheCleaner {
+            override fun sizeBytes(): Long = 0L
+
             override fun clear() = throw IOException("cache")
         }
         val repo = repositoryWith(secrets, broken)

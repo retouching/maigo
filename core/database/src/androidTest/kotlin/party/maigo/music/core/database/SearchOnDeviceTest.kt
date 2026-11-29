@@ -185,6 +185,36 @@ class SearchOnDeviceTest {
     }
 
     @Test
+    fun aClearedCatalogLeavesNothingToFindAndKeepsTheIndexConsistent() = runBlocking {
+        val db = open().apply { seed() }
+        db.catalogDao().upsertTracks(listOf(track("a", "ta", "Shared title"), track("b", "tb", "Shared title")))
+        db.catalogDao().upsertAlbums(listOf(album("a", "al", "Shared album"), album("b", "alb", "Shared album")))
+        db.catalogDao().upsertArtists(listOf(artist("a", "ar", "Shared artist"), artist("b", "arb", "Shared artist")))
+        assertEquals(3, ids(db, "shared").size)
+        // The SQLCipher path of the used bytes: freed pages are reused and the file is never vacuumed. It is only
+        // asserted not to grow: the FTS5 delete markers of the cleared rows can add index pages, so it may not drop.
+        val storage = db.storageDao()
+        db.catalogDao().upsertTracks((1..400).map { track("a", "bulk$it", "Bulk song number $it") })
+        val full = storage.usedBytes()
+        assertTrue(full > 0)
+
+        db.storageDao().clearCatalog("a")
+        assertTrue("used bytes must not grow: $full then ${storage.usedBytes()}", storage.usedBytes() <= full)
+
+        assertTrue(ids(db, "shared").isEmpty())
+        assertTrue(ids(db, "sh").isEmpty())
+        assertEquals(
+            listOf(SearchKind.TRACK to "tb", SearchKind.ALBUM to "alb", SearchKind.ARTIST to "arb").toSet(),
+            ids(db, "shared", server = "b").toSet()
+        )
+        for (fts in listOf("tracks_fts", "albums_fts", "artists_fts")) {
+            db.openHelper.writableDatabase.execSQL("INSERT INTO $fts($fts) VALUES('integrity-check')")
+        }
+        db.catalogDao().upsertTracks(listOf(track("a", "ta2", "Fresh shared")))
+        assertEquals(listOf(SearchKind.TRACK to "ta2"), ids(db, "fresh"))
+    }
+
+    @Test
     fun theIndexStaysHealthyAfterTheMigrationTo3() = runBlocking {
         migrationHelper.createDatabase(dbName, 2).apply {
             execSQL(

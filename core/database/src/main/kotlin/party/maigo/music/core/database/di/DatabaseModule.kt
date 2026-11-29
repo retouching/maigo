@@ -32,6 +32,7 @@ import party.maigo.music.core.database.dao.HolderRecentSearchDao
 import party.maigo.music.core.database.dao.HolderSearchDao
 import party.maigo.music.core.database.dao.HolderSearchRowsDao
 import party.maigo.music.core.database.dao.HolderServerDao
+import party.maigo.music.core.database.dao.HolderStorageDao
 import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.LibraryDao
 import party.maigo.music.core.database.dao.OutboxDao
@@ -42,6 +43,7 @@ import party.maigo.music.core.database.dao.RecentSearchDao
 import party.maigo.music.core.database.dao.SearchDao
 import party.maigo.music.core.database.dao.SearchRowsDao
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.dao.StorageDao
 import party.maigo.music.core.database.migrations.MIGRATION_1_2
 import party.maigo.music.core.database.migrations.MIGRATION_2_3
 import party.maigo.music.core.database.search.SearchIndexCallback
@@ -122,4 +124,8 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideLibraryDao(holder: MaigoDatabaseHolder): LibraryDao = HolderLibraryDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideStorageDao(holder: MaigoDatabaseHolder): StorageDao = HolderStorageDao(holder)
 }

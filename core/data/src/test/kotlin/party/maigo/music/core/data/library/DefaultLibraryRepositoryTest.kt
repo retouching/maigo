@@ -2,16 +2,20 @@ package party.maigo.music.core.data.library
 
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import androidx.paging.testing.asSnapshot
 import androidx.room.Room
+import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -465,6 +469,42 @@ class DefaultLibraryRepositoryTest {
     }
 
     @Test
+    fun `a collected list that never reached its end loads again from the server after the cache is cleared`() =
+        runTest(dispatcher) {
+            var prefix = "a"
+            // The server never ends, so the list stays incomplete before and after the clear.
+            provider.albumListAnswer = { _, size, offset ->
+                AppResult.Success((offset until offset + size).map { album("$prefix%03d".format(it), "Album $it") })
+            }
+            val repository = repository()
+
+            repository.pages("s", LibraryTab.Albums, LibrarySort.RecentlyAdded, LibraryFilters.None).test {
+                // One collection from the start: its loader ran the first load itself and stays for the whole test.
+                // After the clear the emptied generation triggers an APPEND, and loadNext fetches from offset 0
+                // (no stamp left).
+                assertEquals("a000", awaitFirstItem())
+                val requests = provider.albumListRequests.size
+                database.storageDao().clearCatalog("s")
+                prefix = "b"
+
+                assertEquals("b000", awaitFirstItem())
+                assertTrue(provider.albumListRequests.size > requests)
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    /**
+     * The first id of the next list that has one. A generation the paging source's invalidation replaces can stall
+     * while it is read, so a read that stalls is skipped.
+     */
+    private suspend fun ReceiveTurbine<PagingData<LibraryItem>>.awaitFirstItem(): String {
+        while (true) {
+            val first = withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) { flowOf(awaitItem()).asSnapshot().firstOrNull() }
+            if (first != null) return first.id
+        }
+    }
+
+    @Test
     fun `the genres are fetched once in 15 minutes and listed by album count`() = runTest(dispatcher) {
         provider.genresResult.succeed(
             listOf(GenreDto("Rock", 30, 3), GenreDto("Jazz", 10, 9), GenreDto("", 1, 1))
@@ -518,5 +558,6 @@ class DefaultLibraryRepositoryTest {
 
     private companion object {
         const val NOW = 10_000_000L
+        const val SNAPSHOT_TIMEOUT_MS = 2_000L
     }
 }

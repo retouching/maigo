@@ -23,7 +23,12 @@ import party.maigo.music.core.data.search.DefaultSearchRepository
 import party.maigo.music.core.data.search.SearchRepository
 import party.maigo.music.core.data.server.DefaultServerRepository
 import party.maigo.music.core.data.server.ServerRepository
+import party.maigo.music.core.data.settings.DefaultSettingsRepository
+import party.maigo.music.core.data.settings.SettingsRepository
+import party.maigo.music.core.data.storage.DefaultStorageRepository
+import party.maigo.music.core.data.storage.StorageRepository
 
+@Suppress("TooManyFunctions") // one binding per repository
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class DataModule {
@@ -62,4 +67,12 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindLibraryRepository(repository: DefaultLibraryRepository): LibraryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindStorageRepository(repository: DefaultStorageRepository): StorageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindSettingsRepository(repository: DefaultSettingsRepository): SettingsRepository
 }

@@ -14,4 +14,6 @@ class CoilCoverCacheCleaner @Inject constructor(private val imageLoader: ImageLo
         imageLoader.memoryCache?.clear()
         imageLoader.diskCache?.clear()
     }
+
+    override fun sizeBytes(): Long = imageLoader.diskCache?.size ?: 0L
 }

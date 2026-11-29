@@ -26,7 +26,11 @@ class FakeCredentialsServerRepository : ServerRepository {
     @Volatile
     var gate: CompletableDeferred<Unit>? = null
 
-    override fun observeCurrentServer(): Flow<ServerState> = emptyFlow()
+    /** What [observeCurrentServer] emits. */
+    @Volatile
+    var states: Flow<ServerState> = emptyFlow()
+
+    override fun observeCurrentServer(): Flow<ServerState> = states
 
     override suspend fun credentials(serverId: String): AppResult<ServerCredentials> {
         reads.incrementAndGet()

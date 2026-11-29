@@ -15,6 +15,7 @@ import party.maigo.music.core.database.dao.RecentSearchDao
 import party.maigo.music.core.database.dao.SearchDao
 import party.maigo.music.core.database.dao.SearchRowsDao
 import party.maigo.music.core.database.dao.ServerDao
+import party.maigo.music.core.database.dao.StorageDao
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
@@ -85,6 +86,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun detailDao(): DetailDao
 
     abstract fun libraryDao(): LibraryDao
+
+    abstract fun storageDao(): StorageDao
 
     companion object {
         const val FILE_NAME = "maigo.db"
