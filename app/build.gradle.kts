@@ -87,6 +87,7 @@ dependencies {
     implementation(projects.feature.home)
     implementation(projects.feature.search)
     implementation(projects.feature.library)
+    implementation(projects.feature.favorites)
     implementation(projects.feature.player)
     implementation(projects.feature.history)
     implementation(projects.feature.radio)

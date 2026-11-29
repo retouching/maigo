@@ -6,8 +6,11 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import party.maigo.music.BuildConfig
 import party.maigo.music.core.common.AppInfo
+import party.maigo.music.core.common.ApplicationScope
 import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DefaultDispatcherProvider
 import party.maigo.music.core.common.DispatcherProvider
@@ -34,4 +37,11 @@ object AppModule {
         sdkInt = Build.VERSION.SDK_INT,
         buildType = BuildConfig.BUILD_TYPE
     )
+
+    /** The only long-lived scope of the app, for work that must outlive any screen. */
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun provideApplicationScope(dispatchers: DispatcherProvider): CoroutineScope =
+        CoroutineScope(SupervisorJob() + dispatchers.default)
 }

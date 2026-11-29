@@ -4,7 +4,7 @@
 
 ```text
 :app
- ├── :feature:{home,search,library,player,history,radio,server,settings}   (only `home` and `server` exist so far)
+ ├── :feature:{home,search,library,favorites,player,history,radio,server,settings}   (only `home` and `server` hold code; `favorites` is declared and still empty)
  │    ├── :core:designsystem ── :core:model
  │    ├── :core:data
  │    ├── :core:common ── :core:model
@@ -19,7 +19,7 @@
 ```
 
 ## App Wiring (`:app`)
-- `di/AppModule` binds `DispatcherProvider` (`DefaultDispatcherProvider`) and `Clock` (`SystemClock`). `SecretRedactor` and `AppLogger` come from `SecurityModule` in `:core:security`.
+- `di/AppModule` binds `DispatcherProvider` (`DefaultDispatcherProvider`) and `Clock` (`SystemClock`). It also provides the `@ApplicationScope` `CoroutineScope` (`SupervisorJob() + dispatchers.default`, from `:core:common`), the only long-lived scope of the app; inject it for work that must outlive a screen. `SecretRedactor` and `AppLogger` come from `SecurityModule` in `:core:security`.
 - `MainActivity` installs the splash, then shows `MaigoApp`: the startup loader while `StartupState.Loading`, `StartupFailureScreen` on `Failed`, otherwise `MaigoNavHost`. The host stays composed when the state moves from `NeedsServer` to `Ready`; its start destination is read once.
 - Routes are `@Serializable` objects: `AddServerDestination` (`:feature:server`) and `HomeDestination` (`:feature:home`, wired by its `homeScreen()` extension). Saving a server navigates to the home with `popUpTo(AddServerDestination) { inclusive = true }`, so Back on the home closes the app.
 - `res/xml/network_security_config.xml` allows cleartext (home servers on `http://`, confirmed in the add-server dialog) and trusts the system CAs only. `generateLocaleConfig = true` with `res/resources.properties` (`unqualifiedResLocale=en`) gives per-app language support for `en` and `fr`.

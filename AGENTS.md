@@ -31,7 +31,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 ## Module Boundaries & Layout Rules
 
 - `:core:model` — pure JVM domain models, enums, sealed errors. Depends on nothing else.
-- `:core:common` — `Clock`, `DispatcherProvider`, `AppLogger`, `SecretRedactor`, `AppResult`, `SecretStore` (interface only). Depends on `:core:model` only.
+- `:core:common` — `Clock`, `DispatcherProvider`, `AppLogger`, `SecretRedactor`, `AppResult`, `SecretStore` (interface only), `@ApplicationScope` (the qualifier of the one long-lived `CoroutineScope`, provided by `:app`). Depends on `:core:model` plus `javax.inject` for the qualifier.
 - `:core:security` — `SecretStore` implementation (`FileSecretStore` + `KeystoreSecretCipher`: credentials + 256-bit DB passphrase), `AndroidAppLogger` (sole production caller of `android.util.Log`).
 - `:core:database` — SQLCipher-encrypted Room database behind `MaigoDatabaseHolder` (rebuilt after a reset; inject DAOs, never the database), entities (`*Entity`), DAOs, FTS tables, exported schemas, explicit migrations.
 - `:core:network` — OkHttp, `kotlinx.serialization`, `MusicProvider` interface + `OpenSubsonicProvider`, DTOs (`*Dto`).
@@ -39,7 +39,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 - `:core:data` — offline-first repositories (Room SSOT, cache-only refreshes, no full sync), offline outbox, DataStore preferences, Online/Offline and Private session states.
 - `:core:designsystem` — Material 3 theme, typography, shared dumb Compose primitives, Coil 3 wrapper. Depends on `:core:model` only.
 - `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherExtension`.
-- `:feature:*` — `home`, `search`, `library`, `player`, `history`, `radio`, `server` (add-server journey), `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
+- `:feature:*` — `home`, `search`, `library`, `favorites`, `player`, `history`, `radio`, `server` (add-server journey), `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
 - `:app` — `@HiltAndroidApp`, `MainActivity`, root `NavHost`, ProGuard/R8 rules.
 
 ## Kotlin, Compose, Performance & Privacy Rules

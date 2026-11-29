@@ -76,6 +76,28 @@ class ArchitectureTest {
         assertEquals(emptyList<String>(), offenders)
     }
 
+    @Test
+    fun `the favorites feature module is declared`() {
+        assertTrue(File(projectRoot(), "feature/favorites/build.gradle.kts").isFile)
+        assertTrue(File(projectRoot(), "settings.gradle.kts").readText().contains("include(\":feature:favorites\")"))
+    }
+
+    @Test
+    fun `CoroutineScope is only built by AppModule and PassphraseOpenHelperFactory`() {
+        Konsist.scopeFromProduction()
+            .files
+            .filterNot { it.name == "AppModule" || it.name == "PassphraseOpenHelperFactory" }
+            .assertFalse { file -> coroutineScopeConstruction.containsMatchIn(file.text) }
+    }
+
+    @Test
+    fun `the CoroutineScope rule flags planted violations`() {
+        assertTrue(coroutineScopeConstruction.containsMatchIn("val s = CoroutineScope(Job())"))
+        assertTrue(coroutineScopeConstruction.containsMatchIn("val s = CoroutineScope (Job())"))
+        assertFalse(coroutineScopeConstruction.containsMatchIn("val s: CoroutineScope = injected"))
+        assertFalse(coroutineScopeConstruction.containsMatchIn("import kotlinx.coroutines.CoroutineScope"))
+    }
+
     private fun projectRoot(): File =
         generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "settings.gradle.kts").isFile }
 
@@ -234,6 +256,8 @@ private val httpStackPatterns = listOf(
     Regex("""\bopenConnection\s*\("""),
     Regex("""\bloadUrl\s*\(""")
 )
+
+private val coroutineScopeConstruction = Regex("""\bCoroutineScope\s*\(""")
 
 private fun String.slashed() = replace('\\', '/')
 
