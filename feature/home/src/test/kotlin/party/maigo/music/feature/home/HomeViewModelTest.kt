@@ -68,7 +68,17 @@ class HomeViewModelTest {
         recent: List<AlbumCard> = listOf(card("r1")),
         frequent: List<AlbumCard> = emptyList(),
         newest: List<AlbumCard> = listOf(card("n1"))
-    ) = HomeContent(tiles, recent, frequent, newest, isEmptyCache = false)
+    ) = HomeContent(
+        tiles = tiles,
+        categoryTiles = emptyList(),
+        recent = recent,
+        frequent = frequent,
+        newest = newest,
+        random = emptyList(),
+        artists = emptyList(),
+        genreRows = emptyList(),
+        isEmptyCache = false
+    )
 
     private fun HomeViewModel.loaded() = assertInstanceOf(HomeUiContent.Loaded::class.java, uiState.value.content)
 

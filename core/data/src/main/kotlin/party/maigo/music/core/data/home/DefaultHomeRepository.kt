@@ -15,31 +15,48 @@ import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.data.catalog.CatalogMapper
 import party.maigo.music.core.data.connectivity.ServerReachability
+import party.maigo.music.core.data.favorites.OutboxFlusher
 import party.maigo.music.core.data.refresh.Fetched
 import party.maigo.music.core.data.refresh.PageRefresher
+import party.maigo.music.core.database.dao.HomeBrowseWrite
 import party.maigo.music.core.database.dao.HomeDao
 import party.maigo.music.core.database.dao.HomeListWrite
 import party.maigo.music.core.database.dao.HomeSnapshot
 import party.maigo.music.core.database.dao.HomeStarredWrite
+import party.maigo.music.core.database.dao.TrackWrite
 import party.maigo.music.core.database.entity.AlbumEntity
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.HomeListType
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.home.AlbumCard
+import party.maigo.music.core.model.home.ArtistCard
+import party.maigo.music.core.model.home.CategoryTile
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.home.GenreRow
 import party.maigo.music.core.model.home.HomeContent
 import party.maigo.music.core.model.home.HomeTile
 import party.maigo.music.core.network.AlbumListQuery
+import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 
+/**
+ * The home: the three recent-activity rows, the new-account sections (random albums, artists, the albums of the two
+ * main genres) and the category tiles. A refresh reads [OutboxFlusher.settled] before its calls and again in the
+ * write: when the flusher settled a line meanwhile, the answers may predate a favorite change, so they are written
+ * but stamped stale.
+ */
 class DefaultHomeRepository @Inject constructor(
     private val dao: HomeDao,
     private val provider: MusicProvider,
     private val refresher: PageRefresher,
+    private val flusher: OutboxFlusher,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider
 ) : HomeRepository {
@@ -58,14 +75,25 @@ class DefaultHomeRepository @Inject constructor(
 
     private fun HomeSnapshot.toContent(serverId: String): HomeContent {
         val recentAlbums = recent.distinctBy { it.id }
+        val tiles = tiles(serverId, starredTrackCount, playlists, recentAlbums)
         return HomeContent(
-            tiles = tiles(serverId, starredTrackCount, playlists, recentAlbums),
+            tiles = tiles,
+            categoryTiles = categoryTiles(tiles.isEmpty() && lists.isNotEmpty(), genres),
             recent = recentAlbums.map { it.toCard(serverId) },
             frequent = frequent.distinctBy { it.id }.map { it.toCard(serverId) },
             newest = newest.distinctBy { it.id }.map { it.toCard(serverId) },
+            random = random.distinctBy { it.id }.map { it.toCard(serverId) },
+            artists = artists.map { ArtistCard(it.id, it.name, cover(serverId, it.coverArtId)) },
+            genreRows = genreAlbums
+                .map { row -> GenreRow(row.name, row.albums.distinctBy { it.id }.map { it.toCard(serverId) }) }
+                .filter { it.albums.isNotEmpty() },
             isEmptyCache = lists.isEmpty()
         )
     }
+
+    /** `Au hasard` then the main genres, only on an account whose quick access has nothing to show. */
+    private fun categoryTiles(wanted: Boolean, genres: List<GenreEntity>): List<CategoryTile> =
+        if (wanted) listOf(CategoryTile.Random) + genres.map { CategoryTile.GenreTile(it.id) } else emptyList()
 
     private fun tiles(
         serverId: String,
@@ -82,7 +110,7 @@ class DefaultHomeRepository @Inject constructor(
 
     private fun cover(serverId: String, coverArtId: String?) = coverArtId?.let { CoverArt(serverId, it) }
 
-    /** True when one of the three album lists is missing or was fetched more than 15 minutes ago. */
+    /** True when one of the four album lists is missing or was fetched more than 15 minutes ago. */
     internal suspend fun isStale(serverId: String): Boolean = withContext(dispatchers.io) {
         val fetched = dao.observeLists(serverId).first().associate { it.list to it.fetchedAt }
         val now = clock.nowEpochMillis()
@@ -91,7 +119,7 @@ class DefaultHomeRepository @Inject constructor(
 
     /**
      * The shared refresh rules ([PageRefresher], key [HOME_KEY]), with the home's own freshness: the three album
-     * lists, each stamped in `home_lists`.
+     * lists, each stamped in `home_lists`; the artists row and the genre lists are written with them.
      */
     override suspend fun refresh(serverId: String, force: Boolean): AppResult<Unit> = refresher.refresh(
         serverId = serverId,
@@ -105,27 +133,60 @@ class DefaultHomeRepository @Inject constructor(
     private class HomeFetch(
         val lists: Map<String, List<AlbumDto>>,
         val starred: Starred2Dto,
-        val playlists: List<PlaylistDto>
+        val playlists: List<PlaylistDto>,
+        val genres: List<GenreDto>,
+        val artists: List<ArtistDto>,
+        val settledBefore: Long
     )
 
+    /** The whole series, or the first error: the genre lists need the genres, so they follow the first calls. */
     private suspend fun fetchAll(credentials: ServerCredentials): Fetched<HomeFetch> = coroutineScope {
+        val settledBefore = flusher.settled()
         val lists = LIST_TYPES.map { (list, type) ->
             list to async { provider.albumList(credentials, type, ROW_SIZE, 0) }
         }
         val starred = async { provider.starred(credentials) }
         val playlists = async { provider.playlists(credentials) }
+        val genres = async { provider.genres(credentials) }
+        val artists = async { provider.searchPage(credentials, CatalogKind.Artist, 0, ROW_SIZE) }
         val listResults = lists.map { (list, call) -> list to call.await() }
         val starredResult = starred.await()
         val playlistsResult = playlists.await()
-        val failures = (listResults.map { it.second } + starredResult + playlistsResult)
-            .filterIsInstance<AppResult.Failure>()
+        val genresResult = genres.await()
+        val artistsResult = artists.await()
+        val firstFailed = (
+            listResults.map { it.second } + starredResult + playlistsResult + genresResult +
+                artistsResult
+            )
+            .any { it is AppResult.Failure }
+        // The genre lists only follow a first series that succeeded: a failure writes nothing anyway.
+        val genreNames = if (firstFailed) {
+            emptyList()
+        } else {
+            HomeMapping.mainGenreNames(
+                (genresResult as AppResult.Success).value
+            )
+        }
+        val genreResults = genreNames.map { name ->
+            HomeListType.genre(name) to async {
+                provider.albumList(credentials, AlbumListQuery.ByGenre(name), ROW_SIZE, 0)
+            }
+        }.map { (list, call) -> list to call.await() }
+        val results = listResults.map { it.second } + genreResults.map { it.second } +
+            listOf(starredResult, playlistsResult, genresResult, artistsResult)
+        val failures = results.filterIsInstance<AppResult.Failure>()
         // Any network failure tells the server does not answer, whatever the other calls said.
         val networkFailure = failures.firstOrNull { ServerReachability.isNetworkFailure(it.error) }?.error
         val result = failures.firstOrNull() ?: AppResult.Success(
             HomeFetch(
-                lists = listResults.associate { (list, result) -> list to (result as AppResult.Success).value },
+                lists = (listResults + genreResults).associate { (list, result) ->
+                    list to (result as AppResult.Success).value
+                },
                 starred = (starredResult as AppResult.Success).value,
-                playlists = (playlistsResult as AppResult.Success).value
+                playlists = (playlistsResult as AppResult.Success).value,
+                genres = (genresResult as AppResult.Success).value,
+                artists = (artistsResult as AppResult.Success).value.artists,
+                settledBefore = settledBefore
             )
         )
         Fetched(result, networkFailure)
@@ -137,16 +198,25 @@ class DefaultHomeRepository @Inject constructor(
             serverId = serverId,
             fetchedAt = now,
             lists = fetched.lists.map { (list, dtos) ->
-                val albums = dtos.map { mapper.album(serverId, it, now).album }
-                val entries = albums.mapIndexed { i, a -> HomeListEntryEntity(serverId, list, i, a.id) }
+                val albums = dtos.map { it.toWrite(mapper, serverId, now) }
+                val entries = albums.mapIndexed { i, a -> HomeListEntryEntity(serverId, list, i, a.album.id) }
                 HomeListWrite(list, albums, entries)
             },
             playlists = fetched.playlists.map { mapper.playlist(serverId, it, now) },
             starred = HomeStarredWrite(
                 artists = fetched.starred.artist.map { mapper.artist(serverId, it, now) },
-                albums = fetched.starred.album.map { mapper.album(serverId, it, now).album },
-                tracks = fetched.starred.song.map { mapper.song(serverId, it, now).track }
-            )
+                albums = fetched.starred.album.map { it.toWrite(mapper, serverId, now) },
+                tracks = fetched.starred.song.map { dto ->
+                    mapper.song(serverId, dto, now).let { TrackWrite(it.track, it.artists, it.genres, it.trackGenres) }
+                }
+            ),
+            browse = HomeBrowseWrite(
+                artists = fetched.artists.map { mapper.artist(serverId, it, now) },
+                genres = HomeMapping.usableGenres(fetched.genres).map {
+                    GenreEntity(serverId, it.value, it.albumCount, it.songCount)
+                }
+            ),
+            fresh = flusher.settled() == fetched.settledBefore
         )
     }
 
@@ -158,7 +228,8 @@ class DefaultHomeRepository @Inject constructor(
         val LIST_TYPES = listOf(
             HomeListType.RECENT to AlbumListQuery.Recent,
             HomeListType.FREQUENT to AlbumListQuery.Frequent,
-            HomeListType.NEWEST to AlbumListQuery.Newest
+            HomeListType.NEWEST to AlbumListQuery.Newest,
+            HomeListType.RANDOM to AlbumListQuery.Random
         )
         val LISTS = LIST_TYPES.map { it.first }
     }

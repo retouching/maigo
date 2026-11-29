@@ -43,6 +43,7 @@ import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.network.AlbumListQuery
+import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.StarKind as RemoteStarKind
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
@@ -145,7 +146,7 @@ class OutboxFlusherTest {
 
     private suspend fun albumStar(id: String) = database.catalogDao().getAlbums("s").single { it.id == id }.starredAt
 
-    private fun calls() = provider.callLog.toList()
+    private fun calls() = provider.callLog.filter { it.first() == "star" || it.first() == "unstar" }
 
     private fun star(kind: RemoteStarKind, id: String) = listOf("star", kind, id)
 
@@ -516,10 +517,13 @@ class OutboxFlusherTest {
             dispatchers,
             logger
         )
-        val home = DefaultHomeRepository(database.homeDao(), provider, refresher, clock, dispatchers)
+        val home = DefaultHomeRepository(database.homeDao(), provider, refresher, flusher(), clock, dispatchers)
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(emptyList())
         provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(emptyList())
+        provider.genresResult.succeed(emptyList())
+        provider.searchPageAnswer = { _, _, _ -> AppResult.Success(CatalogPage()) }
         provider.playlistsResult = AppResult.Success(emptyList())
         // The server still has al1 starred and t1 not.
         provider.starredResult = AppResult.Success(

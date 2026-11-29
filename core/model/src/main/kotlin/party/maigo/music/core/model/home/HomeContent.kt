@@ -24,12 +24,41 @@ sealed interface HomeTile {
     data class AlbumTile(val id: String, val name: String, val cover: CoverArt?) : HomeTile
 }
 
-/** What the home screen shows, read from the cache. [isEmptyCache] is true when no row was ever fetched. */
+/** One tile of the category grid shown instead of the quick access on an account with no favorite or playlist. */
+@Immutable
+sealed interface CategoryTile {
+    /** The random albums. */
+    @Immutable
+    data object Random : CategoryTile
+
+    /** One of the main genres. [name] is the genre as the server names it. */
+    @Immutable
+    data class GenreTile(val name: String) : CategoryTile
+}
+
+/** One artist of the artists row. */
+@Immutable
+data class ArtistCard(val id: String, val name: String, val cover: CoverArt?)
+
+/** One genre carousel: the albums of the genre [name]. */
+@Immutable
+data class GenreRow(val name: String, val albums: List<AlbumCard>)
+
+/**
+ * What the home screen shows, read from the cache. [isEmptyCache] is true when no row was ever fetched. A section
+ * without item is an empty list: [genreRows] never holds a genre without album. [categoryTiles] is filled only
+ * when [tiles] is empty (no favorite, no playlist, no recent album) and something was fetched. The decades row has
+ * no data here: its four decades are fixed and built by the screen.
+ */
 @Immutable
 data class HomeContent(
     val tiles: List<HomeTile>,
+    val categoryTiles: List<CategoryTile>,
     val recent: List<AlbumCard>,
     val frequent: List<AlbumCard>,
     val newest: List<AlbumCard>,
+    val random: List<AlbumCard>,
+    val artists: List<ArtistCard>,
+    val genreRows: List<GenreRow>,
     val isEmptyCache: Boolean
 )

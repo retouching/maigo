@@ -29,22 +29,32 @@ import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.favorites.OutboxFlusher
 import party.maigo.music.core.data.refresh.PageRefresher
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ValidatedServer
 import party.maigo.music.core.data.session.SessionEvent
 import party.maigo.music.core.data.session.SessionEvents
 import party.maigo.music.core.database.MaigoDatabase
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.home.AlbumCard
+import party.maigo.music.core.model.home.ArtistCard
+import party.maigo.music.core.model.home.CategoryTile
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.home.GenreRow
 import party.maigo.music.core.model.home.HomeTile
 import party.maigo.music.core.network.AlbumListQuery
+import party.maigo.music.core.network.CatalogKind
+import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.GenreDto
+import party.maigo.music.core.network.opensubsonic.dto.GenreRefDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
@@ -52,6 +62,7 @@ import party.maigo.music.core.testing.FakeClock
 import party.maigo.music.core.testing.RecordingLogger
 import party.maigo.music.core.testing.TestDispatcherProvider
 
+@Suppress("LargeClass") // one fixture shared by the refresh, session and section tests
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class DefaultHomeRepositoryTest {
@@ -66,6 +77,7 @@ class DefaultHomeRepositoryTest {
     private var credentialsResult: AppResult<ServerCredentials> = AppResult.Success(credentials)
     private lateinit var database: MaigoDatabase
     private lateinit var repository: DefaultHomeRepository
+    private lateinit var flusher: OutboxFlusher
 
     private val servers = object : ServerRepository {
         override fun observeCurrentServer() = throw UnsupportedOperationException()
@@ -108,13 +120,50 @@ class DefaultHomeRepositoryTest {
             dispatchers,
             RecordingLogger()
         )
-        repository = DefaultHomeRepository(database.homeDao(), provider, refresher, clock, dispatchers)
+        flusher = OutboxFlusher(
+            backgroundScope,
+            database.outboxDao(),
+            database.serverDao(),
+            servers,
+            provider,
+            connectivity,
+            reachability,
+            session,
+            clock,
+            dispatchers,
+            RecordingLogger()
+        )
+        repository = DefaultHomeRepository(database.homeDao(), provider, refresher, flusher, clock, dispatchers)
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 3))
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("f", 2))
         provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(albums("n", 2))
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(albums("q", 2))
+        provider.albumLists[AlbumListQuery.ByGenre("Jazz")] = AppResult.Success(albums("j", 2))
+        provider.albumLists[AlbumListQuery.ByGenre("Folk")] = AppResult.Success(albums("k", 1))
+        provider.genresResult.succeed(genres())
+        provider.searchPageAnswer = { kind, _, _ ->
+            AppResult.Success(if (kind == CatalogKind.Artist) CatalogPage(artists = artists()) else CatalogPage())
+        }
         provider.starredResult = AppResult.Success(Starred2Dto())
         provider.playlistsResult = AppResult.Success(emptyList())
     }
+
+    private fun genres() = listOf(
+        GenreDto("Folk", songCount = 40, albumCount = 4),
+        GenreDto("Jazz", songCount = 90, albumCount = 9),
+        GenreDto("Blues", songCount = 20, albumCount = 2),
+        GenreDto("Silent", songCount = 5, albumCount = 0),
+        GenreDto("Rock", songCount = 30, albumCount = 3),
+        GenreDto("Pop", songCount = 30, albumCount = 3),
+        GenreDto("Soul", songCount = 30, albumCount = 3),
+        GenreDto("Dub", songCount = 30, albumCount = 3),
+        GenreDto("Funk", songCount = 30, albumCount = 1)
+    )
+
+    private fun artists() = listOf(
+        ArtistDto(id = "ar1", name = "Zinc Owls", coverArt = "cov-ar1"),
+        ArtistDto(id = "ar2", name = "Amber Foxes")
+    )
 
     @After
     fun tearDown() = database.close()
@@ -148,7 +197,14 @@ class DefaultHomeRepositoryTest {
         assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
         assertEquals(AlbumCard("r1", "Name r1", "Artist", CoverArt("s", "cov-r1")), home.recent.first())
         assertEquals(
-            setOf(AlbumListQuery.Recent, AlbumListQuery.Frequent, AlbumListQuery.Newest),
+            setOf(
+                AlbumListQuery.Recent,
+                AlbumListQuery.Frequent,
+                AlbumListQuery.Newest,
+                AlbumListQuery.Random,
+                AlbumListQuery.ByGenre("Jazz"),
+                AlbumListQuery.ByGenre("Folk")
+            ),
             provider.albumListRequests.map { it.first }.toSet()
         )
         assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
@@ -309,7 +365,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(SessionEvent.CredentialsRejected("https://host.example", "user"), session.events.first())
         assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = true))
         assertEquals(listOf("s"), signOutCalls)
-        assertEquals(5, calls())
+        assertEquals(6, calls())
     }
 
     @Test
@@ -349,7 +405,212 @@ class DefaultHomeRepositoryTest {
         repository.refresh("s", force = false)
         val before = calls()
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = true))
-        assertEquals(before + 5, calls())
+        assertEquals(before + 8, calls())
+    }
+
+    private fun home() = repository.observeHome("s")
+
+    @Test
+    fun `a new account shows the category tiles, random first then the main genres`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertTrue(content.tiles.isEmpty())
+        assertEquals(
+            listOf(CategoryTile.Random) +
+                listOf("Jazz", "Folk", "Dub", "Pop", "Rock", "Soul", "Blues").map { CategoryTile.GenreTile(it) },
+            content.categoryTiles
+        )
+    }
+
+    @Test
+    fun `the usual tiles come back with a favorite, a playlist or a recent album`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        repository.refresh("s", force = false)
+        assertTrue(home().first().categoryTiles.isNotEmpty())
+
+        provider.starredResult = AppResult.Success(starredTrack())
+        repository.refresh("s", force = true)
+        assertEquals(listOf(HomeTile.Favorites), home().first().tiles)
+        assertTrue(home().first().categoryTiles.isEmpty())
+
+        provider.starredResult = AppResult.Success(Starred2Dto())
+        provider.playlistsResult = AppResult.Success(listOf(playlist("p1", "2025-06-01T00:00:00Z")))
+        repository.refresh("s", force = true)
+        assertTrue(home().first().tiles.single() is HomeTile.PlaylistTile)
+        assertTrue(home().first().categoryTiles.isEmpty())
+    }
+
+    @Test
+    fun `a recent album alone is enough to hide the category tiles`() = runTest {
+        repository.refresh("s", force = false)
+        assertTrue(home().first().tiles.isNotEmpty())
+        assertTrue(home().first().categoryTiles.isEmpty())
+    }
+
+    @Test
+    fun `an empty cache has no category tile`() = runTest {
+        assertTrue(home().first().categoryTiles.isEmpty())
+    }
+
+    @Test
+    fun `the default sections come from random, the artists and the two main genres`() = runTest {
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals(listOf("q1", "q2"), content.random.map { it.id })
+        assertEquals(
+            listOf(ArtistCard("ar1", "Zinc Owls", CoverArt("s", "cov-ar1")), ArtistCard("ar2", "Amber Foxes", null)),
+            content.artists
+        )
+        assertEquals(listOf("Jazz", "Folk"), content.genreRows.map { it.name })
+        assertEquals(listOf("j1", "j2"), content.genreRows[0].albums.map { it.id })
+        assertEquals(
+            GenreRow("Folk", listOf(AlbumCard("k1", "Name k1", "Artist", CoverArt("s", "cov-k1")))),
+            content.genreRows[1]
+        )
+        assertTrue(provider.callLog.contains(listOf("searchPage", CatalogKind.Artist, 0, 20)))
+        assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
+    }
+
+    @Test
+    fun `an empty section is absent`() = runTest {
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(emptyList())
+        provider.albumLists[AlbumListQuery.ByGenre("Folk")] = AppResult.Success(emptyList())
+        provider.searchPageAnswer = { _, _, _ -> AppResult.Success(CatalogPage()) }
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertTrue(content.random.isEmpty())
+        assertTrue(content.artists.isEmpty())
+        assertEquals(listOf("Jazz"), content.genreRows.map { it.name })
+    }
+
+    @Test
+    fun `an account with one genre only gets one carousel`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        provider.genresResult.succeed(listOf(GenreDto("Jazz", songCount = 9, albumCount = 1), GenreDto("", 1, 1)))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals(listOf("Jazz"), content.genreRows.map { it.name })
+        assertEquals(listOf(CategoryTile.Random, CategoryTile.GenreTile("Jazz")), content.categoryTiles)
+    }
+
+    @Test
+    fun `a failing genre call writes nothing`() = runTest {
+        provider.albumLists[AlbumListQuery.ByGenre("Folk")] = AppResult.Failure(DomainError.ServerError(500))
+        assertEquals(AppResult.Failure(DomainError.ServerError(500)), repository.refresh("s", force = false))
+        assertTrue(home().first().isEmptyCache)
+        assertTrue(repository.isStale("s"))
+    }
+
+    @Test
+    fun `a failing genres call or artists call writes nothing`() = runTest {
+        provider.genresResult.fail(DomainError.Timeout)
+        assertEquals(AppResult.Failure(DomainError.Timeout), repository.refresh("s", force = false))
+        assertTrue(provider.albumListRequests.none { it.first is AlbumListQuery.ByGenre })
+        assertTrue(home().first().isEmptyCache)
+
+        provider.genresResult.succeed(genres())
+        provider.searchPageAnswer = { _, _, _ -> AppResult.Failure(DomainError.ServerError(500)) }
+        assertEquals(AppResult.Failure(DomainError.ServerError(500)), repository.refresh("s", force = false))
+        assertTrue(provider.albumListRequests.none { it.first is AlbumListQuery.ByGenre })
+        assertTrue(home().first().isEmptyCache)
+    }
+
+    @Test
+    fun `a network failure of a genre call reports the server unreachable`() = runTest {
+        provider.albumLists[AlbumListQuery.ByGenre("Jazz")] = AppResult.Failure(DomainError.Unreachable)
+        repository.refresh("s", force = false)
+        assertTrue(reachability.unreachable.value)
+    }
+
+    @Test
+    fun `random is renewed by each successful refresh`() = runTest {
+        repository.refresh("s", force = false)
+        assertEquals(listOf("q1", "q2"), home().first().random.map { it.id })
+
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(albums("w", 3))
+        repository.refresh("s", force = true)
+        assertEquals(listOf("w1", "w2", "w3"), home().first().random.map { it.id })
+
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Failure(DomainError.Timeout)
+        repository.refresh("s", force = true)
+        assertEquals(listOf("w1", "w2", "w3"), home().first().random.map { it.id })
+    }
+
+    @Test
+    fun `the carousels stay the refreshed ones when a library counter changes after`() = runTest {
+        repository.refresh("s", force = false)
+        database.catalogDao().upsertGenres(listOf(GenreEntity("s", "Blues", albumCount = 50, songCount = 500)))
+        assertEquals(listOf("Jazz", "Folk"), home().first().genreRows.map { it.name })
+    }
+
+    @Test
+    fun `the genre carousels follow the genres of the last refresh`() = runTest {
+        repository.refresh("s", force = false)
+        provider.genresResult.succeed(listOf(GenreDto("Blues", songCount = 20, albumCount = 8)) + genres())
+        provider.albumLists[AlbumListQuery.ByGenre("Blues")] = AppResult.Success(albums("b", 1))
+        repository.refresh("s", force = true)
+        assertEquals(listOf("Jazz", "Blues"), home().first().genreRows.map { it.name })
+    }
+
+    @Test
+    fun `a pending favorite is kept over the lists, the artists and the starred answer`() = runTest {
+        repository.refresh("s", force = false)
+        database.outboxDao().starOptimistically("s", StarKind.ALBUM, "q1", starred = true, now = 77)
+        database.outboxDao().starOptimistically("s", StarKind.ARTIST, "ar1", starred = true, now = 78)
+        database.outboxDao().starOptimistically("s", StarKind.ALBUM, "j1", starred = true, now = 80)
+
+        provider.starredResult = AppResult.Success(Starred2Dto())
+        repository.refresh("s", force = true)
+
+        assertEquals(77L, database.catalogDao().getAlbums("s").single { it.id == "q1" }.starredAt)
+        assertEquals(78L, database.catalogDao().getArtists("s").single { it.id == "ar1" }.starredAt)
+        assertEquals(80L, database.catalogDao().getAlbums("s").single { it.id == "j1" }.starredAt)
+    }
+
+    @Test
+    fun `the genre counters survive a starred album written with a genre link`() = runTest {
+        provider.starredResult = AppResult.Success(
+            Starred2Dto(
+                album = listOf(
+                    AlbumDto(
+                        id = "sa1",
+                        name = "Name sa1",
+                        genre = "Jazz",
+                        genres = listOf(GenreRefDto("Jazz")),
+                        starred = "2025-01-01T00:00:00Z"
+                    )
+                )
+            )
+        )
+        repository.refresh("s", force = false)
+        repository.refresh("s", force = true)
+        val jazz = database.catalogDao().getGenres("s").single { it.id == "Jazz" }
+        assertEquals(9, jazz.albumCount)
+        assertEquals(90, jazz.songCount)
+    }
+
+    @Test
+    fun `a refresh that saw a favorite settle meanwhile is written but stays stale`() = runTest {
+        database.outboxDao().enqueue("s", StarKind.TRACK, "t1", starred = true, currentStarredAt = null, now = 5)
+        val gate = CompletableDeferred<Unit>()
+        provider.starredGate = gate
+        val refresh = parked(force = true)
+        withContext(Dispatchers.Default) { withTimeout(5_000L) { while (provider.starredCalls < 1) delay(5L) } }
+
+        flusher.flush()
+        gate.complete(Unit)
+
+        assertEquals(AppResult.Success(Unit), refresh.await())
+        assertEquals(1L, flusher.settled())
+        assertEquals(listOf("r1", "r2", "r3"), home().first().recent.map { it.id })
+        assertTrue(repository.isStale("s"))
+    }
+
+    @Test
+    fun `a refresh that saw nothing settle is fresh`() = runTest {
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = true))
+        assertFalse(repository.isStale("s"))
     }
 
     /** The freshness check reads Room on its own thread: the calls arrive in real time, not on the test clock. */
@@ -373,11 +634,11 @@ class DefaultHomeRepositoryTest {
     ): Pair<Deferred<AppResult<Unit>>, Deferred<AppResult<Unit>>> {
         val first = parked(force)
         awaitCredentials(1)
-        awaitRequests(3)
+        awaitRequests(FIRST_SERIES)
         val second = parked(force)
         settle()
         assertEquals(1, credentialsCalls.get())
-        assertEquals(3, provider.albumListRequests.size)
+        assertEquals(FIRST_SERIES, provider.albumListRequests.size)
         assertTrue(first.isActive && second.isActive)
         return first to second
     }
@@ -391,7 +652,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Success(Unit), first.await())
         assertEquals(AppResult.Success(Unit), second.await())
         assertEquals(1, credentialsCalls.get())
-        assertEquals(3, provider.albumListRequests.size)
+        assertEquals(FIRST_SERIES + 2, provider.albumListRequests.size)
         assertEquals(1, provider.starredCalls)
         assertEquals(1, provider.playlistsCalls)
     }
@@ -405,7 +666,7 @@ class DefaultHomeRepositoryTest {
         first.await()
         assertEquals(AppResult.Success(Unit), second.await())
         assertEquals(1, credentialsCalls.get())
-        assertEquals(3, provider.albumListRequests.size)
+        assertEquals(FIRST_SERIES + 2, provider.albumListRequests.size)
     }
 
     @Test
@@ -418,7 +679,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Failure(DomainError.ServerError(500)), first.await())
         assertEquals(AppResult.Failure(DomainError.ServerError(500)), second.await())
         assertEquals(2, credentialsCalls.get())
-        assertEquals(6, provider.albumListRequests.size)
+        assertEquals(2 * FIRST_SERIES, provider.albumListRequests.size)
     }
 
     @Test
@@ -431,7 +692,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Failure(DomainError.Unreachable), first.await())
         assertEquals(AppResult.Failure(DomainError.Unreachable), second.await())
         assertEquals(1, credentialsCalls.get())
-        assertEquals(3, provider.albumListRequests.size)
+        assertEquals(FIRST_SERIES, provider.albumListRequests.size)
         assertTrue(reachability.unreachable.value)
     }
 
@@ -454,7 +715,7 @@ class DefaultHomeRepositoryTest {
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Failure(DomainError.Timeout)
         val first = parked(force = true)
         awaitCredentials(1)
-        awaitRequests(3)
+        awaitRequests(FIRST_SERIES)
         connectivity.setOnline(false)
         connectivity.setOnline(true)
         val second = parked(force = true)
@@ -475,7 +736,7 @@ class DefaultHomeRepositoryTest {
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Failure(DomainError.Unreachable)
         val refresh = parked(force = true)
         awaitCredentials(1)
-        awaitRequests(3)
+        awaitRequests(FIRST_SERIES)
         refresh.cancel()
         gate.complete(Unit)
         refresh.join()
@@ -504,7 +765,7 @@ class DefaultHomeRepositoryTest {
         val (first, second) = parkedPair(force = false)
         first.cancel()
         awaitCredentials(2)
-        awaitRequests(6)
+        awaitRequests(2 * FIRST_SERIES)
         assertTrue(second.isActive)
         gate.complete(Unit)
         assertEquals(AppResult.Success(Unit), second.await())
@@ -588,5 +849,8 @@ class DefaultHomeRepositoryTest {
 
     private companion object {
         const val SETTLE_MILLIS = 300L
+
+        /** The album list calls sent before the genres are known: recent, frequent, newest and random. */
+        const val FIRST_SERIES = 4
     }
 }

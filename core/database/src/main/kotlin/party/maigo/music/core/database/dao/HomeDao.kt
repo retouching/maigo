@@ -11,42 +11,62 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ArtistEntity
+import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.HomeListEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.HomeListType
+import party.maigo.music.core.database.entity.PageEntryEntity
+import party.maigo.music.core.database.entity.PageKey
 import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 
 /**
- * The fresh content of one home list ([list] is a [HomeListType] value): its [albums] (upserted) and their
- * [entries] in order.
+ * The fresh content of one home list ([list] is a [HomeListType] value): its [albums] (rows and links, written
+ * through [CatalogRowsWriter]) and their [entries] in order.
  */
-class HomeListWrite(val list: String, val albums: List<AlbumEntity>, val entries: List<HomeListEntryEntity>)
+class HomeListWrite(val list: String, val albums: List<AlbumWrite>, val entries: List<HomeListEntryEntity>)
 
 /** The favorites of a home refresh: every starred artist, album and track the server returned. */
-class HomeStarredWrite(val artists: List<ArtistEntity>, val albums: List<AlbumEntity>, val tracks: List<TrackEntity>)
+class HomeStarredWrite(val artists: List<ArtistEntity>, val albums: List<AlbumWrite>, val tracks: List<TrackWrite>)
+
+/**
+ * What a home refresh adds to the lists: the [artists] of the artists row (written as `page_entries` under
+ * [PageKey.HOME_ARTISTS], in order) and the genre rows with the counters `getGenres` answered ([genres]).
+ */
+class HomeBrowseWrite(val artists: List<ArtistEntity> = emptyList(), val genres: List<GenreEntity> = emptyList())
+
+/** One genre carousel read back: the genre [name] and its [albums] in order. */
+class HomeGenreAlbums(val name: String, val albums: List<AlbumEntity>)
 
 /** One consistent read of everything the home screen shows, taken in a single transaction. */
+@Suppress("LongParameterList") // one field per list the home reads
 class HomeSnapshot(
     val lists: List<HomeListEntity>,
     val recent: List<AlbumEntity>,
     val frequent: List<AlbumEntity>,
     val newest: List<AlbumEntity>,
+    val random: List<AlbumEntity>,
+    val artists: List<ArtistEntity>,
+    val genres: List<GenreEntity>,
+    val genreAlbums: List<HomeGenreAlbums>,
     val playlists: List<PlaylistEntity>,
     val starredTrackCount: Int
 )
 
 /**
- * Reads and writes of the home screen: the album lists ([HomeListType]), the latest playlists and
- * the favorites count. Every write method is one transaction and every row is scoped by its `server_id`.
+ * Reads and writes of the home screen: the album lists ([HomeListType]), the artists row, the main genres, the
+ * latest playlists and the favorites count. Every write method is one transaction and every row is scoped by its
+ * `server_id`. Rows and links go through [CatalogRowsWriter] like the other DAOs that store server answers: genre
+ * rows from links are inserted when missing and never replaced, so the counters of `getGenres` stay.
  */
 @Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of row
 @Dao
-abstract class HomeDao {
+abstract class HomeDao : CatalogRowsWriter() {
     /**
      * Emits now, then once per committed write transaction that touched a table the home reads (`home_lists`,
-     * `home_list_entries`, `albums`, `playlists`, `tracks`), whatever the server. The value is meaningless: the
-     * collector reads what it needs, the home with one [snapshot] per emission, so a refresh costs one read.
+     * `home_list_entries`, `albums`, `artists`, `genres`, `page_entries`, `playlists`, `tracks`), whatever the
+     * server. The value is meaningless: the collector reads what it needs, the home with one [snapshot] per
+     * emission, so a refresh costs one read.
      */
     open fun observeHomeInvalidation(serverId: String): Flow<Unit> =
         observeHomeTables(SimpleSQLiteQuery("SELECT 1")).map { }
@@ -56,6 +76,9 @@ abstract class HomeDao {
             HomeListEntity::class,
             HomeListEntryEntity::class,
             AlbumEntity::class,
+            ArtistEntity::class,
+            GenreEntity::class,
+            PageEntryEntity::class,
             PlaylistEntity::class,
             TrackEntity::class
         ]
@@ -63,7 +86,7 @@ abstract class HomeDao {
     protected abstract fun observeHomeTables(query: SupportSQLiteQuery): Flow<Int>
 
     /**
-     * Replaces the entries of [list] with [entries] and upserts [albums] and the list header stamped [fetchedAt],
+     * Replaces the entries of [list] with [entries] and writes [albums] and the list header stamped [fetchedAt],
      * in one transaction.
      *
      * It rewrites whole album rows, `starred_at` included: an album already starred is overwritten with the star
@@ -75,7 +98,7 @@ abstract class HomeDao {
         serverId: String,
         list: String,
         fetchedAt: Long,
-        albums: List<AlbumEntity>,
+        albums: List<AlbumWrite>,
         entries: List<HomeListEntryEntity>
     ) {
         writeList(serverId, list, fetchedAt, albums, entries)
@@ -86,44 +109,58 @@ abstract class HomeDao {
         serverId: String,
         list: String,
         fetchedAt: Long,
-        albums: List<AlbumEntity>,
+        albums: List<AlbumWrite>,
         entries: List<HomeListEntryEntity>
     ) {
-        upsertAlbums(albums)
+        writeAlbumRows(serverId, albums.distinctBy { it.album.id })
         deleteEntriesOf(serverId, list)
         insertEntries(entries)
         upsertList(HomeListEntity(serverId, list, fetchedAt))
     }
 
     /**
-     * Writes a whole home refresh at once. Favorites are reset first, then the lists, the playlists (the ones
-     * missing from [playlists] are deleted) and the [starred] rows are written, so a favorite removed on the server
-     * ends up with no star. Starred rows come last: they carry the star the lists' rows may lack. The pending
-     * favorites of the `outbox` are applied last ([applyPendingStars]), so a refresh never undoes them.
+     * Writes a whole home refresh at once. Favorites are reset first, then the lists (the genre lists of an earlier
+     * refresh are dropped first), the playlists (the ones missing from [playlists] are deleted), the artists row and
+     * the genre counters of [browse], and the [starred] rows are written, so a favorite removed on the server ends
+     * up with no star. Starred rows come last: they carry the star the lists' rows may lack. The pending favorites of
+     * the `outbox` are applied last ([applyPendingStars]), so a refresh never undoes them.
+     *
+     * When not [fresh] (the answers may predate a favorite the server took, see `OutboxFlusher.settled`), the list
+     * headers are stamped 0 instead of [fetchedAt]: the rows read, the next open fetches again.
      */
+    @Suppress("LongParameterList") // the refresh's four parts, then its freshness
     @Transaction
     open suspend fun writeHome(
         serverId: String,
         fetchedAt: Long,
         lists: List<HomeListWrite>,
         playlists: List<PlaylistEntity>,
-        starred: HomeStarredWrite
+        starred: HomeStarredWrite,
+        browse: HomeBrowseWrite = HomeBrowseWrite(),
+        fresh: Boolean = true
     ) {
         clearStarred(serverId)
-        lists.forEach { writeList(serverId, it.list, fetchedAt, it.albums, it.entries) }
+        deleteGenreEntries(serverId)
+        deleteGenreHeaders(serverId)
+        val stamp = if (fresh) fetchedAt else 0L
+        lists.forEach { writeList(serverId, it.list, stamp, it.albums, it.entries) }
         upsertPlaylists(playlists)
         deleteMissingPlaylists(serverId, playlists.map { it.id })
+        writeBrowse(serverId, browse)
         upsertArtists(starred.artists)
-        upsertAlbums(starred.albums)
-        upsertTracks(starred.tracks)
+        writeAlbumRows(serverId, starred.albums.distinctBy { it.album.id })
+        writeTrackRows(serverId, starred.tracks.distinctBy { it.track.id })
         applyPendingStars(serverId)
     }
 
-    /** Sets `starred_at` of every row of [serverId] with a pending `outbox` line to the wanted state. */
-    protected open suspend fun applyPendingStars(serverId: String) {
-        applyPendingTrackStars(serverId)
-        applyPendingAlbumStars(serverId)
-        applyPendingArtistStars(serverId)
+    private suspend fun writeBrowse(serverId: String, browse: HomeBrowseWrite) {
+        upsertArtists(browse.artists.distinctBy { it.id })
+        deletePageEntriesOf(serverId, PageKey.HOME_ARTISTS)
+        upsertPageEntries(
+            browse.artists.distinctBy { it.id }
+                .mapIndexed { i, artist -> PageEntryEntity(serverId, PageKey.HOME_ARTISTS, i, artist.id) }
+        )
+        upsertGenres(browse.genres)
     }
 
     /** Sets `starred_at` to null on every track, album and artist of [serverId]. */
@@ -135,18 +172,59 @@ abstract class HomeDao {
     }
 
     /**
-     * Reads the list headers, the three rows (at most [rowSize] albums each), the [playlistLimit] latest playlists
-     * and the starred track count in one transaction, so a concurrent [writeHome] is seen whole or not at all.
+     * Reads the list headers, the album rows (at most [rowSize] albums each), the artists row, the [genreLimit] main
+     * genres (most albums first), the albums of the genre lists the last refresh wrote, the [playlistLimit]
+     * latest playlists and the starred track count in one transaction, so a concurrent [writeHome] is seen whole
+     * or not at all.
      */
     @Transaction
-    open suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int): HomeSnapshot = HomeSnapshot(
-        lists = listHeaders(serverId),
-        recent = listAlbums(serverId, HomeListType.RECENT, rowSize),
-        frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize),
-        newest = listAlbums(serverId, HomeListType.NEWEST, rowSize),
-        playlists = recentPlaylists(serverId, playlistLimit),
-        starredTrackCount = starredTrackCount(serverId)
+    open suspend fun snapshot(
+        serverId: String,
+        rowSize: Int,
+        playlistLimit: Int,
+        genreLimit: Int = GENRE_LIMIT
+    ): HomeSnapshot {
+        val genres = mainGenres(serverId, genreLimit)
+        return HomeSnapshot(
+            lists = listHeaders(serverId),
+            recent = listAlbums(serverId, HomeListType.RECENT, rowSize),
+            frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize),
+            newest = listAlbums(serverId, HomeListType.NEWEST, rowSize),
+            random = listAlbums(serverId, HomeListType.RANDOM, rowSize),
+            artists = homeArtists(serverId, PageKey.HOME_ARTISTS, rowSize),
+            genres = genres,
+            genreAlbums = writtenGenreNames(serverId).map {
+                HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), rowSize))
+            },
+            playlists = recentPlaylists(serverId, playlistLimit),
+            starredTrackCount = starredTrackCount(serverId)
+        )
+    }
+
+    /** The genres whose list the last refresh wrote, most albums first then by name. */
+    @Query(
+        "SELECT substr(home_lists.list, length('" + HomeListType.GENRE + "') + 1) AS name FROM home_lists " +
+            "LEFT JOIN genres ON genres.server_id = home_lists.server_id AND " +
+            "genres.id = substr(home_lists.list, length('" + HomeListType.GENRE + "') + 1) " +
+            "WHERE home_lists.server_id = :serverId AND " +
+            "substr(home_lists.list, 1, length('" + HomeListType.GENRE + "')) = '" + HomeListType.GENRE + "' " +
+            "ORDER BY COALESCE(genres.album_count, 0) DESC, name"
     )
+    protected abstract suspend fun writtenGenreNames(serverId: String): List<String>
+
+    @Query(
+        "SELECT * FROM genres WHERE server_id = :serverId AND album_count > 0 " +
+            "ORDER BY album_count DESC, id LIMIT :limit"
+    )
+    protected abstract suspend fun mainGenres(serverId: String, limit: Int): List<GenreEntity>
+
+    @Query(
+        "SELECT artists.* FROM page_entries " +
+            "JOIN artists ON artists.server_id = page_entries.server_id AND artists.id = page_entries.item_id " +
+            "WHERE page_entries.server_id = :serverId AND page_entries.page_key = :key " +
+            "ORDER BY page_entries.position LIMIT :limit"
+    )
+    protected abstract suspend fun homeArtists(serverId: String, key: String, limit: Int): List<ArtistEntity>
 
     @Query(
         """
@@ -172,16 +250,28 @@ abstract class HomeDao {
     abstract fun observeLists(serverId: String): Flow<List<HomeListEntity>>
 
     @Upsert
-    protected abstract suspend fun upsertAlbums(albums: List<AlbumEntity>)
-
-    @Upsert
-    protected abstract suspend fun upsertArtists(artists: List<ArtistEntity>)
-
-    @Upsert
-    protected abstract suspend fun upsertTracks(tracks: List<TrackEntity>)
-
-    @Upsert
     protected abstract suspend fun upsertPlaylists(playlists: List<PlaylistEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertGenres(genres: List<GenreEntity>)
+
+    @Upsert
+    protected abstract suspend fun upsertPageEntries(entries: List<PageEntryEntity>)
+
+    @Query("DELETE FROM page_entries WHERE server_id = :serverId AND page_key = :key")
+    protected abstract suspend fun deletePageEntriesOf(serverId: String, key: String)
+
+    @Query(
+        "DELETE FROM home_list_entries WHERE server_id = :serverId AND " +
+            "substr(list, 1, length('" + HomeListType.GENRE + "')) = '" + HomeListType.GENRE + "'"
+    )
+    protected abstract suspend fun deleteGenreEntries(serverId: String)
+
+    @Query(
+        "DELETE FROM home_lists WHERE server_id = :serverId AND " +
+            "substr(list, 1, length('" + HomeListType.GENRE + "')) = '" + HomeListType.GENRE + "'"
+    )
+    protected abstract suspend fun deleteGenreHeaders(serverId: String)
 
     @Upsert
     protected abstract suspend fun upsertList(list: HomeListEntity)
@@ -195,15 +285,6 @@ abstract class HomeDao {
     @Query("DELETE FROM playlists WHERE server_id = :serverId AND id NOT IN (:keepIds)")
     protected abstract suspend fun deleteMissingPlaylists(serverId: String, keepIds: List<String>)
 
-    @Query(PendingStars.TRACKS)
-    protected abstract suspend fun applyPendingTrackStars(serverId: String)
-
-    @Query(PendingStars.ALBUMS)
-    protected abstract suspend fun applyPendingAlbumStars(serverId: String)
-
-    @Query(PendingStars.ARTISTS)
-    protected abstract suspend fun applyPendingArtistStars(serverId: String)
-
     @Query("UPDATE tracks SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
     protected abstract suspend fun clearStarredTracks(serverId: String)
 
@@ -212,4 +293,12 @@ abstract class HomeDao {
 
     @Query("UPDATE artists SET starred_at = NULL WHERE server_id = :serverId AND starred_at IS NOT NULL")
     protected abstract suspend fun clearStarredArtists(serverId: String)
+
+    companion object {
+        /** The genres the category tiles show. */
+        const val GENRE_LIMIT = 7
+
+        /** The genres that get a carousel. */
+        const val GENRE_ROWS = 2
+    }
 }
