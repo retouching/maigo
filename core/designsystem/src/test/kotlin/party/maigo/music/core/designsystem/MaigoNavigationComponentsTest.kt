@@ -324,9 +324,9 @@ class MaigoNavigationComponentsTest {
             MaigoIcons.ChevronRight, MaigoIcons.ExternalLink, MaigoIcons.Server, MaigoIcons.HardDrive,
             MaigoIcons.Info, MaigoIcons.Image, MaigoIcons.Database, MaigoIcons.Music, MaigoIcons.ListPlus,
             MaigoIcons.ListEnd, MaigoIcons.LogOut, MaigoIcons.Trash, MaigoIcons.Code, MaigoIcons.Scale,
-            MaigoIcons.FileText, MaigoIcons.HeartFilled
+            MaigoIcons.FileText, MaigoIcons.HeartFilled, MaigoIcons.PlayOutline
         )
-        assertEquals(31, icons.map { it.name }.toSet().size)
+        assertEquals(32, icons.map { it.name }.toSet().size)
         assertTrue(icons.all { it.defaultWidth == 24.dp && it.viewportWidth == 24f })
     }
 }

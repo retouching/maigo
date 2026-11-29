@@ -17,5 +17,9 @@ data class MaigoShapes(
     /** Quick-access tiles. */
     val tile: RoundedCornerShape = RoundedCornerShape(8.dp),
     /** Inline error line and album covers. */
-    val line: RoundedCornerShape = RoundedCornerShape(12.dp)
+    val line: RoundedCornerShape = RoundedCornerShape(12.dp),
+    /** Bottom sheet: rounded at the top only. */
+    val sheet: RoundedCornerShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    /** Bottom sheet handle. */
+    val handle: RoundedCornerShape = RoundedCornerShape(2.dp)
 )

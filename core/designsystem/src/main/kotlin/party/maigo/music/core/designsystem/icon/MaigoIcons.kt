@@ -136,6 +136,9 @@ object MaigoIcons {
 
     val Play: ImageVector by lazy { lucide("Play", "M7 4.5v15l12-7.5z", filled = true) }
 
+    /** Outlined play triangle, for « Play » in menus (the filled one is the round play button). */
+    val PlayOutline: ImageVector by lazy { lucide("PlayOutline", "M7 4.5v15l12-7.5z") }
+
     val Download: ImageVector by lazy {
         lucide("Download", "M12 15V3", "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "m7 10 5 5 5-5")
     }

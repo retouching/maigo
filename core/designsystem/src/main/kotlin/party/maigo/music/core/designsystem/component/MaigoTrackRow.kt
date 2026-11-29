@@ -143,7 +143,7 @@ fun MaigoTrackRow(
             )
         }
         Spacer(Modifier.width(sizes.trackGap - sizes.trackMoreOverlap))
-        MoreButton(onMoreClick)
+        MaigoMoreButton(onMoreClick)
     }
 }
 
@@ -181,7 +181,7 @@ private fun SmallHeart(state: MaigoFavoriteState, label: String) {
 }
 
 @Composable
-private fun MoreButton(onClick: () -> Unit) {
+internal fun MaigoMoreButton(onClick: () -> Unit) {
     val sizes = MaigoTheme.sizes
     val interactionSource = remember { MutableInteractionSource() }
     Box(

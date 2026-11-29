@@ -14,4 +14,12 @@
     <string name="maigo_shuffle">Lecture aléatoire</string>
     <string name="maigo_play">Lire</string>
     <string name="maigo_disc">Disque %1$d</string>
+    <string name="maigo_play_next">Lire ensuite</string>
+    <string name="maigo_add_to_queue">Ajouter à la file</string>
+    <string name="maigo_pin">Épingler</string>
+    <string name="maigo_unpin">Désépingler</string>
+    <string name="maigo_go_to_album">Aller à l\'album</string>
+    <string name="maigo_go_to_artist">Aller à l\'artiste</string>
+    <string name="maigo_sort_by">Trier par</string>
+    <string name="maigo_clear">Effacer</string>
 </resources>

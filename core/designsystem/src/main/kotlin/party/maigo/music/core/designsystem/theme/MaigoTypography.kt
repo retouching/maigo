@@ -133,6 +133,28 @@ data class MaigoTypography(
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
+    /** Title of a list row and of a menu header. */
+    val listTitle: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
+    /** Count bubble of an active toolbar pill. */
+    val toolBadge: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Bold,
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp
+    ),
+    /** Decade tile title. */
+    val decadeTitle: TextStyle = TextStyle(
+        fontFamily = MaigoFonts.Sora,
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        letterSpacing = TitleLetterSpacing
+    ),
     /** Field label inside a row. */
     val labelSmall: TextStyle = TextStyle(
         fontFamily = MaigoFonts.Outfit,
