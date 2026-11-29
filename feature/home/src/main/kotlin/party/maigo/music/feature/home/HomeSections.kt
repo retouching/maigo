@@ -28,6 +28,7 @@ import party.maigo.music.core.designsystem.component.MaigoArtistCard
 import party.maigo.music.core.designsystem.component.MaigoCover
 import party.maigo.music.core.designsystem.component.MaigoDecadeCard
 import party.maigo.music.core.designsystem.component.MaigoSectionHeader
+import party.maigo.music.core.designsystem.component.rememberStartAnchoredLazyListState
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 private const val TYPE_TILE_ROW = "tile-row"
@@ -88,6 +89,7 @@ private fun LazyListScope.artistRow(artists: ImmutableList<HomeArtistUi>, target
     }
     item(key = "artists-row", contentType = TYPE_ARTIST_ROW) {
         LazyRow(
+            state = rememberStartAnchoredLazyListState(artists.firstOrNull()?.key),
             contentPadding = PaddingValues(horizontal = MaigoTheme.sizes.screenHorizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(MaigoTheme.sizes.albumRowGap)
         ) {
@@ -119,6 +121,7 @@ private fun LazyListScope.decadeRow(decades: ImmutableList<HomeDecadeUi>, target
     }
     item(key = "decades-row", contentType = TYPE_DECADE_ROW) {
         LazyRow(
+            state = rememberStartAnchoredLazyListState(decades.firstOrNull()?.key),
             contentPadding = PaddingValues(horizontal = MaigoTheme.sizes.screenHorizontalPadding),
             horizontalArrangement = Arrangement.spacedBy(MaigoTheme.sizes.albumRowGap)
         ) {
@@ -164,6 +167,7 @@ private fun SeeAll(onClick: () -> Unit) {
 @Composable
 private fun AlbumRow(albums: ImmutableList<HomeAlbumUi>, targets: HomeTargets) {
     LazyRow(
+        state = rememberStartAnchoredLazyListState(albums.firstOrNull()?.key),
         contentPadding = PaddingValues(horizontal = MaigoTheme.sizes.screenHorizontalPadding),
         horizontalArrangement = Arrangement.spacedBy(MaigoTheme.sizes.albumRowGap)
     ) {

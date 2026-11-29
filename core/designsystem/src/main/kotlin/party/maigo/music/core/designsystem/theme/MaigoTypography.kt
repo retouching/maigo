@@ -1,11 +1,13 @@
 package party.maigo.music.core.designsystem.theme
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import party.maigo.music.core.designsystem.R
@@ -29,6 +31,27 @@ object MaigoFonts {
     )
 }
 
+/**
+ * Every role centers its glyphs in a fixed line box without font padding: a fallback font (M PLUS Rounded 1c for
+ * Japanese) has other ascent and descent metrics than Outfit and Sora, and would otherwise sit lower in the line.
+ */
+@Suppress("DEPRECATION")
+private fun maigoTextStyle(
+    fontFamily: FontFamily,
+    fontWeight: FontWeight,
+    fontSize: TextUnit,
+    lineHeight: TextUnit,
+    letterSpacing: TextUnit = TextUnit.Unspecified
+) = TextStyle(
+    fontFamily = fontFamily,
+    fontWeight = fontWeight,
+    fontSize = fontSize,
+    lineHeight = lineHeight,
+    letterSpacing = letterSpacing,
+    platformStyle = PlatformTextStyle(includeFontPadding = false),
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+)
+
 private val TitleLetterSpacing: TextUnit = (-0.2).sp
 
 /**
@@ -39,21 +62,21 @@ private val TitleLetterSpacing: TextUnit = (-0.2).sp
 data class MaigoTypography(
     val soraFamily: FontFamily = MaigoFonts.Sora,
     val outfitFamily: FontFamily = MaigoFonts.Outfit,
-    val displaySmall: TextStyle = TextStyle(
+    val displaySmall: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.Bold,
         fontSize = 26.sp,
         lineHeight = 32.sp,
         letterSpacing = TitleLetterSpacing
     ),
-    val headlineSmall: TextStyle = TextStyle(
+    val headlineSmall: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.Bold,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = TitleLetterSpacing
     ),
-    val titleLarge: TextStyle = TextStyle(
+    val titleLarge: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.SemiBold,
         fontSize = 19.sp,
@@ -61,94 +84,94 @@ data class MaigoTypography(
         letterSpacing = TitleLetterSpacing
     ),
     /** Section header and empty-state title. */
-    val titleMedium: TextStyle = TextStyle(
+    val titleMedium: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.Bold,
         fontSize = 17.sp,
         lineHeight = 22.sp,
         letterSpacing = TitleLetterSpacing
     ),
-    val button: TextStyle = TextStyle(
+    val button: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Bold,
         fontSize = 15.sp,
         lineHeight = 20.sp
     ),
-    val dialogButton: TextStyle = TextStyle(
+    val dialogButton: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
-    val bodyLarge: TextStyle = TextStyle(
+    val bodyLarge: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
-    val bodyMedium: TextStyle = TextStyle(
+    val bodyMedium: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Normal,
         fontSize = 13.sp,
         lineHeight = 19.sp
     ),
-    val bodySmall: TextStyle = TextStyle(
+    val bodySmall: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 17.sp
     ),
     /** Filter chip label (selected: weight 500). */
-    val chip: TextStyle = TextStyle(
+    val chip: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Normal,
         fontSize = 12.5.sp,
         lineHeight = 17.sp
     ),
     /** Quick-access tile title. */
-    val tileTitle: TextStyle = TextStyle(
+    val tileTitle: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     /** Album card title. */
-    val cardTitle: TextStyle = TextStyle(
+    val cardTitle: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     /** Connectivity banner. */
-    val banner: TextStyle = TextStyle(
+    val banner: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 17.sp
     ),
     /** Tab label. */
-    val labelLarge: TextStyle = TextStyle(
+    val labelLarge: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
     /** Title of a list row and of a menu header. */
-    val listTitle: TextStyle = TextStyle(
+    val listTitle: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
     /** Count bubble of an active toolbar pill. */
-    val toolBadge: TextStyle = TextStyle(
+    val toolBadge: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Bold,
         fontSize = 10.5.sp,
         lineHeight = 14.sp
     ),
     /** Decade tile title. */
-    val decadeTitle: TextStyle = TextStyle(
+    val decadeTitle: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
@@ -156,14 +179,14 @@ data class MaigoTypography(
         letterSpacing = TitleLetterSpacing
     ),
     /** Settings group header label. */
-    val groupLabel: TextStyle = TextStyle(
+    val groupLabel: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 17.sp
     ),
     /** Account name of the settings header. */
-    val accountName: TextStyle = TextStyle(
+    val accountName: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Sora,
         fontWeight = FontWeight.Bold,
         fontSize = 19.sp,
@@ -171,7 +194,7 @@ data class MaigoTypography(
         letterSpacing = TitleLetterSpacing
     ),
     /** Field label inside a row. */
-    val labelSmall: TextStyle = TextStyle(
+    val labelSmall: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,

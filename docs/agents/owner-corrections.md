@@ -19,6 +19,8 @@ Every point below is something the owner corrected at least once. Read this file
 - The brand icon is shown as is: no halo, glow, shine or background tile.
 - Server type is a tab, even with one tab, so Jellyfin can be added later. No server brand text inside the tab; compatibility is a small light note under the form, not a question-mark icon.
 - Fonts: Sora for titles, Outfit for the rest, M PLUS Rounded 1c as the fallback for Japanese and other characters Outfit lacks.
+- A carousel that is at its start stays at its start when a refresh inserts an item at the front (no sliver of a card on the left); a scrolled one keeps its place.
+- Text lines must be level across cards whatever the font: a Japanese title or artist never sits lower than a Latin one in the next card.
 - Spacing must look even: a quick-access tile has the same 8dp gap on both sides of its text (after the cover and at the end), and a long name is cut on one line with « … ».
 - Filter chips never overflow the screen width: compact chips (30dp high, 12dp side padding, 6dp gap).
 - Home spacing: greeting title text → chips about 16dp at the largest title size (the title is centered in a 48dp row with the settings gear), chips → content 16dp (visual gap, measured to the 30dp pill).

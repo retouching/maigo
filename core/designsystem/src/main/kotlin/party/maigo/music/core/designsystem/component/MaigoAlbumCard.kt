@@ -70,14 +70,15 @@ fun MaigoAlbumCard(
             color = MaigoTheme.colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = sizes.albumTextGap)
+            modifier = Modifier.padding(top = sizes.albumTextGap).fixedLineHeight(MaigoTheme.typography.cardTitle)
         )
         Text(
             text = subtitle,
             style = MaigoTheme.typography.bodySmall,
             color = MaigoTheme.colors.textSecondary,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fixedLineHeight(MaigoTheme.typography.bodySmall)
         )
     }
 }

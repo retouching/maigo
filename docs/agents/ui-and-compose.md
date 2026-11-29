@@ -45,7 +45,8 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 | Field label inside a row (`labelSmall`) | Outfit | 11sp | 500 | `label` |
 
 - Titles: letter spacing −0.2sp. Body line height ≈ 1.4–1.5×.
-- Text containers never have fixed heights: everything must survive 200% font scale.
+- Text containers never have fixed heights: everything must survive 200% font scale. The single exception is `Modifier.fixedLineHeight(style)` below, whose height is the style's `lineHeight` in sp converted to dp, so it grows with the font scale.
+- Every role of `MaigoTypography` is built by `maigoTextStyle(...)`: fixed `lineHeight`, `LineHeightStyle(Alignment.Center, Trim.None)`, `PlatformTextStyle(includeFontPadding = false)`. The fallback font for Japanese (M PLUS Rounded 1c) has other metrics than Outfit and Sora and grew the line past `lineHeight` on the platform, so Japanese titles sat a few dp lower than Latin ones in the next card (`MaigoTextAlignmentTest`, xxhdpi). The one-line texts of `MaigoAlbumCard`, `MaigoGridCard`, `MaigoArtistCard`, `MaigoDecadeCard`, `MaigoQuickTile`, `MaigoListRow`, `MaigoTrackRow` and the `MaigoItemMenuSheet` header also use `Modifier.fixedLineHeight(style)` (internal): a box of `lineHeight.toDp()` (follows the font scale) that centers the grown line, so the line under a title stays level across cards. Use it on any new card text that sits above another line.
 
 ### Colors (`MaigoColors`)
 | Token | Hex | Use |
@@ -198,5 +199,6 @@ Sources: the validated add-server mockup, the startup failure mockup and the hom
 ## 120 Hz Performance Rules
 - Annotate UI state and models with `@Immutable`; use `ImmutableList` for lists.
 - Every `LazyColumn`, `LazyRow`, and `LazyVerticalGrid` must provide stable `key` and `contentType`.
+- Every horizontal carousel (`LazyRow` of cards) takes `state = rememberStartAnchoredLazyListState(firstKey)` from `:core:designsystem` (`firstKey` = key of the first item). A `LazyRow` keeps the item it showed first by key, so a refresh that inserts an item at the front left the new card scrolled off to the left with a sliver visible. When `firstKey` changes and the row was at index 0 / offset 0 (read before the layout, without subscribing to scrolling), the helper calls `requestScrollToItem(0)`; a row the user scrolled keeps its position. Pass the `firstKey` from the composition that also passes the items (not a state read only in the `LazyRow` content lambda), so the helper sees the row before it is measured with the new data.
 - Pre-compute cover dominant colors on a `64x64` thumbnail off the main thread and store the ARGB `Int` in Room; never compute palettes during composition or scroll.
 - In Offline Mode (planned), configure Coil 3 requests with `networkCachePolicy = CachePolicy.DISABLED`.

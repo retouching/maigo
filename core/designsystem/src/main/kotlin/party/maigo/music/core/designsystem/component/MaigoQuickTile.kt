@@ -76,6 +76,7 @@ fun MaigoQuickTile(
             modifier = Modifier
                 .weight(1f)
                 .padding(horizontal = sizes.tileTextPadding)
+                .fixedLineHeight(MaigoTheme.typography.tileTitle)
         )
     }
 }

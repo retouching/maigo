@@ -113,14 +113,16 @@ private fun MenuHeader(target: MenuTarget, subtitle: String) {
                     style = MaigoTheme.typography.listTitle,
                     color = colors.text,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fixedLineHeight(MaigoTheme.typography.listTitle)
                 )
                 Text(
                     text = subtitle,
                     style = MaigoTheme.typography.bodySmall,
                     color = colors.textSecondary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fixedLineHeight(MaigoTheme.typography.bodySmall)
                 )
             }
         }

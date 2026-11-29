@@ -87,7 +87,8 @@ fun MaigoListRow(
                     style = MaigoTheme.typography.listTitle,
                     color = colors.text,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fixedLineHeight(MaigoTheme.typography.listTitle)
                 )
                 if (subtitle != null) {
                     Text(
@@ -95,7 +96,8 @@ fun MaigoListRow(
                         style = MaigoTheme.typography.bodySmall,
                         color = colors.textSecondary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fixedLineHeight(MaigoTheme.typography.bodySmall)
                     )
                 }
             }

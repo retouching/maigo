@@ -120,7 +120,8 @@ fun MaigoTrackRow(
                     style = typography.bodyLarge,
                     color = colors.text,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fixedLineHeight(typography.bodyLarge)
                 )
                 if (artists != null) {
                     Text(
@@ -128,7 +129,8 @@ fun MaigoTrackRow(
                         style = typography.bodySmall,
                         color = colors.textSecondary,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fixedLineHeight(typography.bodySmall)
                     )
                 }
             }

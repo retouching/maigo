@@ -83,14 +83,17 @@ fun MaigoGridCard(
                 color = MaigoTheme.colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = MaigoTheme.sizes.gridTitleGap)
+                modifier = Modifier
+                    .padding(top = MaigoTheme.sizes.gridTitleGap)
+                    .fixedLineHeight(MaigoTheme.typography.cardTitle)
             )
             Text(
                 text = subtitle,
                 style = MaigoTheme.typography.bodySmall,
                 color = MaigoTheme.colors.textSecondary,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fixedLineHeight(MaigoTheme.typography.bodySmall)
             )
         }
     }
@@ -131,6 +134,7 @@ fun MaigoArtistCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.fillMaxWidth().padding(top = sizes.gridTitleGap)
+                .fixedLineHeight(MaigoTheme.typography.cardTitle)
         )
     }
 }
@@ -176,7 +180,9 @@ fun MaigoDecadeCard(
             color = MaigoTheme.colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = sizes.decadeStartPadding, bottom = sizes.decadeBottomPadding)
+            modifier = Modifier
+                .padding(start = sizes.decadeStartPadding, bottom = sizes.decadeBottomPadding)
+                .fixedLineHeight(MaigoTheme.typography.decadeTitle)
         )
     }
 }
