@@ -74,18 +74,19 @@ class DefaultHomeRepository @Inject constructor(
         .flowOn(dispatchers.io)
 
     private fun HomeSnapshot.toContent(serverId: String): HomeContent {
+        fun AlbumEntity.card() = toCard(serverId, albumArtistIds[id])
         val recentAlbums = recent.distinctBy { it.id }
-        val tiles = tiles(serverId, starredTrackCount, playlists, recentAlbums)
+        val tiles = tiles(serverId, starredTrackCount, playlists, recentAlbums, albumArtistIds)
         return HomeContent(
             tiles = tiles,
             categoryTiles = categoryTiles(tiles.isEmpty() && lists.isNotEmpty(), genres),
-            recent = recentAlbums.map { it.toCard(serverId) },
-            frequent = frequent.distinctBy { it.id }.map { it.toCard(serverId) },
-            newest = newest.distinctBy { it.id }.map { it.toCard(serverId) },
-            random = random.distinctBy { it.id }.map { it.toCard(serverId) },
+            recent = recentAlbums.map { it.card() },
+            frequent = frequent.distinctBy { it.id }.map { it.card() },
+            newest = newest.distinctBy { it.id }.map { it.card() },
+            random = random.distinctBy { it.id }.map { it.card() },
             artists = artists.map { ArtistCard(it.id, it.name, cover(serverId, it.coverArtId)) },
             genreRows = genreAlbums
-                .map { row -> GenreRow(row.name, row.albums.distinctBy { it.id }.map { it.toCard(serverId) }) }
+                .map { row -> GenreRow(row.name, row.albums.distinctBy { it.id }.map { it.card() }) }
                 .filter { it.albums.isNotEmpty() },
             isEmptyCache = lists.isEmpty()
         )
@@ -99,14 +100,18 @@ class DefaultHomeRepository @Inject constructor(
         serverId: String,
         starredCount: Int,
         playlists: List<PlaylistEntity>,
-        recent: List<AlbumEntity>
+        recent: List<AlbumEntity>,
+        albumArtistIds: Map<String, String>
     ): List<HomeTile> = buildList {
         if (starredCount > 0) add(HomeTile.Favorites)
         playlists.forEach { add(HomeTile.PlaylistTile(it.id, it.name, cover(serverId, it.coverArtId))) }
-        recent.distinctBy { it.id }.forEach { add(HomeTile.AlbumTile(it.id, it.name, cover(serverId, it.coverArtId))) }
+        recent.distinctBy { it.id }.forEach {
+            add(HomeTile.AlbumTile(it.id, it.name, cover(serverId, it.coverArtId), albumArtistIds[it.id]))
+        }
     }.take(MAX_TILES)
 
-    private fun AlbumEntity.toCard(serverId: String) = AlbumCard(id, name, displayArtist, cover(serverId, coverArtId))
+    private fun AlbumEntity.toCard(serverId: String, artistId: String?) =
+        AlbumCard(id, name, displayArtist, cover(serverId, coverArtId), artistId)
 
     private fun cover(serverId: String, coverArtId: String?) = coverArtId?.let { CoverArt(serverId, it) }
 

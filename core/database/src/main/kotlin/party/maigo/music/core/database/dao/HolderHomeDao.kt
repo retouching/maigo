@@ -56,6 +56,9 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
 
     override suspend fun writtenGenreNames(serverId: String): List<String> = error(UNUSED)
 
+    override suspend fun firstAlbumArtists(serverId: String, albumIds: List<String>): List<AlbumArtistEntity> =
+        error(UNUSED)
+
     override suspend fun mainGenres(serverId: String, limit: Int) = error(UNUSED)
 
     override suspend fun homeArtists(serverId: String, key: String, limit: Int) = error(UNUSED)

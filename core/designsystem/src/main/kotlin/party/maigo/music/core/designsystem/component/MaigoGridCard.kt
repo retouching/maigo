@@ -2,6 +2,7 @@ package party.maigo.music.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -27,12 +28,23 @@ import androidx.compose.ui.unit.Dp
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
-private fun Modifier.optionalClick(interactionSource: MutableInteractionSource, onClick: (() -> Unit)?): Modifier =
-    if (onClick == null) {
-        this
-    } else {
-        clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
-    }
+private fun Modifier.optionalClick(
+    interactionSource: MutableInteractionSource,
+    onClick: (() -> Unit)?,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null
+): Modifier = if (onClick == null) {
+    this
+} else {
+    combinedClickable(
+        interactionSource = interactionSource,
+        indication = null,
+        role = Role.Button,
+        onLongClickLabel = onLongClickLabel,
+        onLongClick = onLongClick,
+        onClick = onClick
+    )
+}
 
 /**
  * Grid cell of the library and of a page's albums (validated mockups 7.1 and 3.2, class `.gc`): a square cover over
@@ -93,14 +105,16 @@ fun MaigoArtistCard(
     name: String,
     cover: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null
 ) {
     val sizes = MaigoTheme.sizes
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .width(sizes.artistCard)
-            .optionalClick(interactionSource, onClick)
+            .optionalClick(interactionSource, onClick, onLongClick, onLongClickLabel)
     ) {
         Box(
             modifier = Modifier

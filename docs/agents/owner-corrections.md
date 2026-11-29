@@ -21,11 +21,13 @@ Every point below is something the owner corrected at least once. Read this file
 - Fonts: Sora for titles, Outfit for the rest, M PLUS Rounded 1c as the fallback for Japanese and other characters Outfit lacks.
 - Spacing must look even: a quick-access tile has the same 8dp gap on both sides of its text (after the cover and at the end), and a long name is cut on one line with « … ».
 - Filter chips never overflow the screen width: compact chips (30dp high, 12dp side padding, 6dp gap).
-- Home spacing: greeting title → chips 16dp, chips → content 16dp (visual gap, measured to the 30dp pill).
+- Home spacing: greeting title text → chips about 16dp at the largest title size (the title is centered in a 48dp row with the settings gear), chips → content 16dp (visual gap, measured to the 30dp pill).
 - Covers fade in (150ms) over their gradient placeholder, without animation when « Remove animations » is on.
 - The pull-to-refresh indicator overlays the top of the list, over the chips: accepted by the owner, never change it to match the mockup.
 - The bottom navigation bar has a 1dp `divider` top border and only a light shadow.
-- A refresh error is a notification (`MaigoErrorNotification` in a `MaigoNotificationHost`) that slides in from the top over the content, below the status bar and the connectivity banner. It is closable, fades out by itself after 6 s (longer when the accessibility timeout asks for it), has no time or progress bar and does not push the layout. The bottom of the screen belongs to the mini-player and the navigation bar; never show an error there. `MaigoInlineError` stays only until the home screen moves to the notification.
+- A refresh error is a notification (`MaigoErrorNotification` in a `MaigoNotificationHost`) that slides in from the top over the content, below the status bar and the connectivity banner. It is closable, fades out by itself after 6 s (longer when the accessibility timeout asks for it), has no time or progress bar and does not push the layout. The bottom of the screen belongs to the mini-player and the navigation bar; never show an error there.
+- Navigation: four tabs (Home, Search, Library, Favorites), the settings open from the gear at the end of the home title, never from a tab. Features planned for a later batch (playback, download, play next, add to queue) show in their normal form, grayed out and inert, never hidden and never replaced by an invented screen.
+- The home has no « Top rated » (« Mieux notés ») section. An account with no favorite, no playlist and no recent album shows category tiles in the tile grid instead (« Random » with the favorites gradient and a shuffle icon, then the main genres with a stable gradient and a note).
 
 ## Behavior
 

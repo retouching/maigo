@@ -1,6 +1,6 @@
 package party.maigo.music.core.designsystem.component
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -22,7 +22,8 @@ import party.maigo.music.core.designsystem.theme.MaigoTheme
  * Album card for horizontal rows (12dp between cards): a 128dp cover clipped to a 12dp radius ([cover] should be
  * a `RectangleShape` 128dp cover), the title 8dp under it (13sp 500) and the subtitle (12sp `textSecondary`),
  * each on one line cut with « … ». Only the cover is clipped and ripples. Without [onClick] the card is inert: no
- * click action and no ripple.
+ * click action and no ripple. A long press calls [onLongClick]
+ * (announced as a custom action named [onLongClickLabel]).
  */
 @Composable
 fun MaigoAlbumCard(
@@ -30,6 +31,8 @@ fun MaigoAlbumCard(
     subtitle: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     cover: @Composable () -> Unit
 ) {
     val sizes = MaigoTheme.sizes
@@ -43,10 +46,12 @@ fun MaigoAlbumCard(
                 if (onClick == null) {
                     Modifier
                 } else {
-                    Modifier.clickable(
+                    Modifier.combinedClickable(
                         interactionSource = interactionSource,
                         indication = null,
                         role = Role.Button,
+                        onLongClickLabel = onLongClickLabel,
+                        onLongClick = onLongClick,
                         onClick = onClick
                     )
                 }

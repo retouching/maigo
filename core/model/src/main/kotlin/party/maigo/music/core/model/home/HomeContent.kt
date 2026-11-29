@@ -6,9 +6,15 @@ import androidx.compose.runtime.Immutable
 @Immutable
 data class CoverArt(val serverId: String, val coverArtId: String)
 
-/** One album of a home row. */
+/** One album of a home row. [artistId] is its first album artist, null when the cache does not know it. */
 @Immutable
-data class AlbumCard(val id: String, val name: String, val artist: String, val cover: CoverArt?)
+data class AlbumCard(
+    val id: String,
+    val name: String,
+    val artist: String,
+    val cover: CoverArt?,
+    val artistId: String? = null
+)
 
 /** One tile of the home grid. */
 @Immutable
@@ -21,7 +27,8 @@ sealed interface HomeTile {
     data class PlaylistTile(val id: String, val name: String, val cover: CoverArt?) : HomeTile
 
     @Immutable
-    data class AlbumTile(val id: String, val name: String, val cover: CoverArt?) : HomeTile
+    data class AlbumTile(val id: String, val name: String, val cover: CoverArt?, val artistId: String? = null) :
+        HomeTile
 }
 
 /** One tile of the category grid shown instead of the quick access on an account with no favorite or playlist. */

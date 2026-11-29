@@ -9,6 +9,7 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumEntity
 import party.maigo.music.core.database.entity.ArtistEntity
 import party.maigo.music.core.database.entity.GenreEntity
@@ -50,7 +51,9 @@ class HomeSnapshot(
     val genres: List<GenreEntity>,
     val genreAlbums: List<HomeGenreAlbums>,
     val playlists: List<PlaylistEntity>,
-    val starredTrackCount: Int
+    val starredTrackCount: Int,
+    /** Album id to the id of its first album artist (lowest position), for the albums of every list above. */
+    val albumArtistIds: Map<String, String> = emptyMap()
 )
 
 /**
@@ -185,21 +188,41 @@ abstract class HomeDao : CatalogRowsWriter() {
         genreLimit: Int = GENRE_LIMIT
     ): HomeSnapshot {
         val genres = mainGenres(serverId, genreLimit)
+        val recent = listAlbums(serverId, HomeListType.RECENT, rowSize)
+        val frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize)
+        val newest = listAlbums(serverId, HomeListType.NEWEST, rowSize)
+        val random = listAlbums(serverId, HomeListType.RANDOM, rowSize)
+        val genreAlbums = writtenGenreNames(serverId).map {
+            HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), rowSize))
+        }
+        val albumIds = (
+            recent + frequent + newest + random + genreAlbums.flatMap {
+                it.albums
+            }
+            ).map { it.id }.distinct()
         return HomeSnapshot(
             lists = listHeaders(serverId),
-            recent = listAlbums(serverId, HomeListType.RECENT, rowSize),
-            frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize),
-            newest = listAlbums(serverId, HomeListType.NEWEST, rowSize),
-            random = listAlbums(serverId, HomeListType.RANDOM, rowSize),
+            recent = recent,
+            frequent = frequent,
+            newest = newest,
+            random = random,
             artists = homeArtists(serverId, PageKey.HOME_ARTISTS, rowSize),
             genres = genres,
-            genreAlbums = writtenGenreNames(serverId).map {
-                HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), rowSize))
-            },
+            genreAlbums = genreAlbums,
             playlists = recentPlaylists(serverId, playlistLimit),
-            starredTrackCount = starredTrackCount(serverId)
+            starredTrackCount = starredTrackCount(serverId),
+            albumArtistIds = firstAlbumArtists(serverId, albumIds)
+                .groupBy { it.ownerId }
+                .mapValues { (_, rows) -> rows.first().artistId }
         )
     }
+
+    /** The album artists of [albumIds] in one query, ordered so the first row of an album is its lowest position. */
+    @Query(
+        "SELECT * FROM album_artists WHERE server_id = :serverId AND owner_id IN (:albumIds) " +
+            "AND role = 'ALBUM_ARTIST' ORDER BY owner_id, position"
+    )
+    protected abstract suspend fun firstAlbumArtists(serverId: String, albumIds: List<String>): List<AlbumArtistEntity>
 
     /** The genres whose list the last refresh wrote, most albums first then by name. */
     @Query(

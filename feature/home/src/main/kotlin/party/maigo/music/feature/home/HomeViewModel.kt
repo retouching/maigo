@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -29,6 +30,7 @@ import kotlinx.coroutines.withContext
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DispatcherProvider
+import party.maigo.music.core.data.actions.ItemActions
 import party.maigo.music.core.data.connectivity.ConnectivityState
 import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.data.home.HomeRepository
@@ -36,6 +38,7 @@ import party.maigo.music.core.data.refresh.RefreshFailureKind
 import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ServerState
 import party.maigo.music.core.model.DomainError
+import party.maigo.music.core.model.library.MenuTarget
 
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
@@ -55,7 +58,7 @@ private sealed interface Outcome {
  * What the screen needs to know about the refreshes. [active] counts the refreshes in flight (silent, pulled or
  * retried); [pulls] counts those started by a pull, so the indicator stays until the last one ends. [failure] is the
  * error of the last refresh, null when it succeeded; [failedOnline] tells that it failed while the banner was
- * online, which is the only case the error line may show.
+ * online, which is the only case the error notification may show.
  */
 private data class Session(
     val active: Int = 0,
@@ -79,8 +82,11 @@ private data class Session(
 /** The server being served and the scope of the work done for it. */
 private class Serving(val id: String, val scope: CoroutineScope)
 
-/** The cached home once mapped, with what decides between its states. */
-private class Cached(val isEmptyCache: Boolean, val loaded: HomeUiContent.Loaded)
+/**
+ * The cached home once mapped, with what decides between its states. [loaded] is already filtered by the chip;
+ * [libraryEmpty] looks at the whole library, so an empty chip is never taken for an empty library.
+ */
+private class Cached(val isEmptyCache: Boolean, val libraryEmpty: Boolean, val loaded: HomeUiContent.Loaded)
 
 /**
  * The home screen state: the cached home of the current server, refreshed each time the screen starts, by pull, by
@@ -96,6 +102,7 @@ private class Cached(val isEmptyCache: Boolean, val loaded: HomeUiContent.Loaded
 class HomeViewModel @Inject constructor(
     private val servers: ServerRepository,
     private val home: HomeRepository,
+    private val itemActions: ItemActions,
     private val connectivity: ConnectivityStatus,
     private val clock: Clock,
     private val dispatchers: DispatcherProvider
@@ -103,6 +110,8 @@ class HomeViewModel @Inject constructor(
     private val serverId = MutableStateFlow<String?>(null)
     private val username = MutableStateFlow("")
     private val session = MutableStateFlow(Session())
+    private val filter = MutableStateFlow(HomeFilter.All)
+    private val menuTarget = MutableStateFlow<MenuTarget?>(null)
 
     /** True once the screen has started at least once: refreshes on open wait for it. */
     private var opened = false
@@ -122,10 +131,24 @@ class HomeViewModel @Inject constructor(
         flow {
             emit(null)
             if (id != null) {
-                emitAll(home.observeHome(id).map { Cached(it.isEmptyCache, it.toLoaded()) })
+                emitAll(
+                    combine(home.observeHome(id), filter) { content, chip ->
+                        Cached(content.isEmptyCache, content.isLibraryEmpty(), content.toLoaded().filteredBy(chip))
+                    }
+                )
             }
         }
     }.flowOn(dispatchers.default)
+
+    /** The open menu, followed through [ItemActions] so its star and pin entries change in place. */
+    private val menu: Flow<HomeMenuUi?> = combine(serverId, menuTarget) { id, target -> id to target }
+        .flatMapLatest { (id, target) ->
+            if (id == null || target == null) {
+                flowOf(null)
+            } else {
+                itemActions.observeMenuState(id, target).map { HomeMenuUi(it) }
+            }
+        }
 
     val uiState: StateFlow<HomeUiState> = combine(
         greeting,
@@ -145,11 +168,13 @@ class HomeViewModel @Inject constructor(
                 !session.dismissed &&
                 connection == ConnectivityState.Online
         )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        HomeUiState(greetingNow(), "", HomeUiContent.Loading, isRefreshing = false, showRefreshError = false)
-    )
+    }.combine(filter) { state, chip -> state.copy(filter = chip) }
+        .combine(menu) { state, open -> state.copy(menu = open) }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            HomeUiState(greetingNow(), "", HomeUiContent.Loading, isRefreshing = false, showRefreshError = false)
+        )
 
     init {
         viewModelScope.launch {
@@ -162,6 +187,8 @@ class HomeViewModel @Inject constructor(
             serverId.collectLatest { id ->
                 username.value = ""
                 session.value = Session()
+                filter.value = HomeFilter.All
+                menuTarget.value = null
                 if (id != null) serve(id)
             }
         }
@@ -173,7 +200,19 @@ class HomeViewModel @Inject constructor(
             HomeAction.Refresh -> launchRefresh(pulled = true)
             HomeAction.Retry -> launchRefresh(pulled = false)
             HomeAction.DismissError -> session.update { it.copy(dismissed = true) }
+            is HomeAction.SelectFilter -> filter.value = action.filter
+            is HomeAction.OpenMenu -> menuTarget.value = action.target
+            HomeAction.CloseMenu -> menuTarget.value = null
+            HomeAction.ToggleFavorite -> onOpenMenu { id, target -> itemActions.toggleFavorite(id, target) }
+            HomeAction.TogglePin -> onOpenMenu { id, target -> itemActions.togglePin(id, target) }
         }
+    }
+
+    /** Runs [change] on the item of the open menu, as the menu shows it now. A refused change leaves the menu as is. */
+    private fun onOpenMenu(change: suspend (String, MenuTarget) -> AppResult<Unit>) {
+        val id = serverId.value ?: return
+        val target = uiState.value.menu?.target ?: return
+        viewModelScope.launch { change(id, target) }
     }
 
     /**
@@ -232,7 +271,7 @@ class HomeViewModel @Inject constructor(
 
     private fun contentOf(cached: Cached?, session: Session, connection: ConnectivityState): HomeUiContent = when {
         cached == null -> HomeUiContent.Loading
-        !cached.isEmptyCache -> if (cached.loaded.isEmpty()) HomeUiContent.EmptyLibrary else cached.loaded
+        !cached.isEmptyCache -> if (cached.libraryEmpty) HomeUiContent.EmptyLibrary else cached.loaded
         session.active > 0 -> HomeUiContent.Loading
         session.failure == null -> HomeUiContent.Loading
         else -> when (RefreshFailureKind.of(session.failure, connection)) {

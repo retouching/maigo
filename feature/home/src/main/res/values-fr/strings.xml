@@ -11,6 +11,14 @@
     <string name="home_section_recent">Récents</string>
     <string name="home_section_frequent">Les plus écoutés</string>
     <string name="home_section_newest">Nouveaux albums</string>
+    <string name="home_section_random">Au hasard</string>
+    <string name="home_section_artists">Artistes</string>
+    <string name="home_section_decades">Par décennie</string>
+    <string name="home_decade">Années %1$d</string>
+    <string name="home_see_all">Tout voir</string>
+    <string name="home_settings">Réglages</string>
+    <string name="home_menu_artist">Artiste</string>
+    <string name="home_menu_playlist">Playlist</string>
     <string name="home_refresh_error">Actualisation impossible</string>
     <string name="home_load_failed">Chargement impossible</string>
     <string name="home_retry">Réessayer</string>
@@ -20,6 +28,5 @@
     <string name="home_server_unreachable_body">Le serveur ne répond pas et rien n\'est encore enregistré sur l\'appareil.</string>
     <string name="home_empty_title">Bibliothèque vide</string>
     <string name="home_empty_body">Aucune musique sur le serveur pour l\'instant.</string>
-    <string name="home_tab">Accueil</string>
     <string name="home_action_refresh">Actualiser</string>
 </resources>

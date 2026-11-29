@@ -59,7 +59,14 @@ private fun NavGraphBuilder.maigoGraph(navController: NavController) {
             }
         }
     )
-    homeScreen()
+    homeScreen(
+        onOpenSettings = {},
+        onOpenFavorites = {},
+        onOpenAlbum = {},
+        onOpenArtist = {},
+        onOpenPlaylist = {},
+        onOpenLibrary = { _, _ -> }
+    )
 }
 
 /** The server is gone: the add-server form, alone on the back stack. */

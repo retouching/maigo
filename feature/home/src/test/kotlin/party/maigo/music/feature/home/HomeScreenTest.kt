@@ -1,27 +1,34 @@
 package party.maigo.music.feature.home
 
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,6 +38,8 @@ import party.maigo.music.core.designsystem.theme.MaigoSizes
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 import party.maigo.music.core.designsystem.theme.coverPlaceholderFor
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.library.Decade
+import party.maigo.music.core.model.library.MenuTarget
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "en-w360dp-h2000dp")
@@ -39,55 +48,191 @@ class HomeScreenTest {
     val composeRule = createComposeRule()
 
     private val actions = mutableListOf<HomeAction>()
+    private var settings = 0
+    private var favorites = 0
+    private val albums = mutableListOf<String>()
+    private val artists = mutableListOf<String>()
+    private val playlists = mutableListOf<String>()
+    private val libraries = mutableListOf<Pair<String?, Decade?>>()
 
     private fun album(id: String, kind: String) = HomeAlbumUi(
         key = "$kind-$id",
         title = "Album $id",
         subtitle = "Artist $id",
         cover = CoverArt("srv", "cv-$id"),
-        placeholder = coverPlaceholderFor("cv-$id")
+        placeholder = coverPlaceholderFor("cv-$id"),
+        menu = MenuTarget.Album(id, "Album $id", "Artist $id", null, CoverArt("srv", "cv-$id"), false, false)
     )
 
-    private fun loaded(frequent: Boolean = true) = HomeUiContent.Loaded(
+    private fun artist(id: String) = HomeArtistUi(
+        key = "artist-$id",
+        name = "Artist $id",
+        cover = null,
+        placeholder = coverPlaceholderFor(id),
+        menu = MenuTarget.Artist(id, "Artist $id", 0, null, favorite = false, pinned = false)
+    )
+
+    private fun decades() = persistentListOf(
+        HomeDecadeUi("decade-2020", 2020, Decade.From2020, coverPlaceholderFor("decade-2020")),
+        HomeDecadeUi("decade-2010", 2010, Decade.Y2010s, coverPlaceholderFor("decade-2010")),
+        HomeDecadeUi("decade-2000", 2000, Decade.Y2000s, coverPlaceholderFor("decade-2000")),
+        HomeDecadeUi("decade-1990", 1990, Decade.Exact(1990), coverPlaceholderFor("decade-1990"))
+    )
+
+    private fun playlistTile() = HomeTileUi.Media(
+        key = "tile-playlist-p1",
+        title = "Mix one",
+        cover = null,
+        placeholder = coverPlaceholderFor("p1"),
+        menu = MenuTarget.Playlist("p1", "Mix one", null, 0, null, pinned = false)
+    )
+
+    private fun albumTile() = HomeTileUi.Media(
+        key = "tile-album-a1",
+        title = "Album tile",
+        cover = CoverArt("srv", "ca1"),
+        placeholder = coverPlaceholderFor("ca1"),
+        menu = MenuTarget.Album("a1", "Album tile", "", null, CoverArt("srv", "ca1"), false, false)
+    )
+
+    private fun loaded(frequent: Boolean = true, random: Boolean = true) = HomeUiContent.Loaded(
         tileRows = persistentListOf(
-            persistentListOf(
-                HomeTileUi.Favorites,
-                HomeTileUi.Media("tile-playlist-p1", "Mix one", null, coverPlaceholderFor("p1"))
-            ),
-            persistentListOf(
-                HomeTileUi.Media("tile-album-a1", "Album tile", CoverArt("srv", "ca1"), coverPlaceholderFor("ca1"))
-            )
+            persistentListOf(HomeTileUi.Favorites, playlistTile()),
+            persistentListOf(albumTile())
         ),
         recent = listOf(album("r1", "recent"), album("r2", "recent")).toImmutableList(),
         frequent = if (frequent) listOf(album("f1", "frequent")).toImmutableList() else persistentListOf(),
-        newest = listOf(album("n1", "newest")).toImmutableList()
+        newest = listOf(album("n1", "newest")).toImmutableList(),
+        random = if (random) listOf(album("x1", "random")).toImmutableList() else persistentListOf(),
+        artists = persistentListOf(artist("ar1"), artist("ar2")),
+        decades = decades(),
+        genreRows = persistentListOf(
+            HomeGenreRowUi("Jazz", persistentListOf(album("j1", "genre-Jazz"))),
+            HomeGenreRowUi("Rock", persistentListOf(album("k1", "genre-Rock")))
+        )
     )
 
+    private fun newAccount() = HomeUiContent.Loaded(
+        tileRows = persistentListOf(
+            persistentListOf(
+                HomeTileUi.Random,
+                HomeTileUi.Genre("category-genre-Jazz", "Jazz", coverPlaceholderFor("genre-Jazz"))
+            ),
+            persistentListOf(HomeTileUi.Genre("category-genre-Rock", "Rock", coverPlaceholderFor("genre-Rock")))
+        ),
+        recent = persistentListOf(),
+        frequent = persistentListOf(),
+        newest = listOf(album("n1", "newest")).toImmutableList(),
+        random = listOf(album("x1", "random")).toImmutableList(),
+        artists = persistentListOf(),
+        decades = persistentListOf(),
+        genreRows = persistentListOf()
+    )
+
+    private lateinit var shown: MutableState<HomeUiState>
+
+    private fun update(state: HomeUiState) {
+        shown.value = state
+        composeRule.waitForIdle()
+    }
+
     private fun show(state: HomeUiState) {
+        shown = mutableStateOf(state)
         composeRule.setContent {
-            MaigoTheme { HomeScreen(state = state, onAction = { actions += it }) }
+            MaigoTheme {
+                HomeScreen(
+                    state = shown.value,
+                    onAction = { actions += it },
+                    onOpenSettings = { settings++ },
+                    onOpenFavorites = { favorites++ },
+                    onOpenAlbum = { albums += it },
+                    onOpenArtist = { artists += it },
+                    onOpenPlaylist = { playlists += it },
+                    onOpenLibrary = { genre, decade -> libraries += genre to decade }
+                )
+            }
         }
     }
 
-    private fun state(
-        content: HomeUiContent,
-        greeting: HomeGreeting = HomeGreeting.Evening,
-        isRefreshing: Boolean = false,
-        showRefreshError: Boolean = false
-    ) = HomeUiState(greeting, "alice", content, isRefreshing, showRefreshError)
+    private fun state(content: HomeUiContent, greeting: HomeGreeting = HomeGreeting.Evening) =
+        HomeUiState(greeting, "alice", content, isRefreshing = false, showRefreshError = false)
 
     @Test
-    fun `loaded home shows the greeting, chips, tiles, rows and the single tab`() {
+    fun `loaded home shows the greeting, chips, tiles and every section, without a bottom bar`() {
         show(state(loaded()))
 
         composeRule.onNodeWithText("Good evening alice").assertIsDisplayed()
         composeRule.onNodeWithText("All").assertIsSelected()
-        listOf("Albums", "Playlists", "Artists").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Albums", "Playlists").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
         listOf("Favorites", "Mix one", "Album tile").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
-        listOf("Recent", "Most played", "New albums").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Recent", "Most played", "New albums", "Random", "By decade", "Jazz", "Rock").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
+        composeRule.onAllNodesWithText("Artists").assertCountEquals(2)
         composeRule.onNodeWithText("Album r1").assertIsDisplayed()
         composeRule.onNodeWithText("Artist n1").assertIsDisplayed()
-        composeRule.onNodeWithText("Home").assertIsDisplayed()
+        composeRule.onNodeWithText("Artist ar1").assertIsDisplayed()
+        composeRule.onNodeWithText("The 2020s").assertIsDisplayed()
+        composeRule.onAllNodesWithText("See all").assertCountEquals(2)
+        composeRule.onNodeWithText("Home").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the sections follow the mockup order`() {
+        show(state(loaded()))
+
+        val titles = listOf("Recent", "Most played", "New albums", "Random", "By decade", "Jazz", "Rock")
+        val tops = titles.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top.value }
+        assertEquals(tops.sorted(), tops)
+        val artists = composeRule.onNodeWithTag(HomeTags.ARTISTS_SECTION).getUnclippedBoundsInRoot().top.value
+        assertTrue(tops[3] < artists && artists < tops[4])
+        val tile = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot().top.value
+        assertTrue(tile < tops[0])
+    }
+
+    @Test
+    fun `an empty section has no title and no row`() {
+        show(state(loaded(frequent = false, random = false)))
+
+        composeRule.onNodeWithText("Most played").assertDoesNotExist()
+        composeRule.onNodeWithText("Random").assertDoesNotExist()
+        composeRule.onNodeWithText("Recent").assertIsDisplayed()
+        composeRule.onNodeWithText("New albums").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the settings gear is 22dp in a 48dp area, described as settings and opens them`() {
+        show(state(loaded()))
+
+        val gear = composeRule.onNodeWithContentDescription("Settings")
+        gear.assertIsDisplayed().performClick()
+        assertEquals(1, settings)
+        val bounds = gear.getUnclippedBoundsInRoot()
+        assertEquals(48f, (bounds.right - bounds.left).value, 0.5f)
+        assertEquals(48f, (bounds.bottom - bounds.top).value, 0.5f)
+        assertEquals(22f, MaigoSizes().topBarIcon.value, 0f)
+    }
+
+    @Test
+    fun `the gear sits at the right end, centered on the title, and the title stops before it`() {
+        show(state(loaded()).copy(username = "A very long account name that cannot fit on one line at all"))
+
+        val gear = composeRule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        val title = composeRule.onNodeWithText("Good evening", substring = true).getUnclippedBoundsInRoot()
+        assertTrue(title.right <= gear.left)
+        assertEquals(((title.top + title.bottom) / 2).value, ((gear.top + gear.bottom) / 2).value, 1f)
+        assertEquals(360f - 5f, gear.right.value, 0.5f)
+    }
+
+    @Test
+    fun `the gear does not move when the notification shows`() {
+        show(state(loaded()))
+        val before = composeRule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
+        val greetingBefore = composeRule.onNodeWithText("Good evening alice").getUnclippedBoundsInRoot()
+        update(state(loaded()).copy(showRefreshError = true))
+
+        assertEquals(before, composeRule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot())
+        assertEquals(greetingBefore, composeRule.onNodeWithText("Good evening alice").getUnclippedBoundsInRoot())
     }
 
     /**
@@ -104,12 +249,14 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `the greeting title is 16dp above the chips`() {
+    fun `the chips sit under the 48dp title row, about 16dp under the title text`() {
         show(state(loaded()))
 
+        val gear = composeRule.onNodeWithContentDescription("Settings").getUnclippedBoundsInRoot()
         val title = composeRule.onNodeWithText("Good evening alice").getUnclippedBoundsInRoot()
         val chip = firstChipBounds()
-        assertEquals(16f, (chip.top - title.bottom).value, 0.5f)
+        assertTrue(chip.top >= gear.bottom)
+        assertEquals(16f, (chip.top - title.bottom).value, 1.5f)
     }
 
     @Test
@@ -173,15 +320,6 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `most played row is hidden when empty`() {
-        show(state(loaded(frequent = false)))
-
-        composeRule.onNodeWithText("Most played").assertDoesNotExist()
-        composeRule.onNodeWithText("Recent").assertIsDisplayed()
-        composeRule.onNodeWithText("New albums").assertIsDisplayed()
-    }
-
-    @Test
     fun `loading shows skeleton blocks and the section titles, no data`() {
         show(state(HomeUiContent.Loading))
 
@@ -190,12 +328,12 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Recent").assertIsDisplayed()
         composeRule.onNodeWithText("Most played").assertIsDisplayed()
         composeRule.onNodeWithText("All").assertIsDisplayed()
-        composeRule.onNodeWithText("Home").assertIsDisplayed()
+        composeRule.onNodeWithText("Home").assertDoesNotExist()
     }
 
     @Test
     fun `refreshing keeps the content in place`() {
-        show(state(loaded(), isRefreshing = true))
+        show(state(loaded()).copy(isRefreshing = true))
 
         composeRule.onNodeWithText("Favorites").assertIsDisplayed()
         composeRule.onNodeWithText("Album r1").assertIsDisplayed()
@@ -227,8 +365,8 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `refresh error line sits under the title with retry and a cross that closes it`() {
-        show(state(loaded(), showRefreshError = true))
+    fun `the refresh error is a notification with retry and a cross that closes it`() {
+        show(state(loaded()).copy(showRefreshError = true))
 
         composeRule.onNodeWithText("Refresh failed").assertIsDisplayed()
         composeRule.onNodeWithText("Retry").performClick()
@@ -238,9 +376,35 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `refresh error line is absent when the flag is off`() {
+    fun `the notification covers the top of the screen and takes no room in the list`() {
+        show(state(loaded()))
+        val chipBefore = firstChipBounds()
+        val tileBefore = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot()
+        update(state(loaded()).copy(showRefreshError = true))
+
+        val notification = composeRule.onNodeWithTag(HomeTags.REFRESH_ERROR).getUnclippedBoundsInRoot()
+        assertEquals(0f, notification.top.value, 0.5f)
+        assertEquals(chipBefore, firstChipBounds())
+        assertEquals(tileBefore, composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun `the notification closes by itself after six seconds`() {
+        composeRule.mainClock.autoAdvance = false
+        show(state(loaded()).copy(showRefreshError = true))
+        composeRule.mainClock.advanceTimeBy(5_500)
+        assertTrue(actions.isEmpty())
+
+        composeRule.mainClock.advanceTimeBy(1_000)
+
+        assertEquals(listOf<HomeAction>(HomeAction.DismissError), actions)
+    }
+
+    @Test
+    fun `refresh error notification is absent when the flag is off`() {
         show(state(loaded()))
 
+        composeRule.onNodeWithTag(HomeTags.REFRESH_ERROR).assertDoesNotExist()
         composeRule.onNodeWithText("Refresh failed").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Close").assertDoesNotExist()
     }
@@ -293,38 +457,240 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `chips and the tab have no click action`() {
-        show(state(loaded()))
+    fun `each chip sends its filter and the selected one follows the state`() {
+        show(state(loaded()).copy(filter = HomeFilter.Playlists))
 
-        listOf("All", "Albums", "Playlists", "Artists", "Home").forEach {
-            composeRule.onNode(hasText(it)).assertHasNoClickAction()
-        }
-        composeRule.onNodeWithText("All").assertIsSelected()
+        composeRule.onNodeWithText("Playlists").assertIsSelected()
+        composeRule.onNodeWithText("All").assertIsNotSelected()
+        composeRule.onNodeWithText("All").performClick()
+        composeRule.onNodeWithText("Albums").performClick()
+        composeRule.onNodeWithText("Playlists").performClick()
+        composeRule.onAllNodesWithText("Artists")[0].performClick()
+
+        assertEquals(
+            listOf(
+                HomeAction.SelectFilter(HomeFilter.All),
+                HomeAction.SelectFilter(HomeFilter.Albums),
+                HomeAction.SelectFilter(HomeFilter.Playlists),
+                HomeAction.SelectFilter(HomeFilter.Artists)
+            ),
+            actions
+        )
     }
 
     @Test
-    fun `tiles and cards have no click action`() {
+    fun `tiles and cards open their page with the right identifier`() {
         show(state(loaded()))
 
-        listOf(
-            "tile-favorites",
-            "tile-playlist-p1",
-            "tile-album-a1",
-            "recent-r1",
-            "frequent-f1",
-            "newest-n1"
-        ).forEach { composeRule.onNodeWithTag(it).assertHasNoClickAction() }
+        composeRule.onNodeWithTag("tile-favorites").performClick()
+        composeRule.onNodeWithTag("tile-playlist-p1").performClick()
+        composeRule.onNodeWithTag("tile-album-a1").performClick()
+        composeRule.onNodeWithTag("recent-r2").performClick()
+        composeRule.onNodeWithTag("frequent-f1").performClick()
+        composeRule.onNodeWithTag("newest-n1").performClick()
+        composeRule.onNodeWithTag("random-x1").performClick()
+        composeRule.onNodeWithTag("genre-Jazz-j1").performClick()
+        composeRule.onNodeWithTag("artist-ar2").performClick()
+
+        assertEquals(1, favorites)
+        assertEquals(listOf("p1"), playlists)
+        assertEquals(listOf("a1", "r2", "f1", "n1", "x1", "j1"), albums)
+        assertEquals(listOf("ar2"), artists)
+        assertTrue(libraries.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "en-w700dp-h2000dp")
+    fun `a decade card opens the library on its decade`() {
+        show(state(loaded()))
+
+        composeRule.onNodeWithTag("decade-2020").performClick()
+        composeRule.onNodeWithTag("decade-1990").performClick()
+
+        assertEquals(listOf<Pair<String?, Decade?>>(null to Decade.From2020, null to Decade.Exact(1990)), libraries)
+    }
+
+    @Test
+    fun `see all opens the library on the genre of its row`() {
+        show(state(loaded()))
+
+        composeRule.onAllNodesWithText("See all")[1].performClick()
+        composeRule.onAllNodesWithText("See all")[0].performClick()
+
+        assertEquals(listOf<Pair<String?, Decade?>>("Rock" to null, "Jazz" to null), libraries)
+    }
+
+    @Test
+    fun `see all has a 48dp touch area`() {
+        show(state(loaded()))
+
+        composeRule.onAllNodesWithText("See all")[0].assertTouchHeightIsEqualTo(48.dp)
+    }
+
+    @Test
+    fun `new account shows the category tiles in the tile grid`() {
+        show(state(newAccount()))
+
+        composeRule.onNodeWithTag("category-random").assertIsDisplayed()
+        composeRule.onNodeWithTag("category-genre-Jazz").assertIsDisplayed()
+        composeRule.onNodeWithTag("category-genre-Rock").assertIsDisplayed()
+        composeRule.onNodeWithText("Favorites").assertDoesNotExist()
+        composeRule.onNodeWithText("Recent").assertDoesNotExist()
+        composeRule.onNodeWithText("New albums").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a genre tile opens the library on that genre`() {
+        show(state(newAccount()))
+
+        composeRule.onNodeWithTag("category-genre-Rock").performClick()
+
+        assertEquals(listOf<Pair<String?, Decade?>>("Rock" to null), libraries)
+    }
+
+    @Test
+    @Config(qualifiers = "en-w360dp-h300dp")
+    fun `the random tile scrolls to the random section and opens nothing`() {
+        show(state(newAccount()))
+        composeRule.onNodeWithTag(HomeTags.RANDOM_SECTION).assertDoesNotExist()
+
+        composeRule.onNodeWithTag("category-random").performClick()
+
+        composeRule.onNodeWithTag(HomeTags.RANDOM_SECTION).assertIsDisplayed()
+        assertTrue(albums.isEmpty() && libraries.isEmpty() && actions.isEmpty())
+    }
+
+    @Test
+    fun `a long press on an album card opens its menu`() {
+        show(state(loaded()))
+
+        composeRule.onNodeWithTag("recent-r1").performTouchInput { longClick() }
+
+        assertEquals(listOf<HomeAction>(HomeAction.OpenMenu(album("r1", "recent").menu)), actions)
+        assertTrue(albums.isEmpty())
+    }
+
+    @Test
+    fun `a long press on an artist card and on a playlist tile opens their menu`() {
+        show(state(loaded()))
+
+        composeRule.onNodeWithTag("artist-ar1").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("tile-playlist-p1").performTouchInput { longClick() }
+        composeRule.onNodeWithTag("tile-album-a1").performTouchInput { longClick() }
+
+        assertEquals(
+            listOf<HomeAction>(
+                HomeAction.OpenMenu(artist("ar1").menu),
+                HomeAction.OpenMenu(playlistTile().menu),
+                HomeAction.OpenMenu(albumTile().menu)
+            ),
+            actions
+        )
+    }
+
+    @Test
+    fun `the long press is exposed as an accessibility action named more actions`() {
+        show(state(loaded()))
+
+        listOf("recent-r1", "artist-ar1", "tile-playlist-p1").forEach { tag ->
+            val config = composeRule.onNodeWithTag(tag).fetchSemanticsNode().config
+            assertEquals("More actions", config[SemanticsActions.OnLongClick].label)
+        }
+    }
+
+    @Test
+    fun `favorites, random, genre and decade have no menu`() {
+        show(state(loaded()))
+
+        listOf("tile-favorites", "decade-2020").forEach { tag ->
+            composeRule.onNodeWithTag(tag).performTouchInput { longClick() }
+        }
+
+        assertTrue(actions.isEmpty())
+    }
+
+    @Test
+    fun `the open menu shows the item and its entries and sends the actions`() {
+        val target = MenuTarget.Album("r1", "Album r1", "Artist r1", null, null, favorite = false, pinned = false)
+        show(state(loaded()).copy(menu = HomeMenuUi(target)))
+
+        composeRule.onNodeWithText("Add to favorites").performClick()
+        composeRule.onNodeWithText("Pin").performClick()
+
+        composeRule.onAllNodesWithText("Album r1")[0].assertExists()
+        assertEquals(listOf<HomeAction>(HomeAction.ToggleFavorite, HomeAction.TogglePin), actions)
+    }
+
+    @Test
+    fun `go to artist opens the artist page and closes the menu once`() {
+        val target = MenuTarget.Album("r1", "Album r1", "Artist r1", "ar9", null, favorite = false, pinned = false)
+        show(state(loaded()).copy(menu = HomeMenuUi(target)))
+
+        composeRule.onNodeWithText("Go to artist").performClick()
+
+        assertEquals(listOf<HomeAction>(HomeAction.CloseMenu), actions)
+        assertEquals(listOf("ar9"), artists)
+    }
+
+    @Test
+    fun `a long press on an album tile opens a menu that offers go to artist`() {
+        val menu = MenuTarget.Album("a1", "Album tile", "", "ar5", null, favorite = false, pinned = false)
+        show(state(loaded()).copy(menu = HomeMenuUi(menu)))
+
+        composeRule.onNodeWithText("Go to artist").performClick()
+
+        assertEquals(listOf("ar5"), artists)
+    }
+
+    @Test
+    fun `an album menu without a known artist has no go to artist`() {
+        show(state(loaded()).copy(menu = HomeMenuUi(album("r1", "recent").menu)))
+
+        composeRule.onNodeWithText("Add to favorites").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to artist").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu of an artist is worded artist and has no go to entry`() {
+        show(state(loaded()).copy(menu = HomeMenuUi(artist("ar1").menu)))
+
+        composeRule.onNodeWithText("Artist").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to album").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu of a playlist is worded playlist and offers pin but no favorite`() {
+        show(state(loaded()).copy(menu = HomeMenuUi(playlistTile().menu)))
+
+        composeRule.onNodeWithText("Playlist").assertIsDisplayed()
+        composeRule.onNodeWithText("Pin").assertIsDisplayed()
+        composeRule.onNodeWithText("Add to favorites").assertDoesNotExist()
+    }
+
+    @Test
+    fun `no menu is shown without a target`() {
+        show(state(loaded()))
+
+        composeRule.onNodeWithText("Add to favorites").assertDoesNotExist()
+        composeRule.onNodeWithText("Pin").assertDoesNotExist()
     }
 
     @Test
     @Config(qualifiers = "fr-w360dp-h2000dp")
     fun `texts exist in French`() {
-        show(state(loaded()))
+        show(state(loaded()).copy(showRefreshError = true))
 
         composeRule.onNodeWithText("Bonsoir alice").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Réglages").assertIsDisplayed()
         composeRule.onNodeWithText("Favoris").assertIsDisplayed()
         composeRule.onNodeWithText("Les plus écoutés").assertIsDisplayed()
         composeRule.onNodeWithText("Nouveaux albums").assertIsDisplayed()
-        composeRule.onNodeWithText("Accueil").assertIsDisplayed()
+        composeRule.onNodeWithText("Au hasard").assertIsDisplayed()
+        composeRule.onNodeWithText("Par décennie").assertIsDisplayed()
+        composeRule.onNodeWithText("Années 2020").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Tout voir").assertCountEquals(2)
+        composeRule.onAllNodesWithText("Artistes").assertCountEquals(2)
+        composeRule.onNodeWithText("Actualisation impossible").assertIsDisplayed()
+        composeRule.onNodeWithText("Accueil").assertDoesNotExist()
     }
 }

@@ -2,6 +2,7 @@ package party.maigo.music.core.designsystem
 
 import android.provider.Settings
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
@@ -25,15 +26,14 @@ import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.assertTouchHeightIsEqualTo
-import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
@@ -48,6 +48,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.GraphicsMode
 import party.maigo.music.core.designsystem.component.MaigoAlbumCard
+import party.maigo.music.core.designsystem.component.MaigoArtistCard
 import party.maigo.music.core.designsystem.component.MaigoBottomBar
 import party.maigo.music.core.designsystem.component.MaigoBottomBarItem
 import party.maigo.music.core.designsystem.component.MaigoConnectivityBanner
@@ -57,7 +58,6 @@ import party.maigo.music.core.designsystem.component.MaigoFavoritesTile
 import party.maigo.music.core.designsystem.component.MaigoFilterChip
 import party.maigo.music.core.designsystem.component.MaigoFilterChipRow
 import party.maigo.music.core.designsystem.component.MaigoGreetingTitle
-import party.maigo.music.core.designsystem.component.MaigoInlineError
 import party.maigo.music.core.designsystem.component.MaigoQuickTile
 import party.maigo.music.core.designsystem.component.MaigoSectionHeader
 import party.maigo.music.core.designsystem.component.MaigoSkeleton
@@ -143,28 +143,6 @@ class MaigoHomeComponentsTest {
         showGreeting("alice", "g")
 
         assertTrue(composeRule.onNodeWithTag("g").fetchSemanticsNode().config.contains(SemanticsProperties.Heading))
-    }
-
-    @Test
-    fun `inline error never cuts a long message`() {
-        composeRule.setContent {
-            MaigoTheme {
-                Box(Modifier.width(240.dp)) {
-                    MaigoInlineError(
-                        text = "Actualisation impossible, le serveur ne répond pas depuis plusieurs minutes déjà",
-                        actionLabel = "Réessayer",
-                        onAction = {},
-                        onDismiss = {}
-                    )
-                }
-            }
-        }
-
-        val results = mutableListOf<TextLayoutResult>()
-        composeRule.onNodeWithText("Actualisation", substring = true, useUnmergedTree = true)
-            .fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        assertTrue(results.first().lineCount > 2)
-        assertFalse(results.first().isLineEllipsized(results.first().lineCount - 1))
     }
 
     @Test
@@ -271,39 +249,74 @@ class MaigoHomeComponentsTest {
     }
 
     @Test
+    fun `a long press calls onLongClick and is announced with its label, a tap still clicks`() {
+        val events = mutableListOf<String>()
+        composeRule.setContent {
+            MaigoTheme {
+                Column {
+                    MaigoAlbumCard(
+                        "Card",
+                        "Artist",
+                        modifier = Modifier.testTag("card"),
+                        onClick = { events += "card-tap" },
+                        onLongClick = { events += "card-long" },
+                        onLongClickLabel = "More"
+                    ) { Box(Modifier.fillMaxSize()) }
+                    MaigoQuickTile(
+                        "Tile",
+                        modifier = Modifier.testTag("tile"),
+                        onClick = { events += "tile-tap" },
+                        onLongClick = { events += "tile-long" },
+                        onLongClickLabel = "More"
+                    ) { Box(Modifier.fillMaxSize()) }
+                    MaigoArtistCard(
+                        "Artist",
+                        cover = { Box(Modifier.fillMaxSize()) },
+                        modifier = Modifier.testTag("artist"),
+                        onClick = { events += "artist-tap" },
+                        onLongClick = { events += "artist-long" },
+                        onLongClickLabel = "More"
+                    )
+                }
+            }
+        }
+
+        listOf("card", "tile", "artist").forEach { tag ->
+            composeRule.onNodeWithTag(tag).performTouchInput { longClick() }
+            composeRule.onNodeWithTag(tag).performClick()
+            assertEquals(
+                "More",
+                composeRule.onNodeWithTag(tag).fetchSemanticsNode().config[SemanticsActions.OnLongClick].label
+            )
+        }
+        assertEquals(
+            listOf("card-long", "card-tap", "tile-long", "tile-tap", "artist-long", "artist-tap"),
+            events
+        )
+    }
+
+    @Test
+    fun `a card without a long press has no long click action`() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoAlbumCard("Card", "Artist", modifier = Modifier.testTag("card"), onClick = {}) {
+                    Box(Modifier.fillMaxSize())
+                }
+            }
+        }
+
+        assertTrue(
+            composeRule.onNodeWithTag("card").fetchSemanticsNode().config.getOrNull(SemanticsActions.OnLongClick) ==
+                null
+        )
+    }
+
+    @Test
     fun `section header is a heading`() {
         composeRule.setContent { MaigoTheme { MaigoSectionHeader("Récents", Modifier.testTag("h")) } }
 
         val node = composeRule.onNodeWithTag("h").fetchSemanticsNode()
         assertTrue(node.config.contains(SemanticsProperties.Heading))
-    }
-
-    @Test
-    fun `inline error offers retry and close with a polite live region`() {
-        var retries = 0
-        var closes = 0
-        composeRule.setContent {
-            MaigoTheme {
-                MaigoInlineError(
-                    text = "Actualisation impossible",
-                    actionLabel = "Réessayer",
-                    onAction = { retries++ },
-                    onDismiss = { closes++ },
-                    modifier = Modifier.testTag("err")
-                )
-            }
-        }
-
-        val message = composeRule.onNodeWithText("Actualisation impossible").fetchSemanticsNode()
-        assertEquals(LiveRegionMode.Polite, message.config.getOrNull(SemanticsProperties.LiveRegion))
-        composeRule.onNodeWithText("Réessayer").performClick()
-        composeRule.onNodeWithContentDescription("Close").performClick()
-        assertEquals(1, retries)
-        assertEquals(1, closes)
-        composeRule.onNodeWithText("Réessayer").assertTouchHeightIsEqualTo(48.dp)
-        composeRule.onNodeWithContentDescription("Close")
-            .assertTouchHeightIsEqualTo(48.dp)
-            .assertTouchWidthIsEqualTo(48.dp)
     }
 
     @Test

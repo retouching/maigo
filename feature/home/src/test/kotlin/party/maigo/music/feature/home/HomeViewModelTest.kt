@@ -25,6 +25,7 @@ import party.maigo.music.core.model.home.AlbumCard
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.HomeContent
 import party.maigo.music.core.model.home.HomeTile
+import party.maigo.music.core.model.library.MenuTarget
 import party.maigo.music.core.testing.FakeClock
 import party.maigo.music.core.testing.TestDispatcherExtension
 import party.maigo.music.core.testing.TestDispatcherProvider
@@ -51,9 +52,17 @@ class HomeViewModelTest {
     private val reachability = ServerReachability()
     private val status = ConnectivityStatus(connectivity, reachability)
     private val clock = FakeClock(at(10, 0), zone)
+    private val itemActions = FakeItemActions()
 
     private fun TestScope.viewModel(opened: Boolean = true): HomeViewModel {
-        val viewModel = HomeViewModel(servers, home, status, clock, TestDispatcherProvider(dispatcher.dispatcher))
+        val viewModel = HomeViewModel(
+            servers,
+            home,
+            itemActions,
+            status,
+            clock,
+            TestDispatcherProvider(dispatcher.dispatcher)
+        )
         if (opened) viewModel.onAction(HomeAction.Opened)
         backgroundScope.launch(dispatcher.dispatcher) { viewModel.uiState.collect {} }
         runCurrent()
@@ -213,6 +222,7 @@ class HomeViewModelTest {
         val failing = HomeViewModel(
             other,
             home,
+            itemActions,
             status,
             clock,
             TestDispatcherProvider(dispatcher.dispatcher)
@@ -245,8 +255,10 @@ class HomeViewModelTest {
         assertEquals("Mix", playlist.title)
         assertEquals(CoverArt("srv", "pc1"), playlist.cover)
         assertEquals(coverPlaceholderFor("pc1"), playlist.placeholder)
+        assertEquals(MenuTarget.Playlist("p1", "Mix", null, 0, CoverArt("srv", "pc1"), pinned = false), playlist.menu)
         val album = loaded.tileRows[1][0] as HomeTileUi.Media
         assertEquals(coverPlaceholderFor("a1"), album.placeholder)
+        assertEquals(MenuTarget.Album("a1", "Album one", "", null, null, favorite = false, pinned = false), album.menu)
 
         assertEquals(listOf("recent-r1", "recent-r2"), loaded.recent.map { it.key })
         assertEquals("Album r1", loaded.recent[0].title)

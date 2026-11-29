@@ -53,6 +53,7 @@ import party.maigo.music.core.network.CatalogKind
 import party.maigo.music.core.network.CatalogPage
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
+import party.maigo.music.core.network.opensubsonic.dto.ArtistRefDto
 import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.GenreRefDto
 import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
@@ -185,6 +186,35 @@ class DefaultHomeRepositoryTest {
         assertTrue(home.isEmptyCache)
         assertTrue(home.tiles.isEmpty())
         assertTrue(home.recent.isEmpty())
+    }
+
+    @Test
+    fun `an album card carries its first album artist, read for all the lists at once`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(
+            listOf(
+                AlbumDto(
+                    id = "r1",
+                    name = "R1",
+                    displayArtist = "Duo",
+                    artists = listOf(ArtistRefDto("ar-b", "B"), ArtistRefDto("ar-a", "A"))
+                ),
+                AlbumDto(id = "r2", name = "R2", displayArtist = "Solo", artistId = "ar-solo"),
+                AlbumDto(id = "r3", name = "R3", displayArtist = "Nobody")
+            )
+        )
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(
+            listOf(AlbumDto(id = "q1", name = "Q1", displayArtist = "Duo", artistId = "ar-q"))
+        )
+        repository.refresh("s", force = false)
+
+        val home = repository.observeHome("s").first()
+
+        assertEquals(listOf("ar-b", "ar-solo", null), home.recent.map { it.artistId })
+        assertEquals(
+            listOf("ar-b", "ar-solo", null),
+            home.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.artistId }
+        )
+        assertEquals(listOf("ar-q"), home.random.map { it.artistId })
     }
 
     @Test
