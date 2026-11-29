@@ -21,8 +21,9 @@ import androidx.room.Index
         )
     ],
     indices = [
-        Index(value = ["server_id", "name_norm"]),
-        Index(value = ["server_id", "starred_at"])
+        Index(value = ["server_id", "starred_at"]),
+        // The library's A-Z, ended by id so the index serves the whole ORDER BY.
+        Index(value = ["server_id", "name_norm", "id"])
     ]
 )
 data class ArtistEntity(

@@ -19,6 +19,7 @@ import party.maigo.music.core.database.TestRows.track
 import party.maigo.music.core.database.dao.AlbumWrite
 import party.maigo.music.core.database.dao.DetailDao
 import party.maigo.music.core.database.dao.HolderDetailDao
+import party.maigo.music.core.database.dao.LibraryRows
 import party.maigo.music.core.database.dao.TrackWrite
 import party.maigo.music.core.database.entity.AlbumArtistEntity
 import party.maigo.music.core.database.entity.AlbumGenreEntity
@@ -176,6 +177,27 @@ class DetailDaoTest {
             listOf(null, "al1", null),
             database.catalogDao().getTracks("a").map { it.albumId }
         )
+    }
+
+    @Test
+    fun `a track dropped from the album keeps its row while a library track list holds it`() = runTest {
+        dao.writeAlbum("a", albumWrite("al1"), listOf(trackWrite("listed"), trackWrite("gone")), fetchedAt = 100)
+        database.libraryDao().writePage(
+            serverId = "a",
+            key = PageKey.library("tracks", "all"),
+            rows = LibraryRows.Tracks(listOf(trackWrite("listed"))),
+            position = 0,
+            nextOffset = 1,
+            endReached = true,
+            fetchedAt = 100
+        )
+        // An album list key holding the same id does not keep a track.
+        database.pageDao().replaceEntries("a", PageKey.library("albums", "newest"), listOf("gone"), 100, 1, true)
+
+        dao.writeAlbum("a", albumWrite("al1"), listOf(trackWrite("other")), fetchedAt = 200)
+
+        assertEquals(listOf("listed", "other"), database.catalogDao().getTracks("a").map { it.id })
+        assertEquals(listOf(null, "al1"), database.catalogDao().getTracks("a").map { it.albumId })
     }
 
     @Test

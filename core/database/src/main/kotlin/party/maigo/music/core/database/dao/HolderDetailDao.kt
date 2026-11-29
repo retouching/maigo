@@ -83,7 +83,7 @@ class HolderDetailDao(private val holder: MaigoDatabaseHolder) : DetailDao() {
 
     override suspend fun upsertAlbums(albums: List<AlbumEntity>) = error(UNUSED)
 
-    override suspend fun upsertArtist(artist: ArtistEntity) = error(UNUSED)
+    override suspend fun upsertArtists(artists: List<ArtistEntity>) = error(UNUSED)
 
     override suspend fun upsertTracks(tracks: List<TrackEntity>) = error(UNUSED)
 

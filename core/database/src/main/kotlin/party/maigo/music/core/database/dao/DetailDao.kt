@@ -2,8 +2,6 @@ package party.maigo.music.core.database.dao
 
 import androidx.room.ColumnInfo
 import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RawQuery
 import androidx.room.Transaction
@@ -75,7 +73,7 @@ class TrackAlbumRow(val id: String, @ColumnInfo(name = "album_id") val albumId: 
  */
 @Suppress("TooManyFunctions") // one Room DAO, with one statement per table and kind of page
 @Dao
-abstract class DetailDao {
+abstract class DetailDao : CatalogRowsWriter() {
     /**
      * Emits now, then once per committed write that touched a table a page reads, whatever the server. The value is
      * meaningless: the collector reads a snapshot per emission, so a page never mixes two states.
@@ -138,12 +136,12 @@ abstract class DetailDao {
         fresh: Boolean = true
     ) {
         val unique = tracks.distinctBy { it.track.id }
-        writeAlbums(serverId, listOf(album))
+        writeAlbumRows(serverId, listOf(album))
         // An empty answer for an album that has songs is a transient server state: keep what is cached.
         if (unique.isNotEmpty() || album.album.songCount == 0) {
             removeDroppedTracks(serverId, album.album.id, unique.map { it.track.id }.toSet())
         }
-        writeTracks(serverId, unique)
+        writeTrackRows(serverId, unique)
         applyPendingStars(serverId)
         upsertFetch(stamp(serverId, PageKey.album(album.album.id), fetchedAt, fresh))
     }
@@ -163,8 +161,8 @@ abstract class DetailDao {
     ) {
         val unique = albums.distinctBy { it.album.id }
         val key = PageKey.artist(artist.id)
-        upsertArtist(artist)
-        writeAlbums(serverId, unique)
+        upsertArtists(listOf(artist))
+        writeAlbumRows(serverId, unique)
         deleteEntriesOf(serverId, key)
         upsertEntries(unique.mapIndexed { index, write -> PageEntryEntity(serverId, key, index, write.album.id) })
         applyPendingStars(serverId)
@@ -186,7 +184,7 @@ abstract class DetailDao {
     ) {
         upsertPlaylist(playlist)
         deletePlaylistEntries(serverId, playlist.id)
-        writeTracks(serverId, tracks.distinctBy { it.track.id })
+        writeTrackRows(serverId, tracks.distinctBy { it.track.id })
         upsertPlaylistEntries(
             tracks.mapIndexed { index, write -> PlaylistTrackEntity(serverId, playlist.id, index, write.track.id) }
         )
@@ -197,20 +195,10 @@ abstract class DetailDao {
     private fun stamp(serverId: String, key: String, fetchedAt: Long, fresh: Boolean) =
         PageFetchEntity(serverId, key, if (fresh) fetchedAt else 0L, nextOffset = 0, endReached = true)
 
-    private suspend fun writeAlbums(serverId: String, albums: List<AlbumWrite>) {
-        upsertAlbums(albums.map { it.album })
-        insertGenres(albums.flatMap { it.genres }.distinctBy { it.id })
-        albums.map { it.album.id }.chunked(CHUNK).forEach { chunk ->
-            deleteAlbumArtistsOf(serverId, chunk)
-            deleteAlbumGenresOf(serverId, chunk)
-        }
-        insertAlbumArtists(albums.flatMap { it.artists }.distinct())
-        insertAlbumGenres(albums.flatMap { it.albumGenres }.distinct())
-    }
-
     /**
-     * Drops the tracks of [albumId] that the server no longer lists. A track a star or a cached playlist still needs
-     * keeps its row, detached from the album (`album_id` null); the others are deleted with their links.
+     * Drops the tracks of [albumId] that the server no longer lists. A track a star, a cached playlist or a library
+     * track list (`page_entries` under [PageKey.LIBRARY_TRACKS_PREFIX]) still needs keeps its row, detached from the
+     * album (`album_id` null); the others are deleted with their links.
      */
     private suspend fun removeDroppedTracks(serverId: String, albumId: String, keep: Set<String>) {
         val dropped = storedTrackIds(serverId, albumId).filterNot { it in keep }
@@ -221,25 +209,6 @@ abstract class DetailDao {
             deleteTrackGenresOf(serverId, chunk)
             deleteTracks(serverId, chunk)
         }
-    }
-
-    private suspend fun writeTracks(serverId: String, tracks: List<TrackWrite>) {
-        val known = tracks.filter { it.track.albumId == null }.map { it.track.id }
-            .chunked(CHUNK).flatMap { knownAlbums(serverId, it) }.associate { it.id to it.albumId }
-        upsertTracks(tracks.map { write -> write.track.let { it.copy(albumId = it.albumId ?: known[it.id]) } })
-        insertGenres(tracks.flatMap { it.genres }.distinctBy { it.id })
-        tracks.map { it.track.id }.chunked(CHUNK).forEach { chunk ->
-            deleteTrackArtistsOf(serverId, chunk)
-            deleteTrackGenresOf(serverId, chunk)
-        }
-        insertTrackArtists(tracks.flatMap { it.artists }.distinct())
-        insertTrackGenres(tracks.flatMap { it.trackGenres }.distinct())
-    }
-
-    private suspend fun applyPendingStars(serverId: String) {
-        applyPendingTrackStars(serverId)
-        applyPendingAlbumStars(serverId)
-        applyPendingArtistStars(serverId)
     }
 
     @Query("SELECT EXISTS(SELECT 1 FROM page_fetches WHERE server_id = :serverId AND page_key = :key)")
@@ -296,15 +265,6 @@ abstract class DetailDao {
     protected abstract suspend fun trackArtistsOfPlaylist(serverId: String, playlistId: String): List<TrackArtistEntity>
 
     @Upsert
-    protected abstract suspend fun upsertAlbums(albums: List<AlbumEntity>)
-
-    @Upsert
-    protected abstract suspend fun upsertArtist(artist: ArtistEntity)
-
-    @Upsert
-    protected abstract suspend fun upsertTracks(tracks: List<TrackEntity>)
-
-    @Upsert
     protected abstract suspend fun upsertPlaylist(playlist: PlaylistEntity)
 
     @Upsert
@@ -316,45 +276,18 @@ abstract class DetailDao {
     @Upsert
     protected abstract suspend fun upsertFetch(fetch: PageFetchEntity)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    protected abstract suspend fun insertGenres(genres: List<GenreEntity>)
-
-    @Insert
-    protected abstract suspend fun insertAlbumArtists(links: List<AlbumArtistEntity>)
-
-    @Insert
-    protected abstract suspend fun insertAlbumGenres(links: List<AlbumGenreEntity>)
-
-    @Insert
-    protected abstract suspend fun insertTrackArtists(links: List<TrackArtistEntity>)
-
-    @Insert
-    protected abstract suspend fun insertTrackGenres(links: List<TrackGenreEntity>)
-
-    @Query("DELETE FROM album_artists WHERE server_id = :serverId AND owner_id IN (:ownerIds)")
-    protected abstract suspend fun deleteAlbumArtistsOf(serverId: String, ownerIds: List<String>)
-
-    @Query("DELETE FROM album_genres WHERE server_id = :serverId AND owner_id IN (:ownerIds)")
-    protected abstract suspend fun deleteAlbumGenresOf(serverId: String, ownerIds: List<String>)
-
-    @Query("DELETE FROM track_artists WHERE server_id = :serverId AND owner_id IN (:ownerIds)")
-    protected abstract suspend fun deleteTrackArtistsOf(serverId: String, ownerIds: List<String>)
-
-    @Query("DELETE FROM track_genres WHERE server_id = :serverId AND owner_id IN (:ownerIds)")
-    protected abstract suspend fun deleteTrackGenresOf(serverId: String, ownerIds: List<String>)
-
     @Query("SELECT id FROM tracks WHERE server_id = :serverId AND album_id = :albumId")
     protected abstract suspend fun storedTrackIds(serverId: String, albumId: String): List<String>
 
-    /** The tracks of [ids] a star or a cached playlist still needs. */
+    /** The tracks of [ids] a star, a cached playlist or a library track list still needs. */
     @Query(
         "SELECT id FROM tracks WHERE server_id = :serverId AND id IN (:ids) AND (starred_at IS NOT NULL OR id IN (" +
-            "SELECT track_id FROM playlist_tracks WHERE server_id = :serverId))"
+            "SELECT track_id FROM playlist_tracks WHERE server_id = :serverId) OR id IN (" +
+            "SELECT item_id FROM page_entries WHERE server_id = :serverId AND " +
+            "substr(page_key, 1, length('" + PageKey.LIBRARY_TRACKS_PREFIX + "')) = '" +
+            PageKey.LIBRARY_TRACKS_PREFIX + "'))"
     )
     protected abstract suspend fun neededTrackIds(serverId: String, ids: List<String>): List<String>
-
-    @Query("SELECT id, album_id FROM tracks WHERE server_id = :serverId AND id IN (:ids) AND album_id IS NOT NULL")
-    protected abstract suspend fun knownAlbums(serverId: String, ids: List<String>): List<TrackAlbumRow>
 
     @Query("UPDATE tracks SET album_id = NULL WHERE server_id = :serverId AND id IN (:ids)")
     protected abstract suspend fun detachTracks(serverId: String, ids: List<String>)
@@ -367,17 +300,4 @@ abstract class DetailDao {
 
     @Query("DELETE FROM playlist_tracks WHERE server_id = :serverId AND playlist_id = :playlistId")
     protected abstract suspend fun deletePlaylistEntries(serverId: String, playlistId: String)
-
-    @Query(PendingStars.TRACKS)
-    protected abstract suspend fun applyPendingTrackStars(serverId: String)
-
-    @Query(PendingStars.ALBUMS)
-    protected abstract suspend fun applyPendingAlbumStars(serverId: String)
-
-    @Query(PendingStars.ARTISTS)
-    protected abstract suspend fun applyPendingArtistStars(serverId: String)
-
-    private companion object {
-        const val CHUNK = 500
-    }
 }

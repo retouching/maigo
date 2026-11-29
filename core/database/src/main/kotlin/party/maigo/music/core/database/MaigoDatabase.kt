@@ -6,6 +6,7 @@ import party.maigo.music.core.database.dao.CatalogDao
 import party.maigo.music.core.database.dao.DetailDao
 import party.maigo.music.core.database.dao.FavoritesDao
 import party.maigo.music.core.database.dao.HomeDao
+import party.maigo.music.core.database.dao.LibraryDao
 import party.maigo.music.core.database.dao.OutboxDao
 import party.maigo.music.core.database.dao.PageDao
 import party.maigo.music.core.database.dao.PinDao
@@ -82,6 +83,8 @@ abstract class MaigoDatabase : RoomDatabase() {
     abstract fun favoritesDao(): FavoritesDao
 
     abstract fun detailDao(): DetailDao
+
+    abstract fun libraryDao(): LibraryDao
 
     companion object {
         const val FILE_NAME = "maigo.db"

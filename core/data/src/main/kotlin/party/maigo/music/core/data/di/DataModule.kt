@@ -13,6 +13,8 @@ import party.maigo.music.core.data.favorites.DefaultFavoritesRepository
 import party.maigo.music.core.data.favorites.FavoritesRepository
 import party.maigo.music.core.data.home.DefaultHomeRepository
 import party.maigo.music.core.data.home.HomeRepository
+import party.maigo.music.core.data.library.DefaultLibraryRepository
+import party.maigo.music.core.data.library.LibraryRepository
 import party.maigo.music.core.data.pins.DefaultPinsRepository
 import party.maigo.music.core.data.pins.PinsRepository
 import party.maigo.music.core.data.reset.AppDataResetter
@@ -56,4 +58,8 @@ abstract class DataModule {
     @Binds
     @Singleton
     abstract fun bindSearchRepository(repository: DefaultSearchRepository): SearchRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindLibraryRepository(repository: DefaultLibraryRepository): LibraryRepository
 }

@@ -10,6 +10,7 @@ import party.maigo.music.core.common.DispatcherProvider
 import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
+import party.maigo.music.core.data.library.LibraryPreferences
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.network.KnownServerOrigins
@@ -18,8 +19,9 @@ import party.maigo.music.core.network.KnownServerOrigins
  * Deletes the database before the secrets: if clearing the secrets fails, the old key simply keys a new,
  * empty database. The reverse order could leave a database file without its key, a lost key again. The
  * database is deleted once more after the secrets, in case a query recreated it in between. The work is
- * not cancellable, so a reset never stops halfway. The cover caches and the cached credentials are cleared last,
- * once the database and the secrets are gone, so no cover of the old server outlives the reset.
+ * not cancellable, so a reset never stops halfway. The cached credentials are dropped first, and again once the
+ * database and the secrets are gone; the cover caches follow, so no cover of the old server outlives the reset. The
+ * library preferences go last: a failure there leaves no cover behind.
  */
 class DefaultAppDataResetter
 @Suppress("LongParameterList")
@@ -32,7 +34,8 @@ constructor(
     private val origins: KnownServerOrigins,
     private val coverCache: CoverCacheCleaner,
     private val coverUrls: CoverArtUrls,
-    private val reachability: ServerReachability
+    private val reachability: ServerReachability,
+    private val libraryPreferences: LibraryPreferences
 ) : AppDataResetter {
     override suspend fun reset(): AppResult<Unit> = withContext(dispatchers.io + NonCancellable) {
         try {
@@ -46,9 +49,10 @@ constructor(
                 // A query made meanwhile recreated a database keyed by the deleted key: remove it too.
                 if (holder.closeAndDeleteFiles()) {
                     // Again: a cover requested since the first clear may have read the credentials before the
-                    // secrets were removed.
+                    // secrets were removed. The covers go before the preferences, which may fail.
                     coverUrls.clear()
                     coverCache.clear()
+                    libraryPreferences.clear()
                     AppResult.Success(Unit)
                 } else {
                     logger.error(TAG, "Cannot delete the database files")

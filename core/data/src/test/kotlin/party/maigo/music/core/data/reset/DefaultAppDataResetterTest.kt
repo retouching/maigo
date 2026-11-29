@@ -24,13 +24,16 @@ import party.maigo.music.core.common.SecretStore
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
+import party.maigo.music.core.data.fakes.FakeLibraryPreferences
 import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.library.LibrarySettings
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.MaigoDatabaseHolder
 import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.library.LibraryViewMode
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.testing.FakeSecretStore
 import party.maigo.music.core.testing.RecordingLogger
@@ -65,6 +68,7 @@ class DefaultAppDataResetterTest {
     private val servers = FakeCredentialsServerRepository()
     private val coverUrls = CoverArtUrls(servers, FakeMusicProvider())
     private val reachability = ServerReachability()
+    private val preferences = FakeLibraryPreferences()
 
     private fun resetter(store: SecretStore = secrets, covers: CoverCacheCleaner = coverCache) = DefaultAppDataResetter(
         holder,
@@ -74,7 +78,8 @@ class DefaultAppDataResetterTest {
         origins,
         covers,
         coverUrls,
-        reachability
+        reachability,
+        preferences
     )
 
     private class RecordingCoverCacheCleaner : CoverCacheCleaner {
@@ -97,6 +102,34 @@ class DefaultAppDataResetterTest {
         assertFalse(file.exists())
         assertTrue(secrets.keys.isEmpty())
         assertNull(holder.database.serverDao().observeFirst().first())
+    }
+
+    @Test
+    fun `reset erases the library preferences`() = runTest {
+        preferences.setAlbumViewMode(LibraryViewMode.List)
+
+        assertEquals(AppResult.Success(Unit), resetter().reset())
+
+        assertEquals(LibrarySettings(), preferences.state.value)
+        assertEquals(1, preferences.clears)
+    }
+
+    @Test
+    fun `preferences that cannot be erased fail the reset with StorageError`() = runTest {
+        preferences.clearFailure = IOException("disk gone at /data/secret-path")
+
+        assertEquals(AppResult.Failure(DomainError.StorageError), resetter().reset())
+
+        assertTrue(logger.entries.all { it.throwable == null && !it.message.contains("secret-path") })
+    }
+
+    @Test
+    fun `preferences that cannot be erased still leave the cover caches cleared`() = runTest {
+        preferences.clearFailure = IOException("disk gone")
+
+        resetter().reset()
+
+        assertEquals(1, coverCache.clears)
     }
 
     @Test

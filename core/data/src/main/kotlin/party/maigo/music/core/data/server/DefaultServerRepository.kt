@@ -25,6 +25,7 @@ import party.maigo.music.core.common.flatMap
 import party.maigo.music.core.data.connectivity.ConnectivityMonitor
 import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
+import party.maigo.music.core.data.library.LibraryPreferences
 import party.maigo.music.core.data.reset.CoverCacheCleaner
 import party.maigo.music.core.database.dao.ServerDao
 import party.maigo.music.core.database.toStorageError
@@ -52,7 +53,8 @@ constructor(
     // Providers: the image loader reads the covers through this repository (CoverArtUrls), so direct
     // dependencies would be a cycle.
     private val coverUrls: Provider<CoverArtUrls>,
-    private val coverCache: Provider<CoverCacheCleaner>
+    private val coverCache: Provider<CoverCacheCleaner>,
+    private val libraryPreferences: LibraryPreferences
 ) : ServerRepository {
     override fun observeCurrentServer(): Flow<ServerState> = dao.observeFirst()
         .map { entity -> if (entity == null) ServerState.None else ServerState.Present(entity.toDomain()) }
@@ -223,6 +225,7 @@ constructor(
             coverUrls.get().clear()
             coverCache.get().clear()
         },
+        clearPreferences = { libraryPreferences.clear() },
         dispatchers,
         logger
     )

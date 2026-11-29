@@ -56,12 +56,19 @@ class FakeMusicProvider(
     override suspend fun openSubsonicExtensions(credentials: ServerCredentials): AppResult<List<Extension>> =
         unsupported
 
+    /** Answers the empty `search3` pages by kind, offset and size; unset answers "unsupported". */
+    @Volatile
+    var searchPageAnswer: ((CatalogKind, Int, Int) -> AppResult<CatalogPage>)? = null
+
     override suspend fun searchPage(
         credentials: ServerCredentials,
         kind: CatalogKind,
         offset: Int,
         size: Int
-    ): AppResult<CatalogPage> = unsupported
+    ): AppResult<CatalogPage> {
+        callLog += listOf("searchPage", kind, offset, size)
+        return searchPageAnswer?.invoke(kind, offset, size) ?: unsupported
+    }
 
     /** Programmable album lists by type; a type without an entry answers "unsupported". */
     val albumLists = mutableMapOf<AlbumListQuery, AppResult<List<AlbumDto>>>()
@@ -75,6 +82,10 @@ class FakeMusicProvider(
 
     val albumListRequests: MutableList<Triple<AlbumListQuery, Int, Int>> = CopyOnWriteArrayList()
 
+    /** When set, answers every album list by query, size and offset, before [albumLists]. */
+    @Volatile
+    var albumListAnswer: ((AlbumListQuery, Int, Int) -> AppResult<List<AlbumDto>>?)? = null
+
     override suspend fun albumList(
         credentials: ServerCredentials,
         query: AlbumListQuery,
@@ -85,7 +96,7 @@ class FakeMusicProvider(
         albumListGate?.let { gate ->
             if (albumListIgnoresCancellation) withContext(NonCancellable) { gate.await() } else gate.await()
         }
-        return albumLists[query] ?: unsupported
+        return albumListAnswer?.invoke(query, size, offset) ?: albumLists[query] ?: unsupported
     }
 
     override fun coverArtUrl(credentials: ServerCredentials, coverArtId: String, sizePx: Int): String? =
@@ -174,6 +185,10 @@ class FakeMusicProvider(
     val artistsResult = Programmed<List<ArtistDto>>(unsupported)
     val genresResult = Programmed<List<GenreDto>>(unsupported)
     val songsByGenreResult = Programmed<List<SongDto>>(unsupported)
+
+    /** When set, answers `getSongsByGenre` by genre, count and offset instead of [songsByGenreResult]. */
+    @Volatile
+    var songsByGenreAnswer: ((String, Int, Int) -> AppResult<List<SongDto>>)? = null
     val searchResult = Programmed<SearchResult3Dto>(unsupported)
     val starResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
     val unstarResult = Programmed(AppResult.Success(Unit) as AppResult<Unit>)
@@ -204,7 +219,8 @@ class FakeMusicProvider(
         offset: Int
     ): AppResult<List<SongDto>> {
         callLog += listOf("songsByGenre", genre, count, offset)
-        return songsByGenreResult.answer()
+        val answer = songsByGenreResult.answer()
+        return songsByGenreAnswer?.invoke(genre, count, offset) ?: answer
     }
 
     override suspend fun search(

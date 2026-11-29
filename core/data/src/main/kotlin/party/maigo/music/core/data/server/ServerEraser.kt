@@ -15,21 +15,25 @@ import party.maigo.music.core.network.KnownServerOrigins
 
 /**
  * Forgets one server and everything kept for it (see [ServerRepository.signOut]). [clearCovers] forgets the cover
- * credentials in memory and empties the cover cache; it is blocking, so it runs on the io dispatcher. The work is
- * not cancellable, so a sign-out never stops halfway, and nothing but the exception type is logged.
+ * credentials in memory and empties the cover cache; it is blocking, so it runs on the io dispatcher.
+ * [clearPreferences] erases the library display choices. The work is not cancellable, so a sign-out never stops
+ * halfway, and nothing but the exception type is logged.
  *
  * Order: the row first (the cache of the server goes by cascade), then the known origin, the credentials, the cover
- * credentials and the cover cache. A server is shown as valid while its row exists, so deleting the credentials
- * first could leave a shown server that can no longer sign requests. A failure on the row stops there and changes
- * nothing. Once the row is gone the result is a success, since the server no longer exists: every later step still
- * runs, and what fails is logged. Credentials that could not be deleted are noted under `signout/pending-purge` and
- * removed by [purgeLeftovers] at the next start.
+ * credentials, the cover cache and the library preferences. A server is shown as valid while its row exists, so
+ * deleting the credentials first could leave a shown server that can no longer sign requests. A failure on the row
+ * stops there and changes nothing. Once the row is gone the result is a success, since the server no longer exists:
+ * every later step still runs, and what fails is logged. Credentials that could not be deleted are noted under
+ * `signout/pending-purge` and removed by [purgeLeftovers] at the next start.
  */
-internal class ServerEraser(
+internal class ServerEraser
+@Suppress("LongParameterList") // the stores to erase, each its own step, and the shared helpers
+constructor(
     private val dao: ServerDao,
     private val secretStore: SecretStore,
     private val origins: KnownServerOrigins,
     private val clearCovers: () -> Unit,
+    private val clearPreferences: suspend () -> Unit,
     private val dispatchers: DispatcherProvider,
     private val logger: AppLogger
 ) {
@@ -53,6 +57,7 @@ internal class ServerEraser(
                 attempt("Cannot note the credentials to purge") { pendingLock.withLock { addPending(serverId) } }
             }
             attempt("Cannot clear the covers") { clearCovers() }
+            attempt("Cannot clear the library preferences") { clearPreferences() }
             AppResult.Success(Unit)
         }
     }

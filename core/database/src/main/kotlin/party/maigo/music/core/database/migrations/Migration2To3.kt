@@ -67,14 +67,30 @@ private val STATEMENTS = listOf(
         )
     """.trimIndent(),
     "CREATE INDEX IF NOT EXISTS index_page_entries_server_id_page_key_item_id " +
-        "ON page_entries (server_id, page_key, item_id)"
+        "ON page_entries (server_id, page_key, item_id)",
+    // The library sorts, each ended by id so the index serves the whole ORDER BY. Their schema 2 prefixes go: the
+    // longer index serves the same reads.
+    "DROP INDEX IF EXISTS index_artists_server_id_name_norm",
+    "DROP INDEX IF EXISTS index_albums_server_id_name_norm",
+    "DROP INDEX IF EXISTS index_albums_server_id_created_at",
+    "DROP INDEX IF EXISTS index_tracks_server_id_title_norm",
+    "DROP INDEX IF EXISTS index_tracks_server_id_created_at",
+    "CREATE INDEX IF NOT EXISTS index_artists_server_id_name_norm_id ON artists (server_id, name_norm, id)",
+    "CREATE INDEX IF NOT EXISTS index_albums_server_id_name_norm_id ON albums (server_id, name_norm, id)",
+    "CREATE INDEX IF NOT EXISTS index_albums_server_id_created_at_id ON albums (server_id, created_at, id)",
+    "CREATE INDEX IF NOT EXISTS index_albums_server_id_year_name_norm_id " +
+        "ON albums (server_id ASC, year DESC, name_norm ASC, id ASC)",
+    "CREATE INDEX IF NOT EXISTS index_tracks_server_id_title_norm_id ON tracks (server_id, title_norm, id)",
+    "CREATE INDEX IF NOT EXISTS index_tracks_server_id_created_at_id ON tracks (server_id, created_at, id)",
+    "CREATE INDEX IF NOT EXISTS index_tracks_server_id_year_title_norm_id " +
+        "ON tracks (server_id ASC, year DESC, title_norm ASC, id ASC)"
 )
 
 /**
  * Adds the local pins, the favorites outbox, the recent searches, the page caches (`page_fetches`, `page_entries`)
- * and the genre counts. The statements match the exported `3.json` schema. Only `CREATE TABLE` and
- * `ALTER TABLE ... ADD COLUMN`: `tracks`, `albums` and `artists` are never recreated, so their search index triggers
- * and rowids stay as they are.
+ * the genre counts and the library sort indexes (dropping the schema 2 indexes they extend). The statements match the
+ * exported `3.json` schema. Only `CREATE TABLE`, `CREATE INDEX`, `DROP INDEX` and `ALTER TABLE ... ADD COLUMN`:
+ * `tracks`, `albums` and `artists` are never recreated, so their search index triggers and rowids stay as they are.
  */
 val MIGRATION_2_3: Migration = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {

@@ -18,6 +18,7 @@ import party.maigo.music.core.database.dao.HolderCatalogDao
 import party.maigo.music.core.database.dao.HolderDetailDao
 import party.maigo.music.core.database.dao.HolderFavoritesDao
 import party.maigo.music.core.database.dao.HolderHomeDao
+import party.maigo.music.core.database.dao.HolderLibraryDao
 import party.maigo.music.core.database.dao.HolderOutboxDao
 import party.maigo.music.core.database.dao.HolderPageDao
 import party.maigo.music.core.database.dao.HolderPinDao
@@ -27,6 +28,7 @@ import party.maigo.music.core.database.dao.HolderSearchDao
 import party.maigo.music.core.database.dao.HolderSearchRowsDao
 import party.maigo.music.core.database.dao.HolderServerDao
 import party.maigo.music.core.database.dao.HomeDao
+import party.maigo.music.core.database.dao.LibraryDao
 import party.maigo.music.core.database.dao.OutboxDao
 import party.maigo.music.core.database.dao.PageDao
 import party.maigo.music.core.database.dao.PinDao
@@ -99,4 +101,8 @@ object TestDatabaseModule {
     @Provides
     @Singleton
     fun provideDetailDao(holder: MaigoDatabaseHolder): DetailDao = HolderDetailDao(holder)
+
+    @Provides
+    @Singleton
+    fun provideLibraryDao(holder: MaigoDatabaseHolder): LibraryDao = HolderLibraryDao(holder)
 }

@@ -4,6 +4,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -129,8 +130,23 @@ class Migration2To3Test {
             "index_pins_server_id_pinned_at",
             "index_outbox_server_id_created_at",
             "index_recent_searches_server_id_searched_at",
-            "index_page_entries_server_id_page_key_item_id"
+            "index_page_entries_server_id_page_key_item_id",
+            "index_artists_server_id_name_norm_id",
+            "index_albums_server_id_name_norm_id",
+            "index_albums_server_id_created_at_id",
+            "index_albums_server_id_year_name_norm_id",
+            "index_tracks_server_id_title_norm_id",
+            "index_tracks_server_id_created_at_id",
+            "index_tracks_server_id_year_title_norm_id"
         ).forEach { assertTrue("missing $it", it in indexes) }
+        // Prefixes of the sort indexes: dropped, so an upsert does not update both.
+        listOf(
+            "index_artists_server_id_name_norm",
+            "index_albums_server_id_name_norm",
+            "index_albums_server_id_created_at",
+            "index_tracks_server_id_title_norm",
+            "index_tracks_server_id_created_at"
+        ).forEach { assertFalse("still there: $it", it in indexes) }
         db.close()
     }
 

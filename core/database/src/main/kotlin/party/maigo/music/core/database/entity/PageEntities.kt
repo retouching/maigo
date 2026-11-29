@@ -13,6 +13,16 @@ object PageKey {
     const val FAVORITES = "favorites"
     const val HOME_ARTISTS = "home:artists"
     const val LIBRARY_PREFIX = "library:"
+    const val GENRES = "genres"
+
+    /** Every artist of the library (`getArtists`), loaded in one call. */
+    const val LIBRARY_ARTISTS = "${LIBRARY_PREFIX}artists"
+
+    /** Every playlist of the account (`getPlaylists`), loaded in one call. */
+    const val LIBRARY_PLAYLISTS = "${LIBRARY_PREFIX}playlists"
+
+    /** The prefix of the library track lists: a track listed under it keeps its row when its album drops it. */
+    const val LIBRARY_TRACKS_PREFIX = "${LIBRARY_PREFIX}tracks:"
 
     fun album(id: String) = "album:$id"
 

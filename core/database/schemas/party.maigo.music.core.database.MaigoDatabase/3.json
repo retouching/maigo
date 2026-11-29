@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "1419424b8578dc6102d61ed9ae261eb7",
+    "identityHash": "4036b6dc20ca77e81a734cc7732b225a",
     "entities": [
       {
         "tableName": "servers",
@@ -138,16 +138,6 @@
         },
         "indices": [
           {
-            "name": "index_artists_server_id_name_norm",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "name_norm"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_artists_server_id_name_norm` ON `${TABLE_NAME}` (`server_id`, `name_norm`)"
-          },
-          {
             "name": "index_artists_server_id_starred_at",
             "unique": false,
             "columnNames": [
@@ -156,6 +146,17 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_artists_server_id_starred_at` ON `${TABLE_NAME}` (`server_id`, `starred_at`)"
+          },
+          {
+            "name": "index_artists_server_id_name_norm_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "name_norm",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_artists_server_id_name_norm_id` ON `${TABLE_NAME}` (`server_id`, `name_norm`, `id`)"
           }
         ],
         "foreignKeys": [
@@ -292,16 +293,6 @@
         },
         "indices": [
           {
-            "name": "index_albums_server_id_name_norm",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "name_norm"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_name_norm` ON `${TABLE_NAME}` (`server_id`, `name_norm`)"
-          },
-          {
             "name": "index_albums_server_id_starred_at",
             "unique": false,
             "columnNames": [
@@ -310,16 +301,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_starred_at` ON `${TABLE_NAME}` (`server_id`, `starred_at`)"
-          },
-          {
-            "name": "index_albums_server_id_created_at",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "created_at"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_created_at` ON `${TABLE_NAME}` (`server_id`, `created_at`)"
           },
           {
             "name": "index_albums_server_id_played_at",
@@ -340,6 +321,45 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_play_count` ON `${TABLE_NAME}` (`server_id`, `play_count`)"
+          },
+          {
+            "name": "index_albums_server_id_name_norm_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "name_norm",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_name_norm_id` ON `${TABLE_NAME}` (`server_id`, `name_norm`, `id`)"
+          },
+          {
+            "name": "index_albums_server_id_created_at_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "created_at",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_created_at_id` ON `${TABLE_NAME}` (`server_id`, `created_at`, `id`)"
+          },
+          {
+            "name": "index_albums_server_id_year_name_norm_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "year",
+              "name_norm",
+              "id"
+            ],
+            "orders": [
+              "ASC",
+              "DESC",
+              "ASC",
+              "ASC"
+            ],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_albums_server_id_year_name_norm_id` ON `${TABLE_NAME}` (`server_id` ASC, `year` DESC, `name_norm` ASC, `id` ASC)"
           }
         ],
         "foreignKeys": [
@@ -529,16 +549,6 @@
             "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_album_id` ON `${TABLE_NAME}` (`server_id`, `album_id`)"
           },
           {
-            "name": "index_tracks_server_id_title_norm",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "title_norm"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_title_norm` ON `${TABLE_NAME}` (`server_id`, `title_norm`)"
-          },
-          {
             "name": "index_tracks_server_id_starred_at",
             "unique": false,
             "columnNames": [
@@ -547,16 +557,6 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_starred_at` ON `${TABLE_NAME}` (`server_id`, `starred_at`)"
-          },
-          {
-            "name": "index_tracks_server_id_created_at",
-            "unique": false,
-            "columnNames": [
-              "server_id",
-              "created_at"
-            ],
-            "orders": [],
-            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_created_at` ON `${TABLE_NAME}` (`server_id`, `created_at`)"
           },
           {
             "name": "index_tracks_server_id_played_at",
@@ -577,6 +577,45 @@
             ],
             "orders": [],
             "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_play_count` ON `${TABLE_NAME}` (`server_id`, `play_count`)"
+          },
+          {
+            "name": "index_tracks_server_id_title_norm_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "title_norm",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_title_norm_id` ON `${TABLE_NAME}` (`server_id`, `title_norm`, `id`)"
+          },
+          {
+            "name": "index_tracks_server_id_created_at_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "created_at",
+              "id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_created_at_id` ON `${TABLE_NAME}` (`server_id`, `created_at`, `id`)"
+          },
+          {
+            "name": "index_tracks_server_id_year_title_norm_id",
+            "unique": false,
+            "columnNames": [
+              "server_id",
+              "year",
+              "title_norm",
+              "id"
+            ],
+            "orders": [
+              "ASC",
+              "DESC",
+              "ASC",
+              "ASC"
+            ],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_server_id_year_title_norm_id` ON `${TABLE_NAME}` (`server_id` ASC, `year` DESC, `title_norm` ASC, `id` ASC)"
           }
         ],
         "foreignKeys": [
@@ -1503,7 +1542,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1419424b8578dc6102d61ed9ae261eb7')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4036b6dc20ca77e81a734cc7732b225a')"
     ]
   }
 }

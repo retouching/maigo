@@ -22,11 +22,16 @@ import androidx.room.Index
     ],
     indices = [
         Index(value = ["server_id", "album_id"]),
-        Index(value = ["server_id", "title_norm"]),
         Index(value = ["server_id", "starred_at"]),
-        Index(value = ["server_id", "created_at"]),
         Index(value = ["server_id", "played_at"]),
-        Index(value = ["server_id", "play_count"])
+        Index(value = ["server_id", "play_count"]),
+        // The library sorts (A-Z, latest added, newest year), each ended by id so the index serves the whole ORDER BY.
+        Index(value = ["server_id", "title_norm", "id"]),
+        Index(value = ["server_id", "created_at", "id"]),
+        Index(
+            value = ["server_id", "year", "title_norm", "id"],
+            orders = [Index.Order.ASC, Index.Order.DESC, Index.Order.ASC, Index.Order.ASC]
+        )
     ]
 )
 data class TrackEntity(

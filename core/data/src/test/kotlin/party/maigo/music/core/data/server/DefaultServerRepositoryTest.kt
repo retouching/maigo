@@ -40,7 +40,9 @@ import party.maigo.music.core.data.connectivity.ServerReachability
 import party.maigo.music.core.data.cover.CoverArtUrls
 import party.maigo.music.core.data.fakes.FakeConnectivityMonitor
 import party.maigo.music.core.data.fakes.FakeCredentialsServerRepository
+import party.maigo.music.core.data.fakes.FakeLibraryPreferences
 import party.maigo.music.core.data.fakes.FakeMusicProvider
+import party.maigo.music.core.data.library.LibrarySettings
 import party.maigo.music.core.data.reset.CoverCacheCleaner
 import party.maigo.music.core.database.DatabaseKeyLostException
 import party.maigo.music.core.database.MaigoDatabase
@@ -52,6 +54,9 @@ import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.ServerType
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.library.LibrarySort
+import party.maigo.music.core.model.library.LibraryTab
+import party.maigo.music.core.model.library.LibraryViewMode
 import party.maigo.music.core.network.KnownServerOrigins
 import party.maigo.music.core.network.MusicProvider
 import party.maigo.music.core.network.PingResult
@@ -76,6 +81,7 @@ class DefaultServerRepositoryTest {
     private val coverUrls = CoverArtUrls(coverServers, provider)
     private val coverUrlsProvider = Provider { coverUrls }
     private val coverCacheProvider = Provider<CoverCacheCleaner> { coverCache }
+    private val preferences = FakeLibraryPreferences()
     private lateinit var database: MaigoDatabase
 
     private companion object {
@@ -98,7 +104,8 @@ class DefaultServerRepositoryTest {
 
     private fun repository(dao: ServerDao = database.serverDao()) = DefaultServerRepository(
         dao, secrets, provider, connectivity, reachability, clock, dispatchers, logger, origins, coverUrlsProvider,
-        coverCacheProvider
+        coverCacheProvider,
+        preferences
     )
 
     private suspend fun validated(repo: DefaultServerRepository, raw: String = url): ValidatedServer =
@@ -210,7 +217,8 @@ class DefaultServerRepositoryTest {
                 logger,
                 origins,
                 coverUrlsProvider,
-                coverCacheProvider
+                coverCacheProvider,
+                preferences
             )
             repo.validate(url, user, pass)
             assertEquals(listOf("io-test"), threads)
@@ -366,7 +374,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            coverCacheProvider
+            coverCacheProvider,
+            preferences
         )
         assertEquals(AppResult.Failure(DomainError.StorageError), repo.credentials("x"))
     }
@@ -425,7 +434,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            coverCacheProvider
+            coverCacheProvider,
+            preferences
         )
         val checked = validated(repo)
         val job = scope.launch { repo.addServer(checked, "Home") }
@@ -476,7 +486,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            coverCacheProvider
+            coverCacheProvider,
+            preferences
         )
         val result = repo.addServer(validated(repo), "Home")
         assertEquals(AppResult.Failure(DomainError.StorageError), result)
@@ -506,7 +517,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            coverCacheProvider
+            coverCacheProvider,
+            preferences
         )
         repo.validate(url, user, pass)
         assertFalse(known(url))
@@ -583,7 +595,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            coverCacheProvider
+            coverCacheProvider,
+            preferences
         )
         val job = launch { slow.observeCurrentServer().first { it is ServerState.Present } }
         entered.await()
@@ -670,7 +683,8 @@ class DefaultServerRepositoryTest {
             logger,
             origins,
             coverUrlsProvider,
-            Provider { RecordingCoverCacheCleaner(events) }
+            Provider { RecordingCoverCacheCleaner(events) },
+            preferences
         )
         val server = added(repo)
         events.clear()
@@ -687,7 +701,8 @@ class DefaultServerRepositoryTest {
         }
         val repo = DefaultServerRepository(
             dao, secrets, provider, connectivity, reachability, clock, dispatchers, logger, origins,
-            coverUrlsProvider, coverCacheProvider
+            coverUrlsProvider, coverCacheProvider,
+            preferences
         )
         val server = added(repo)
 
@@ -697,6 +712,33 @@ class DefaultServerRepositoryTest {
         assertEquals(setOf("server/${server.id}/credentials"), secrets.keys)
         assertTrue(known(url))
         assertEquals(0, coverCache.clears)
+        assertEquals(0, preferences.clears)
+        assertNoSecretInLogs()
+    }
+
+    @Test
+    fun `signOut erases the library preferences`() = runTest {
+        val repo = repository()
+        val server = added(repo)
+        preferences.setAlbumViewMode(LibraryViewMode.List)
+        preferences.setSort(LibraryTab.Albums, LibrarySort.Year)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        assertEquals(LibrarySettings(), preferences.state.value)
+    }
+
+    @Test
+    fun `signOut survives preferences that cannot be erased`() = runTest {
+        preferences.clearFailure = IOException("disk at /data/secret-host")
+        val repo = repository()
+        val server = added(repo)
+
+        assertEquals(AppResult.Success(Unit), repo.signOut(server.id))
+
+        assertTrue(serverRows().isEmpty())
+        assertTrue(secrets.keys.isEmpty())
+        assertEquals(1, coverCache.clears)
         assertNoSecretInLogs()
     }
 
@@ -711,7 +753,8 @@ class DefaultServerRepositoryTest {
         logger,
         origins,
         coverUrlsProvider,
-        Provider { covers }
+        Provider { covers },
+        preferences
     )
 
     @Test
@@ -766,7 +809,8 @@ class DefaultServerRepositoryTest {
         }
         val repo = DefaultServerRepository(
             database.serverDao(), racing, provider, connectivity, reachability, clock,
-            TestDispatcherProvider(Dispatchers.Default), logger, origins, coverUrlsProvider, coverCacheProvider
+            TestDispatcherProvider(Dispatchers.Default), logger, origins, coverUrlsProvider, coverCacheProvider,
+            preferences
         )
         val first = added(repo)
         val second = added(repo)

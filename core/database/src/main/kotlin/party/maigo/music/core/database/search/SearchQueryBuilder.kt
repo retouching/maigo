@@ -136,7 +136,7 @@ object SearchQueryBuilder {
             "WHERE $fts MATCH ? AND t.server_id = ?"
     }
 
-    /** Name prefix of 1 or 2 characters: an index range on `(server_id, name_norm)`. */
+    /** Name prefix of 1 or 2 characters: an index range on the `(server_id, name_norm, id)` sort indexes. */
     private fun prefixSelect(source: Source, serverId: String, query: String, args: MutableList<Any>): String {
         val name = source.nameColumn
         args += query

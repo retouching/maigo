@@ -270,9 +270,9 @@ class SearchOnDeviceTest {
             .query("EXPLAIN QUERY PLAN " + built.sql, built.args.toTypedArray())
             .use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(3)) } }
             .joinToString("\n")
-        assertTrue(plan, plan.contains("index_tracks_server_id_title_norm"))
-        assertTrue(plan, plan.contains("index_albums_server_id_name_norm"))
-        assertTrue(plan, plan.contains("index_artists_server_id_name_norm"))
+        assertTrue(plan, plan.contains("index_tracks_server_id_title_norm_id"))
+        assertTrue(plan, plan.contains("index_albums_server_id_name_norm_id"))
+        assertTrue(plan, plan.contains("index_artists_server_id_name_norm_id"))
     }
 
     @Test
