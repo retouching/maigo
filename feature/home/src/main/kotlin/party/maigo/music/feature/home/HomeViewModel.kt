@@ -81,7 +81,7 @@ class HomeViewModel @Inject constructor(
     private val username = MutableStateFlow("")
     private val runner = PageRefreshRunner(connectivity) { id, force -> home.refresh(id, force) }
     private val filter = MutableStateFlow(HomeFilter.All)
-    private val menuTarget = MutableStateFlow<MenuTarget?>(null)
+    private val openMenu = MutableStateFlow<HomeAction.OpenMenu?>(null)
 
     /** Emits now, then again at each 5:00, 12:00 and 18:00 of the clock zone, waiting for the computed delay. */
     private val greeting: Flow<HomeGreeting> = flow {
@@ -109,12 +109,12 @@ class HomeViewModel @Inject constructor(
     }.flowOn(dispatchers.default)
 
     /** The open menu, followed through [ItemActions] so its star and pin entries change in place. */
-    private val menu: Flow<HomeMenuUi?> = combine(serverId, menuTarget) { id, target -> id to target }
-        .flatMapLatest { (id, target) ->
-            if (id == null || target == null) {
+    private val menu: Flow<HomeMenuUi?> = combine(serverId, openMenu) { id, open -> id to open }
+        .flatMapLatest { (id, open) ->
+            if (id == null || open == null) {
                 flowOf(null)
             } else {
-                itemActions.observeMenuState(id, target).map { HomeMenuUi(it) }
+                itemActions.observeMenuState(id, open.target).map { HomeMenuUi(it, open.subtitle, open.artists) }
             }
         }
 
@@ -154,7 +154,7 @@ class HomeViewModel @Inject constructor(
                 username.value = ""
                 runner.reset()
                 filter.value = HomeFilter.All
-                menuTarget.value = null
+                openMenu.value = null
                 if (id != null) serve(id)
             }
         }
@@ -167,8 +167,8 @@ class HomeViewModel @Inject constructor(
             HomeAction.Retry -> runner.retry()
             HomeAction.DismissError -> runner.dismissError()
             is HomeAction.SelectFilter -> filter.value = action.filter
-            is HomeAction.OpenMenu -> menuTarget.value = action.target
-            HomeAction.CloseMenu -> menuTarget.value = null
+            is HomeAction.OpenMenu -> openMenu.value = action
+            HomeAction.CloseMenu -> openMenu.value = null
             HomeAction.ToggleFavorite -> onOpenMenu { id, target -> itemActions.toggleFavorite(id, target) }
             HomeAction.TogglePin -> onOpenMenu { id, target -> itemActions.togglePin(id, target) }
         }

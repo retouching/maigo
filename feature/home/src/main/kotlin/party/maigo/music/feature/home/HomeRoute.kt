@@ -9,7 +9,7 @@ import party.maigo.music.core.model.library.Decade
 
 /**
  * The home. Rejected credentials leave it through the shared session events, collected by the root navigation. The
- * callbacks open the pages: the library receives the genre or the decade a tile or a card stands for.
+ * callbacks open the pages: the library receives the genre or the decade a card stands for.
  */
 @Suppress("LongParameterList")
 @Composable
@@ -18,7 +18,6 @@ fun HomeRoute(
     onOpenFavorites: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
-    onOpenPlaylist: (String) -> Unit,
     onOpenLibrary: (genre: String?, decade: Decade?) -> Unit,
     viewModel: HomeViewModel = hiltViewModel()
 ) {
@@ -34,7 +33,6 @@ fun HomeRoute(
         onOpenFavorites = onOpenFavorites,
         onOpenAlbum = onOpenAlbum,
         onOpenArtist = onOpenArtist,
-        onOpenPlaylist = onOpenPlaylist,
         onOpenLibrary = onOpenLibrary
     )
 }

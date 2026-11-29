@@ -7,7 +7,7 @@ import party.maigo.music.feature.home.HomeRoute
 
 /**
  * The home destination. The callbacks open the other pages, the shell around the graph owns them:
- * [onOpenLibrary] gets the genre of a genre tile or of « Tout voir », or the decade of a decade card.
+ * [onOpenLibrary] gets the genre of « Tout voir », or the decade of a decade card.
  */
 @Suppress("LongParameterList")
 fun NavGraphBuilder.homeScreen(
@@ -15,7 +15,6 @@ fun NavGraphBuilder.homeScreen(
     onOpenFavorites: () -> Unit,
     onOpenAlbum: (String) -> Unit,
     onOpenArtist: (String) -> Unit,
-    onOpenPlaylist: (String) -> Unit,
     onOpenLibrary: (genre: String?, decade: Decade?) -> Unit
 ) {
     composable<HomeDestination> {
@@ -24,7 +23,6 @@ fun NavGraphBuilder.homeScreen(
             onOpenFavorites = onOpenFavorites,
             onOpenAlbum = onOpenAlbum,
             onOpenArtist = onOpenArtist,
-            onOpenPlaylist = onOpenPlaylist,
             onOpenLibrary = onOpenLibrary
         )
     }

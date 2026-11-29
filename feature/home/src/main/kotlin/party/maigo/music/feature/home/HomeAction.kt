@@ -1,5 +1,8 @@
 package party.maigo.music.feature.home
 
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
+import party.maigo.music.core.designsystem.component.MaigoMenuArtist
 import party.maigo.music.core.model.library.MenuTarget
 
 /** What the home screen asks of its view model. */
@@ -19,8 +22,15 @@ sealed interface HomeAction {
     /** A chip of the filter row. */
     data class SelectFilter(val filter: HomeFilter) : HomeAction
 
-    /** A long press on an album, an artist or a playlist: opens its menu. */
-    data class OpenMenu(val target: MenuTarget) : HomeAction
+    /**
+     * A long press on an album, an artist, a playlist or a quick pick: opens its menu. A track brings the
+     * [subtitle] and the [artists] its menu header and « Go to artist » entries use.
+     */
+    data class OpenMenu(
+        val target: MenuTarget,
+        val subtitle: String = "",
+        val artists: ImmutableList<MaigoMenuArtist> = persistentListOf()
+    ) : HomeAction
 
     data object CloseMenu : HomeAction
 

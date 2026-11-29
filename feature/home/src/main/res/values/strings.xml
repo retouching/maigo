@@ -5,11 +5,10 @@
     <string name="home_greeting_evening">Good evening</string>
     <string name="home_filter_all">All</string>
     <string name="home_filter_albums">Albums</string>
-    <string name="home_filter_playlists">Playlists</string>
     <string name="home_filter_artists">Artists</string>
     <string name="home_tile_favorites">Favorites</string>
     <string name="home_section_recent">Recent</string>
-    <string name="home_section_frequent">Most played</string>
+    <string name="home_section_latest">Latest from most played artists</string>
     <string name="home_section_newest">New albums</string>
     <string name="home_section_random">Random</string>
     <string name="home_section_artists">Artists</string>
@@ -18,7 +17,6 @@
     <string name="home_see_all">See all</string>
     <string name="home_settings">Settings</string>
     <string name="home_menu_artist">Artist</string>
-    <string name="home_menu_playlist">Playlist</string>
     <string name="home_refresh_error">Refresh failed</string>
     <string name="home_load_failed">Loading failed</string>
     <string name="home_retry">Retry</string>

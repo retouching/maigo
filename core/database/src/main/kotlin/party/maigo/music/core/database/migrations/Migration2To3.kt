@@ -83,14 +83,18 @@ private val STATEMENTS = listOf(
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_title_norm_id ON tracks (server_id, title_norm, id)",
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_created_at_id ON tracks (server_id, created_at, id)",
     "CREATE INDEX IF NOT EXISTS index_tracks_server_id_year_title_norm_id " +
-        "ON tracks (server_id ASC, year DESC, title_norm ASC, id ASC)"
+        "ON tracks (server_id ASC, year DESC, title_norm ASC, id ASC)",
+    // The home no longer stores the most played list: its rows would stay unread until a cache clear.
+    "DELETE FROM home_list_entries WHERE list = 'frequent'",
+    "DELETE FROM home_lists WHERE list = 'frequent'"
 )
 
 /**
  * Adds the local pins, the favorites outbox, the recent searches, the page caches (`page_fetches`, `page_entries`)
  * the genre counts and the library sort indexes (dropping the schema 2 indexes they extend). The statements match the
- * exported `3.json` schema. Only `CREATE TABLE`, `CREATE INDEX`, `DROP INDEX` and `ALTER TABLE ... ADD COLUMN`:
- * `tracks`, `albums` and `artists` are never recreated, so their search index triggers and rowids stay as they are.
+ * exported `3.json` schema. Only `CREATE TABLE`, `CREATE INDEX`, `DROP INDEX` and `ALTER TABLE ... ADD COLUMN`, plus
+ * the deletion of the stored `frequent` home list (data only, no schema change): `tracks`, `albums` and `artists` are
+ * never recreated, so their search index triggers and rowids stay as they are.
  */
 val MIGRATION_2_3: Migration = object : Migration(2, 3) {
     override fun migrate(db: SupportSQLiteDatabase) {

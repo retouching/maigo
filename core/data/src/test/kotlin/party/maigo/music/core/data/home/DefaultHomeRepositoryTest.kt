@@ -37,6 +37,7 @@ import party.maigo.music.core.data.session.SessionEvent
 import party.maigo.music.core.data.session.SessionEvents
 import party.maigo.music.core.database.MaigoDatabase
 import party.maigo.music.core.database.entity.GenreEntity
+import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.model.DomainError
@@ -44,10 +45,8 @@ import party.maigo.music.core.model.Server
 import party.maigo.music.core.model.ServerCredentials
 import party.maigo.music.core.model.home.AlbumCard
 import party.maigo.music.core.model.home.ArtistCard
-import party.maigo.music.core.model.home.CategoryTile
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.GenreRow
-import party.maigo.music.core.model.home.HomeTile
 import party.maigo.music.core.model.home.QuickPick
 import party.maigo.music.core.network.AlbumListQuery
 import party.maigo.music.core.network.CatalogKind
@@ -57,7 +56,6 @@ import party.maigo.music.core.network.opensubsonic.dto.ArtistDto
 import party.maigo.music.core.network.opensubsonic.dto.ArtistRefDto
 import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.GenreRefDto
-import party.maigo.music.core.network.opensubsonic.dto.PlaylistDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
 import party.maigo.music.core.network.opensubsonic.dto.Starred2Dto
 import party.maigo.music.core.testing.FakeClock
@@ -189,18 +187,21 @@ class DefaultHomeRepositoryTest {
         starred = starred
     )
 
-    private fun playlist(id: String, changed: String) = PlaylistDto(id = id, name = "PL $id", changed = changed)
-
     private fun starredTrack() =
         Starred2Dto(song = listOf(SongDto(id = "t1", title = "T", starred = "2025-01-01T00:00:00Z")))
+
+    private fun playlistRow(id: String) = PlaylistEntity(
+        serverId = "s", id = id, name = "Playlist $id", ownerName = null, isPublic = false, songCount = 2,
+        durationMs = 5000, changedAt = 1, coverArtId = null, fetchedAt = 1
+    )
 
     private fun calls() = provider.albumListRequests.size + provider.starredCalls + provider.playlistsCalls
 
     @Test
-    fun `empty cache is flagged and has no tile`() = runTest {
+    fun `empty cache is flagged and has no favorites tile`() = runTest {
         val home = repository.observeHome("s").first()
         assertTrue(home.isEmptyCache)
-        assertTrue(home.tiles.isEmpty())
+        assertFalse(home.hasFavorites)
         assertTrue(home.recent.isEmpty())
     }
 
@@ -232,10 +233,7 @@ class DefaultHomeRepositoryTest {
         val home = repository.observeHome("s").first()
 
         assertEquals(listOf("ar-f"), home.latestFromTopArtists.map { it.artistId })
-        assertEquals(
-            listOf("ar-b", "ar-solo", null),
-            home.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.artistId }
-        )
+        assertEquals(listOf("ar-b", "ar-solo", null), home.recent.map { it.artistId })
         assertEquals(listOf("ar-q"), home.random.map { it.artistId })
     }
 
@@ -244,8 +242,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
-        assertEquals(listOf("r1", "r2", "r3"), home.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
-        assertTrue(home.recent.isEmpty())
+        assertEquals(listOf("r1", "r2", "r3"), home.recent.map { it.id })
         assertEquals(listOf("l1"), home.latestFromTopArtists.map { it.id })
         assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
         assertEquals(
@@ -274,48 +271,13 @@ class DefaultHomeRepositoryTest {
     }
 
     @Test
-    fun `tiles are favorites then playlists by change date then recent albums without duplicates`() = runTest {
-        provider.starredResult = AppResult.Success(starredTrack())
-        provider.playlistsResult = AppResult.Success(
-            listOf(
-                playlist("old", "2024-01-01T00:00:00Z"),
-                playlist("new", "2025-06-01T00:00:00Z")
-            )
-        )
-        provider.albumLists[AlbumListQuery.Recent] =
-            AppResult.Success(albums("r", 3) + AlbumDto(id = "r1", name = "Name r1", coverArt = "cov-r1"))
-        repository.refresh("s", force = false)
-        val tiles = repository.observeHome("s").first().tiles
-        assertEquals(
-            listOf(
-                HomeTile.Favorites,
-                HomeTile.PlaylistTile("new", "PL new", null),
-                HomeTile.PlaylistTile("old", "PL old", null),
-                HomeTile.AlbumTile("r1", "Name r1", CoverArt("s", "cov-r1")),
-                HomeTile.AlbumTile("r2", "Name r2", CoverArt("s", "cov-r2")),
-                HomeTile.AlbumTile("r3", "Name r3", CoverArt("s", "cov-r3"))
-            ),
-            tiles
-        )
-    }
-
-    @Test
-    fun `tiles hold at most 8 entries and skip favorites without a starred track`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 20))
-        repository.refresh("s", force = false)
-        val tiles = repository.observeHome("s").first().tiles
-        assertEquals(8, tiles.size)
-        assertTrue(tiles.none { it is HomeTile.Favorites })
-    }
-
-    @Test
-    fun `a favorite removed on the server drops the favorites tile`() = runTest {
+    fun `the favorites tile follows the starred tracks`() = runTest {
         provider.starredResult = AppResult.Success(starredTrack())
         repository.refresh("s", force = false)
-        assertTrue(repository.observeHome("s").first().tiles.first() is HomeTile.Favorites)
+        assertTrue(repository.observeHome("s").first().hasFavorites)
         provider.starredResult = AppResult.Success(Starred2Dto())
         repository.refresh("s", force = true)
-        assertTrue(repository.observeHome("s").first().tiles.none { it is HomeTile.Favorites })
+        assertFalse(repository.observeHome("s").first().hasFavorites)
     }
 
     @Test
@@ -325,7 +287,7 @@ class DefaultHomeRepositoryTest {
             repository.refresh("s", force = false)
             val next = awaitItem()
             assertFalse(next.isEmptyCache)
-            assertEquals(listOf("r1", "r2", "r3"), next.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
+            assertEquals(listOf("r1", "r2", "r3"), next.recent.map { it.id })
             assertEquals(listOf("l1"), next.latestFromTopArtists.map { it.id })
             assertEquals(listOf("n1", "n2"), next.newest.map { it.id })
             cancelAndIgnoreRemainingEvents()
@@ -341,27 +303,46 @@ class DefaultHomeRepositoryTest {
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
         assertTrue(home.recent.isEmpty() && home.latestFromTopArtists.isEmpty() && home.newest.isEmpty())
-        assertTrue(home.tiles.isEmpty())
+        assertFalse(home.hasFavorites)
         assertFalse(repository.isStale("s"))
     }
 
     @Test
-    fun `a failing playlists call writes nothing`() = runTest {
+    fun `the home does not ask for the playlists, so their failure cannot fail it`() = runTest {
         provider.playlistsResult = AppResult.Failure(DomainError.ServerError(500))
-        assertEquals(AppResult.Failure(DomainError.ServerError(500)), repository.refresh("s", force = false))
-        assertTrue(repository.observeHome("s").first().isEmptyCache)
+        assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
+        assertEquals(0, provider.playlistsCalls)
+        assertFalse(repository.observeHome("s").first().isEmptyCache)
     }
 
     @Test
-    fun `more than 8 playlists fill the grid with no album tile`() = runTest {
-        provider.playlistsResult = AppResult.Success(
-            (1..9).map { playlist("p$it", "2025-01-%02dT00:00:00Z".format(it)) }
-        )
+    fun `a refresh leaves the playlists table alone`() = runTest {
+        database.playlistDao().upsertPlaylists(listOf(playlistRow("p1")))
         repository.refresh("s", force = false)
-        val tiles = repository.observeHome("s").first().tiles
-        assertEquals(8, tiles.size)
-        assertTrue(tiles.all { it is HomeTile.PlaylistTile })
-        assertEquals("p9", (tiles.first() as HomeTile.PlaylistTile).id)
+        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("s").map { it.id })
+    }
+
+    @Test
+    fun `plays are told by recent albums or by a played pick, not by favorites alone`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        provider.randomSongsResult = AppResult.Success(listOf(song("u1")))
+        repository.refresh("s", force = false)
+        assertFalse(home().first().hasPlays)
+
+        provider.randomSongsResult = AppResult.Success(listOf(song("u1"), song("p1", playCount = 2)))
+        repository.refresh("s", force = true)
+        assertTrue(home().first().hasPlays)
+
+        provider.randomSongsResult = AppResult.Success(listOf(song("u1")))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 1))
+        repository.refresh("s", force = true)
+        assertTrue(home().first().hasPlays)
+
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
+        provider.starredResult = AppResult.Success(starredTrack())
+        repository.refresh("s", force = true)
+        assertFalse(home().first().hasPlays)
+        assertTrue(home().first().hasFavorites)
     }
 
     @Test
@@ -373,7 +354,7 @@ class DefaultHomeRepositoryTest {
             )
         )
         repository.refresh("s", force = false)
-        assertTrue(repository.observeHome("s").first().tiles.none { it is HomeTile.Favorites })
+        assertFalse(repository.observeHome("s").first().hasFavorites)
     }
 
     @Test
@@ -422,7 +403,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(SessionEvent.CredentialsRejected("https://host.example", "user"), session.events.first())
         assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = true))
         assertEquals(listOf("s"), signOutCalls)
-        assertEquals(6, calls())
+        assertEquals(5, calls())
     }
 
     @Test
@@ -462,19 +443,10 @@ class DefaultHomeRepositoryTest {
         repository.refresh("s", force = false)
         val before = calls()
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = true))
-        assertEquals(before + 8, calls())
+        assertEquals(before + 7, calls())
     }
 
     private fun home() = repository.observeHome("s")
-
-    @Test
-    fun `an album of the tiles is not in recent`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 12))
-        repository.refresh("s", force = false)
-        val content = home().first()
-        assertEquals((1..8).map { "r$it" }, content.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
-        assertEquals((9..12).map { "r$it" }, content.recent.map { it.id })
-    }
 
     @Test
     fun `an album shows in the first section that has it, in display order`() = runTest {
@@ -487,7 +459,7 @@ class DefaultHomeRepositoryTest {
         provider.albumLists[AlbumListQuery.ByGenre("Folk")] = AppResult.Success(albums("j", 1) + albums("k", 1))
         repository.refresh("s", force = false)
         val content = home().first()
-        assertEquals(listOf("r9", "r10", "r11", "r12"), content.recent.map { it.id })
+        assertEquals((1..12).map { "r$it" }, content.recent.map { it.id })
         assertEquals(listOf("l1", "l2"), content.latestFromTopArtists.map { it.id })
         assertEquals(listOf("n1"), content.newest.map { it.id })
         assertEquals(listOf("q1"), content.random.map { it.id })
@@ -496,33 +468,23 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `an album past the 20th of a list still gets its artist`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(
-            albums("r", 30).map { if (it.id == "r25") it.copy(artistId = "ar-25") else it }
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("n", 20))
+        provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(
+            albums("n", 30).map { if (it.id == "n25") it.copy(artistId = "ar-25") else it }
         )
         repository.refresh("s", force = false)
-        val recent = home().first().recent
-        assertEquals("ar-25", recent.single { it.id == "r25" }.artistId)
+        val newest = home().first().newest
+        assertEquals("ar-25", newest.single { it.id == "n25" }.artistId)
     }
 
     @Test
-    fun `a playlist tile leaves one album tile less and Recent starts at the next album`() = runTest {
-        provider.playlistsResult = AppResult.Success(listOf(playlist("p1", "2025-06-01T00:00:00Z")))
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 12))
-        repository.refresh("s", force = false)
-        val content = home().first()
-        assertEquals(HomeTile.PlaylistTile("p1", "PL p1", null), content.tiles.first())
-        assertEquals((1..7).map { "r$it" }, content.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
-        assertEquals((8..12).map { "r$it" }, content.recent.map { it.id })
-    }
-
-    @Test
-    fun `a section hidden by the dedupe is empty`() = runTest {
+    fun `a section whose albums are all in a section before it is empty`() = runTest {
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 3))
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albumsBy("f", 1, "ar-f"))
         provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(albumsBy("r", 2, "ar-f"))
         repository.refresh("s", force = false)
         val content = home().first()
-        assertTrue(content.recent.isEmpty())
+        assertEquals(listOf("r1", "r2", "r3"), content.recent.map { it.id })
         assertTrue(content.latestFromTopArtists.isEmpty())
     }
 
@@ -531,12 +493,12 @@ class DefaultHomeRepositoryTest {
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 30))
         provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albumsBy("f", 1, "ar-f"))
         provider.albumLists[AlbumListQuery.Newest] =
-            AppResult.Success(albumsBy("r", 28, "ar-f") + albumsBy("l", 20, "ar-f") + albums("n", 22))
+            AppResult.Success(albumsBy("r", 10, "ar-f") + albumsBy("l", 30, "ar-f") + albums("n", 30))
         repository.refresh("s", force = false)
         val content = home().first()
-        assertEquals((9..28).map { "r$it" }, content.recent.map { it.id })
+        assertEquals((1..20).map { "r$it" }, content.recent.map { it.id })
         assertEquals((1..20).map { "l$it" }, content.latestFromTopArtists.map { it.id })
-        assertEquals((1..20).map { "n$it" }, content.newest.map { it.id })
+        assertEquals((21..30).map { "l$it" } + (1..10).map { "n$it" }, content.newest.map { it.id })
     }
 
     @Test
@@ -571,6 +533,21 @@ class DefaultHomeRepositoryTest {
             picks.first()
         )
         assertFalse(picks[1].isFavorite)
+    }
+
+    @Test
+    fun `a quick pick carries its artists in order`() = runTest {
+        provider.randomSongsResult = AppResult.Success(
+            listOf(
+                song("t1").copy(artists = listOf(ArtistRefDto("ar-b", "B"), ArtistRefDto("ar-a", "A"))),
+                song("t2")
+            )
+        )
+        repository.refresh("s", force = false)
+        assertEquals(
+            listOf(listOf("ar-b", "ar-a"), emptyList()),
+            home().first().quickPicks.map { pick -> pick.artistLinks.map { it.id } }
+        )
     }
 
     @Test
@@ -643,49 +620,6 @@ class DefaultHomeRepositoryTest {
     }
 
     @Test
-    fun `a new account shows the category tiles, random first then the main genres`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
-        repository.refresh("s", force = false)
-        val content = home().first()
-        assertTrue(content.tiles.isEmpty())
-        assertEquals(
-            listOf(CategoryTile.Random) +
-                listOf("Jazz", "Folk", "Dub", "Pop", "Rock", "Soul", "Blues").map { CategoryTile.GenreTile(it) },
-            content.categoryTiles
-        )
-    }
-
-    @Test
-    fun `the usual tiles come back with a favorite, a playlist or a recent album`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
-        repository.refresh("s", force = false)
-        assertTrue(home().first().categoryTiles.isNotEmpty())
-
-        provider.starredResult = AppResult.Success(starredTrack())
-        repository.refresh("s", force = true)
-        assertEquals(listOf(HomeTile.Favorites), home().first().tiles)
-        assertTrue(home().first().categoryTiles.isEmpty())
-
-        provider.starredResult = AppResult.Success(Starred2Dto())
-        provider.playlistsResult = AppResult.Success(listOf(playlist("p1", "2025-06-01T00:00:00Z")))
-        repository.refresh("s", force = true)
-        assertTrue(home().first().tiles.single() is HomeTile.PlaylistTile)
-        assertTrue(home().first().categoryTiles.isEmpty())
-    }
-
-    @Test
-    fun `a recent album alone is enough to hide the category tiles`() = runTest {
-        repository.refresh("s", force = false)
-        assertTrue(home().first().tiles.isNotEmpty())
-        assertTrue(home().first().categoryTiles.isEmpty())
-    }
-
-    @Test
-    fun `an empty cache has no category tile`() = runTest {
-        assertTrue(home().first().categoryTiles.isEmpty())
-    }
-
-    @Test
     fun `the default sections come from random, the artists and the two main genres`() = runTest {
         repository.refresh("s", force = false)
         val content = home().first()
@@ -723,7 +657,6 @@ class DefaultHomeRepositoryTest {
         repository.refresh("s", force = false)
         val content = home().first()
         assertEquals(listOf("Jazz"), content.genreRows.map { it.name })
-        assertEquals(listOf(CategoryTile.Random, CategoryTile.GenreTile("Jazz")), content.categoryTiles)
     }
 
     @Test
@@ -835,10 +768,7 @@ class DefaultHomeRepositoryTest {
 
         assertEquals(AppResult.Success(Unit), refresh.await())
         assertEquals(1L, flusher.settled())
-        assertEquals(
-            listOf("r1", "r2", "r3"),
-            home().first().tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id }
-        )
+        assertEquals(listOf("r1", "r2", "r3"), home().first().recent.map { it.id })
         assertTrue(repository.isStale("s"))
     }
 
@@ -889,7 +819,7 @@ class DefaultHomeRepositoryTest {
         assertEquals(1, credentialsCalls.get())
         assertEquals(FIRST_SERIES + 2, provider.albumListRequests.size)
         assertEquals(1, provider.starredCalls)
-        assertEquals(1, provider.playlistsCalls)
+        assertEquals(0, provider.playlistsCalls)
     }
 
     @Test
@@ -981,7 +911,7 @@ class DefaultHomeRepositoryTest {
     @Test
     fun `a network failure on a later call is reported even when an earlier call fails otherwise`() = runTest {
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Failure(DomainError.Unauthorized)
-        provider.playlistsResult = AppResult.Failure(DomainError.Unreachable)
+        provider.starredResult = AppResult.Failure(DomainError.Unreachable)
         assertEquals(AppResult.Failure(DomainError.Unauthorized), repository.refresh("s", force = false))
         assertTrue(reachability.unreachable.value)
     }
@@ -1039,7 +969,7 @@ class DefaultHomeRepositoryTest {
 
     @Test
     fun `a failure about the network on any call is enough`() = runTest {
-        provider.playlistsResult = AppResult.Failure(DomainError.NetworkUnavailable)
+        provider.starredResult = AppResult.Failure(DomainError.NetworkUnavailable)
         repository.refresh("s", force = false)
         assertTrue(reachability.unreachable.value)
     }

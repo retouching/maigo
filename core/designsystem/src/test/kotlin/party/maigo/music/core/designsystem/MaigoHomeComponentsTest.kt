@@ -35,11 +35,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -188,6 +190,62 @@ class MaigoHomeComponentsTest {
         title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
         assertEquals(1, results.first().lineCount)
         assertTrue(results.first().isLineEllipsized(0))
+    }
+
+    @Test
+    fun `quick tile with a subtitle shows the title in bold and the artists under it, left aligned`() {
+        composeRule.setContent {
+            MaigoTheme {
+                Box(Modifier.width(170.dp)) {
+                    MaigoQuickTile(
+                        title = "Marée Basse",
+                        subtitle = "Lune Rousse",
+                        modifier = Modifier.testTag("tile"),
+                        cover = {}
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("tile").assertHeightIsEqualTo(48.dp)
+        val title = composeRule.onNodeWithText("Marée Basse", useUnmergedTree = true)
+        val subtitle = composeRule.onNodeWithText("Lune Rousse", useUnmergedTree = true)
+        val titleBounds = title.getUnclippedBoundsInRoot()
+        val subtitleBounds = subtitle.getUnclippedBoundsInRoot()
+        assertEquals(titleBounds.left.value, subtitleBounds.left.value, 0.6f)
+        assertTrue(subtitleBounds.top >= titleBounds.bottom)
+        val results = mutableListOf<TextLayoutResult>()
+        title.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
+        assertEquals(13f, results.first().layoutInput.style.fontSize.value, 0.01f)
+        assertEquals(FontWeight.Bold, results.first().layoutInput.style.fontWeight)
+        val sub = mutableListOf<TextLayoutResult>()
+        subtitle.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(sub)
+        assertEquals(11f, sub.first().layoutInput.style.fontSize.value, 0.01f)
+        assertEquals(colors.textSecondary, sub.first().layoutInput.style.color)
+    }
+
+    @Test
+    fun `quick tile with only a long press has no click action nor button role, and announces the long press`() {
+        val events = mutableListOf<String>()
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoQuickTile(
+                    "Tile",
+                    modifier = Modifier.testTag("tile"),
+                    onLongClick = { events += "long" },
+                    onLongClickLabel = "More"
+                ) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+
+        composeRule.onNodeWithTag("tile").performClick()
+        assertEquals(emptyList<String>(), events)
+        composeRule.onNodeWithTag("tile").performTouchInput { longClick() }
+        assertEquals(listOf("long"), events)
+        val config = composeRule.onNodeWithTag("tile").fetchSemanticsNode().config
+        assertEquals("More", config[SemanticsActions.OnLongClick].label)
+        assertNull(config.getOrNull(SemanticsProperties.Role))
+        composeRule.onNodeWithTag("tile").assertHasNoClickAction()
     }
 
     @Test

@@ -14,7 +14,7 @@
   <img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue">
 </p>
 
-`maigo` connects to any Navidrome or OpenSubsonic server and keeps what it has shown (home albums and playlists) in an encrypted database, and the covers in a local cache, so it stays visible without a network connection. Search and playback are planned. On first launch it asks for your server address, username, and password. The interface is available in English and French. It ships with zero telemetry, zero tracking, and no Google Play Services dependency.
+`maigo` connects to any Navidrome or OpenSubsonic server and keeps what it has shown (the home tracks and albums, the library, the favorites) in an encrypted database, and the covers in a local cache, so it stays visible without a network connection. Search and playback are planned. On first launch it asks for your server address, username, and password. The interface is available in English and French. It ships with zero telemetry, zero tracking, and no Google Play Services dependency.
 
 maigo is an independent client, not affiliated with or endorsed by the Navidrome, Subsonic or Gonic projects. Its source code is published under the Apache 2.0 license at [github.com/retouching/maigo](https://github.com/retouching/maigo).
 

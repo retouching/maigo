@@ -39,14 +39,14 @@ private const val TYPE_ARTIST = "artist"
 private const val TYPE_DECADE_ROW = "decade-row"
 private const val TYPE_DECADE = "decade"
 
-/** The sections of a loaded home, in the order of the mockup: tiles, albums, artists, decades, genre rows. */
+/** The sections of a loaded home, in the order of the mockup: tiles of tracks, albums, artists, decades, genre rows. */
 internal fun LazyListScope.loadedItems(content: HomeUiContent.Loaded, targets: HomeTargets) {
     // Tiles sit two per list item (chunked by the mapper), keyed by their first tile.
     items(content.tileRows, key = { it.first().key }, contentType = { TYPE_TILE_ROW }) { row ->
         TileRow(row, targets)
     }
     albumRow("recent", R.string.home_section_recent, content.recent, targets)
-    albumRow("frequent", R.string.home_section_frequent, content.frequent, targets)
+    albumRow("latest", R.string.home_section_latest, content.latest, targets)
     albumRow("newest", R.string.home_section_newest, content.newest, targets)
     albumRow("random", R.string.home_section_random, content.random, targets, HomeTags.RANDOM_SECTION)
     artistRow(content.artists, targets)
@@ -105,7 +105,7 @@ private fun LazyListScope.artistRow(artists: ImmutableList<HomeArtistUi>, target
                         )
                     },
                     modifier = Modifier.testTag(artist.key),
-                    onClick = { targets.open(artist.menu) },
+                    onClick = { targets.onOpenArtist(artist.menu.id) },
                     onLongClick = { targets.longPress(artist.menu) },
                     onLongClickLabel = targets.menuLabel
                 )
@@ -181,7 +181,7 @@ private fun AlbumCard(album: HomeAlbumUi, targets: HomeTargets) {
         title = album.title,
         subtitle = album.subtitle,
         modifier = Modifier.testTag(album.key),
-        onClick = { targets.open(album.menu) },
+        onClick = { targets.onOpenAlbum(album.menu.id) },
         onLongClick = { targets.longPress(album.menu) },
         onLongClickLabel = targets.menuLabel
     ) {

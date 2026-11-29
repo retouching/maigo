@@ -11,7 +11,6 @@ import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.HomeListEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.PageEntryEntity
-import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.database.entity.TrackGenreEntity
@@ -34,15 +33,14 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         serverId: String,
         fetchedAt: Long,
         lists: List<HomeListWrite>,
-        playlists: List<PlaylistEntity>,
         starred: HomeStarredWrite,
         browse: HomeBrowseWrite,
         fresh: Boolean,
         picks: HomePicksWrite?
-    ) = delegate.writeHome(serverId, fetchedAt, lists, playlists, starred, browse, fresh, picks)
+    ) = delegate.writeHome(serverId, fetchedAt, lists, starred, browse, fresh, picks)
 
-    override suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int, genreLimit: Int, listLimit: Int) =
-        delegate.snapshot(serverId, rowSize, playlistLimit, genreLimit, listLimit)
+    override suspend fun snapshot(serverId: String, rowSize: Int, listLimit: Int) =
+        delegate.snapshot(serverId, rowSize, listLimit)
 
     override suspend fun clearStarred(serverId: String) = delegate.clearStarred(serverId)
 
@@ -60,7 +58,7 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
     override suspend fun firstAlbumArtists(serverId: String, albumIds: List<String>): List<AlbumArtistEntity> =
         error(UNUSED)
 
-    override suspend fun mainGenres(serverId: String, limit: Int) = error(UNUSED)
+    override suspend fun pickArtists(serverId: String, trackIds: List<String>): List<HomeTrackArtist> = error(UNUSED)
 
     override suspend fun homeArtists(serverId: String, key: String, limit: Int) = error(UNUSED)
 
@@ -100,8 +98,6 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
 
     override suspend fun listHeaders(serverId: String) = error(UNUSED)
 
-    override suspend fun recentPlaylists(serverId: String, limit: Int) = error(UNUSED)
-
     override suspend fun starredTrackCount(serverId: String) = error(UNUSED)
 
     override suspend fun upsertAlbums(albums: List<AlbumEntity>) = error(UNUSED)
@@ -110,15 +106,11 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
 
     override suspend fun upsertTracks(tracks: List<TrackEntity>) = error(UNUSED)
 
-    override suspend fun upsertPlaylists(playlists: List<PlaylistEntity>) = error(UNUSED)
-
     override suspend fun upsertList(list: HomeListEntity) = error(UNUSED)
 
     override suspend fun insertEntries(entries: List<HomeListEntryEntity>) = error(UNUSED)
 
     override suspend fun deleteEntriesOf(serverId: String, list: String) = error(UNUSED)
-
-    override suspend fun deleteMissingPlaylists(serverId: String, keepIds: List<String>) = error(UNUSED)
 
     override suspend fun clearStarredTracks(serverId: String) = error(UNUSED)
 

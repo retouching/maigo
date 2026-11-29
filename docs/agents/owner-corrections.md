@@ -29,7 +29,8 @@ Every point below is something the owner corrected at least once. Read this file
 - The bottom navigation bar has a 1dp `divider` top border and only a light shadow.
 - A refresh error is a notification (`MaigoErrorNotification` in a `MaigoNotificationHost`) that slides in from the top over the content, below the status bar and the connectivity banner. It is closable, fades out by itself after 6 s (longer when the accessibility timeout asks for it), has no time or progress bar and does not push the layout. The bottom of the screen belongs to the mini-player and the navigation bar; never show an error there.
 - Navigation: four tabs (Home, Search, Library, Favorites), the settings open from the gear at the end of the home title, never from a tab. Features planned for a later batch (playback, download, play next, add to queue) show in their normal form, grayed out and inert, never hidden and never replaced by an invented screen.
-- The home has no « Top rated » (« Mieux notés ») section. An account with no favorite, no playlist and no recent album shows category tiles in the tile grid instead (« Random » with the favorites gradient and a shuffle icon, then the main genres with a stable gradient and a note).
+- The home has no « Top rated » (« Mieux notés ») section. The tile grid is the Sélection rapide of tracks (owner, 2026-11-29): the favorites tile first, then quick picks, 8 tiles in all; only a new account (no favorite and nothing played: `HomeContent.hasFavorites` and `hasPlays`, the latter a recent album or a pick with `playCount` > 0) shows 8 random tracks and no favorites tile. The category tiles (« Random », genres) and the playlist and album tiles are gone. A tap on a track tile does nothing before the player exists; a long press opens the track menu. The second row is « Latest from most played artists » / « Dernières sorties des artistes les plus écoutés ».
+- The home has no playlists, so it has no Playlists chip: `HomeFilter` is All, Albums and Artists, and `home_filter_playlists` is gone (EN and FR). A chip is back only with a home section that shows playlists.
 
 ## Behavior
 
@@ -40,7 +41,7 @@ Every point below is something the owner corrected at least once. Read this file
 - Store the server type and version so behavior can adapt to what each server supports.
 - Mobile data limits come later as a setting; do not block features on metered networks for now.
 
-- Home sections never repeat an album (owner, 2026-11-29): an album shows only in the first section that has it, in display order: quick tiles, Recent, Latest from the most played artists (replaces Most played), New albums, Random, then the genre rows. The dedupe runs where `HomeContent` is built (`DefaultHomeRepository`), never in composition, and the lists are fetched larger than their row so each row stays full when the server has enough albums.
+- Home sections never repeat an album (owner, 2026-11-29): an album shows only in the first section that has it, in display order: Recent (the grid holds no album), Latest from the most played artists (replaces Most played), New albums, Random, then the genre rows. The dedupe runs where `HomeContent` is built (`DefaultHomeRepository`), never in composition, and the lists are fetched larger than their row so each row stays full when the server has enough albums.
 - An empty home section is hidden, and so is a home filter chip whose filter would show nothing (« Tout » / « All » always stays); when the selected chip disappears, the home goes back to All. The fixed decades do not keep the Albums chip alive.
 - A Library tab with nothing (no playlist, no album…) shows the per-tab title-only empty state (« Aucune playlist » / « No playlists »…), without a sentence under it.
 

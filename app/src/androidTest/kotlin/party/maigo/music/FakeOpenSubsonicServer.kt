@@ -10,7 +10,8 @@ import mockwebserver3.SocketEffect
 
 /**
  * A fake OpenSubsonic server on a local `MockWebServer`, with invented names only. It answers the ping and the
- * home calls (`getAlbumList2`, `getStarred2`, `getPlaylists`); any other path, covers included, is an HTTP 404. The
+ * home calls (`getAlbumList2`, `getStarred2`, `getRandomSongs`, `getGenres` and an empty `search3` for the artists
+ * row); any other path, covers included, is an HTTP 404. The
  * test flips [down] (the connection is cut before any answer, like a stopped server) and sets [pingError] and
  * [homeError] (a Subsonic error code answered instead of the ping or of the home calls) while the app runs.
  */
@@ -58,7 +59,9 @@ class FakeOpenSubsonicServer {
         PING -> pingError?.let(::failure) ?: OK_PING
         "/rest/getAlbumList2.view" -> homeError?.let(::failure) ?: ALBUM_LIST
         "/rest/getStarred2.view" -> homeError?.let(::failure) ?: STARRED_EMPTY
-        "/rest/getPlaylists.view" -> homeError?.let(::failure) ?: PLAYLISTS
+        "/rest/getRandomSongs.view" -> homeError?.let(::failure) ?: RANDOM_SONGS
+        "/rest/getGenres.view" -> homeError?.let(::failure) ?: GENRES
+        "/rest/search3.view" -> homeError?.let(::failure) ?: SEARCH_EMPTY
         else -> null
     }
 
@@ -76,8 +79,8 @@ class FakeOpenSubsonicServer {
         const val USERNAME = "alice"
         const val PASSWORD = "secret"
 
-        /** Ids of the invented music, which the home shows as test tags. */
-        const val PLAYLIST_TILE_TAG = "tile-playlist-pl-1"
+        /** Tag of a quick pick tile of the home: the id of the invented track, played once, behind the prefix. */
+        const val TRACK_TILE_TAG = "tile-track-tr-1"
 
         private const val HEADER = """"status":"ok","version":"1.16.1","type":"navidrome","serverVersion":"0.54.0","""
         private const val OK_PING = """{"subsonic-response":{$HEADER"openSubsonic":true}}"""
@@ -88,9 +91,18 @@ class FakeOpenSubsonicServer {
             """"duration":200,"created":"2026-01-02T03:04:06Z","displayArtist":"Aster Vale"}""" +
             """]}}}"""
         private const val STARRED_EMPTY = """{"subsonic-response":{$HEADER"openSubsonic":true,"starred2":{}}}"""
-        private const val PLAYLISTS = """{"subsonic-response":{$HEADER"openSubsonic":true,"playlists":{"playlist":[""" +
-            """{"id":"pl-1","name":"Road Mix","songCount":2,"duration":376,"public":false,"owner":"alice",""" +
-            """"created":"2026-04-01T10:00:00Z","changed":"2026-04-02T11:12:13Z"}""" +
+        private const val RANDOM_SONGS = """{"subsonic-response":{$HEADER"openSubsonic":true,""" +
+            """"randomSongs":{"song":[""" +
+            """{"id":"tr-1","albumId":"al-1","title":"Open Window","artist":"Aster Vale","artistId":"ar-1",""" +
+            """"displayArtist":"Aster Vale","duration":201,"playCount":3,"played":"2026-02-03T04:05:06Z"},""" +
+            """{"id":"tr-2","albumId":"al-1","title":"Slow Tide","artist":"Aster Vale","artistId":"ar-1",""" +
+            """"displayArtist":"Aster Vale","duration":187},""" +
+            """{"id":"tr-3","albumId":"al-2","title":"Paper Boats","artist":"Aster Vale","artistId":"ar-1",""" +
+            """"displayArtist":"Aster Vale","duration":200}""" +
             """]}}}"""
+        private const val GENRES = """{"subsonic-response":{$HEADER"openSubsonic":true,"genres":{"genre":[""" +
+            """{"value":"Dream Folk","songCount":4,"albumCount":2}""" +
+            """]}}}"""
+        private const val SEARCH_EMPTY = """{"subsonic-response":{$HEADER"openSubsonic":true,"searchResult3":{}}}"""
     }
 }

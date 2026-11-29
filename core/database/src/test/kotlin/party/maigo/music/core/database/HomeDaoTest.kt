@@ -28,7 +28,6 @@ import party.maigo.music.core.database.entity.GenreEntity
 import party.maigo.music.core.database.entity.HomeListEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.HomeListType
-import party.maigo.music.core.database.entity.PlaylistEntity
 import party.maigo.music.core.database.entity.ServerEntity
 import party.maigo.music.core.database.entity.StarKind
 import party.maigo.music.core.database.entity.TrackEntity
@@ -37,7 +36,6 @@ import party.maigo.music.core.database.entity.TrackEntity
 class HomeDaoTest {
     private companion object {
         const val SETTLE_MILLIS = 300L
-        const val PLAYLISTS = 10
     }
 
     private lateinit var database: MaigoDatabase
@@ -85,11 +83,6 @@ class HomeDaoTest {
         createdAt = 1, fetchedAt = 1
     )
 
-    private fun playlist(server: String, id: String, changedAt: Long?) = PlaylistEntity(
-        serverId = server, id = id, name = "Playlist $id", ownerName = null, isPublic = false, songCount = 2,
-        durationMs = 5000, changedAt = changedAt, coverArtId = null, fetchedAt = 1
-    )
-
     private fun entries(server: String, list: String, vararg ids: String) =
         ids.mapIndexed { index, id -> HomeListEntryEntity(server, list, index, id) }
 
@@ -116,8 +109,11 @@ class HomeDaoTest {
                         entries("a", HomeListType.RECENT, "x1")
                     )
                 ),
-                playlists = listOf(playlist("a", "p1", 1)),
-                starred = HomeStarredWrite(listOf(artist("a", "r1", 7)), emptyList(), listOf(trackWrite("a", "t1", 7)))
+                starred = HomeStarredWrite(
+                    listOf(artist("a", "r1", 7)),
+                    emptyList(),
+                    listOf(trackWrite("a", "t1", 7))
+                )
             )
             expectOneInvalidation()
             cancelAndIgnoreRemainingEvents()
@@ -125,12 +121,11 @@ class HomeDaoTest {
     }
 
     @Test
-    fun `a change of each of the five tables invalidates`() = runTest {
+    fun `a change of each table the home reads invalidates`() = runTest {
         replace("a", HomeListType.RECENT, 1, "x1")
         // A Room transaction makes the tracker check the triggers raw SQL has fired.
         val raw = database.openHelper.writableDatabase
         fun sql(statement: String) = database.runInTransaction { raw.execSQL(statement) }
-        val noStar = HomeStarredWrite(emptyList(), emptyList(), emptyList())
         dao.observeHomeInvalidation("a").test {
             expectOneInvalidation()
             sql("UPDATE home_lists SET fetched_at = 9")
@@ -139,7 +134,7 @@ class HomeDaoTest {
             expectOneInvalidation()
             sql("UPDATE albums SET name = 'Other'")
             expectOneInvalidation()
-            dao.writeHome("a", 5, emptyList(), listOf(playlist("a", "p1", 1)), noStar)
+            database.catalogDao().upsertGenres(listOf(genre("a", "Jazz", 1)))
             expectOneInvalidation()
             database.catalogDao().upsertTracks(listOf(track("a", "t1")))
             expectOneInvalidation()
@@ -151,22 +146,22 @@ class HomeDaoTest {
     fun `a list is read back in position order, not id order`() = runTest {
         replace("a", HomeListType.RECENT, 10, "z", "m", "a1")
 
-        assertEquals(listOf("z", "m", "a1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("z", "m", "a1"), dao.snapshot("a", 10).recent.map { it.id })
     }
 
     @Test
     fun `the limit keeps the first positions`() = runTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
 
-        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2).recent.map { it.id })
     }
 
     @Test
     fun `listLimit reads more entries than rowSize and defaults to rowSize`() = runTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
 
-        assertEquals(listOf("x1", "x2", "x3"), dao.snapshot("a", 2, PLAYLISTS, listLimit = 3).recent.map { it.id })
-        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x1", "x2", "x3"), dao.snapshot("a", 2, listLimit = 3).recent.map { it.id })
+        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2).recent.map { it.id })
     }
 
     @Test
@@ -174,7 +169,7 @@ class HomeDaoTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
         replace("a", HomeListType.RECENT, 20, "x3", "x4")
 
-        assertEquals(listOf("x3", "x4"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x3", "x4"), dao.snapshot("a", 10).recent.map { it.id })
         dao.observeLists("a").test {
             assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 20)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -187,7 +182,7 @@ class HomeDaoTest {
         replace("a", HomeListType.NEWEST, 11, "n1", "n2")
         replace("a", HomeListType.RECENT, 12, "x2")
 
-        assertEquals(listOf("n1", "n2"), dao.snapshot("a", 10, PLAYLISTS).newest.map { it.id })
+        assertEquals(listOf("n1", "n2"), dao.snapshot("a", 10).newest.map { it.id })
         dao.observeLists("a").test {
             assertEquals(
                 listOf(HomeListEntity("a", HomeListType.NEWEST, 11), HomeListEntity("a", HomeListType.RECENT, 12)),
@@ -202,7 +197,7 @@ class HomeDaoTest {
         replace("a", HomeListType.RECENT, 10, "x1")
         replace("b", HomeListType.RECENT, 11, "y1", "y2")
 
-        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x1"), dao.snapshot("a", 10).recent.map { it.id })
         dao.observeLists("b").test {
             assertEquals(listOf(HomeListEntity("b", HomeListType.RECENT, 11)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -220,7 +215,7 @@ class HomeDaoTest {
             assertTrue(awaitItem().isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
-        assertEquals(listOf("y1"), dao.snapshot("b", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("y1"), dao.snapshot("b", 10).recent.map { it.id })
         val remaining = database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM home_list_entries").use {
             it.moveToFirst()
             it.getInt(0)
@@ -229,25 +224,7 @@ class HomeDaoTest {
     }
 
     @Test
-    fun `recent playlists are sorted by change time then id and limited`() = runTest {
-        dao.writeHome(
-            serverId = "a",
-            fetchedAt = 5,
-            lists = emptyList(),
-            playlists = listOf(
-                playlist("a", "p2", 10),
-                playlist("a", "p1", 10),
-                playlist("a", "p3", 30),
-                playlist("a", "p0", null)
-            ),
-            starred = HomeStarredWrite(emptyList(), emptyList(), emptyList())
-        )
-
-        assertEquals(listOf("p3", "p1", "p2"), dao.snapshot("a", 10, 3).playlists.map { it.id })
-    }
-
-    @Test
-    fun `writeHome writes lists, playlists and favorites in one go`() = runTest {
+    fun `writeHome writes lists and favorites in one go`() = runTest {
         dao.writeHome(
             serverId = "a",
             fetchedAt = 5,
@@ -258,7 +235,6 @@ class HomeDaoTest {
                     entries("a", HomeListType.RECENT, "x1")
                 )
             ),
-            playlists = listOf(playlist("a", "p1", 1)),
             starred = HomeStarredWrite(
                 artists = listOf(artist("a", "r1", 7)),
                 albums = listOf(albumWrite("a", "x2", 7)),
@@ -266,20 +242,18 @@ class HomeDaoTest {
             )
         )
 
-        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
-        assertEquals(2, dao.snapshot("a", 10, PLAYLISTS).starredTrackCount)
-        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
+        assertEquals(listOf("x1"), dao.snapshot("a", 10).recent.map { it.id })
+        assertEquals(2, dao.snapshot("a", 10).starredTrackCount)
         assertEquals(listOf("x1", "x2"), database.catalogDao().getAlbums("a").map { it.id })
         assertEquals(7L, database.catalogDao().getArtists("a").single().starredAt)
     }
 
     @Test
-    fun `writeHome clears a removed favorite and deletes missing playlists`() = runTest {
+    fun `writeHome clears a removed favorite`() = runTest {
         dao.writeHome(
             "a",
             5,
             emptyList(),
-            listOf(playlist("a", "p1", 1), playlist("a", "p2", 2)),
             HomeStarredWrite(
                 listOf(artist("a", "r1", 7)),
                 listOf(albumWrite("a", "x1", 7)),
@@ -290,7 +264,6 @@ class HomeDaoTest {
             "a",
             6,
             emptyList(),
-            listOf(playlist("a", "p2", 2)),
             HomeStarredWrite(emptyList(), emptyList(), listOf(trackWrite("a", "t2", 8)))
         )
 
@@ -299,35 +272,11 @@ class HomeDaoTest {
         assertEquals(8L, catalog.getTracks("a").single { it.id == "t2" }.starredAt)
         assertNull(catalog.getArtists("a").single().starredAt)
         assertNull(catalog.getAlbums("a").single().starredAt)
-        assertEquals(listOf("p2"), database.playlistDao().getPlaylists("a").map { it.id })
-        assertEquals(1, dao.snapshot("a", 10, PLAYLISTS).starredTrackCount)
+        assertEquals(1, dao.snapshot("a", 10).starredTrackCount)
     }
 
     @Test
-    fun `writeHome with no playlists removes the playlists of that server only`() = runTest {
-        dao.writeHome(
-            "a",
-            5,
-            emptyList(),
-            listOf(playlist("a", "p1", 1)),
-            HomeStarredWrite(emptyList(), emptyList(), emptyList())
-        )
-        dao.writeHome(
-            "b",
-            5,
-            emptyList(),
-            listOf(playlist("b", "p1", 1)),
-            HomeStarredWrite(emptyList(), emptyList(), emptyList())
-        )
-
-        dao.writeHome("a", 6, emptyList(), emptyList(), HomeStarredWrite(emptyList(), emptyList(), emptyList()))
-
-        assertTrue(database.playlistDao().getPlaylists("a").isEmpty())
-        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("b").map { it.id })
-    }
-
-    @Test
-    fun `a failing writeHome leaves favorites, playlists and lists unchanged`() = runTest {
+    fun `a failing writeHome leaves favorites and lists unchanged`() = runTest {
         dao.writeHome(
             "a",
             5,
@@ -338,7 +287,6 @@ class HomeDaoTest {
                     entries("a", HomeListType.RECENT, "x1")
                 )
             ),
-            listOf(playlist("a", "p1", 1)),
             HomeStarredWrite(emptyList(), emptyList(), listOf(trackWrite("a", "t1", 7)))
         )
 
@@ -353,7 +301,6 @@ class HomeDaoTest {
                         entries("unknown", HomeListType.RECENT, "x2")
                     )
                 ),
-                listOf(playlist("a", "p2", 2)),
                 HomeStarredWrite(emptyList(), emptyList(), emptyList())
             )
             fail("the foreign key violation must fail the write")
@@ -362,9 +309,8 @@ class HomeDaoTest {
         }
 
         assertEquals(7L, database.catalogDao().getTracks("a").single().starredAt)
-        assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
         assertEquals(listOf("x1"), database.catalogDao().getAlbums("a").map { it.id })
-        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x1"), dao.snapshot("a", 10).recent.map { it.id })
         dao.observeLists("a").test {
             assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 5)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -408,7 +354,6 @@ class HomeDaoTest {
                     entries("a", HomeListType.RECENT, "x1")
                 )
             ),
-            playlists = emptyList(),
             starred = HomeStarredWrite(
                 emptyList(),
                 listOf(albumWrite("a", "x1", starred = 4)),
@@ -441,7 +386,6 @@ class HomeDaoTest {
             "a",
             5,
             emptyList(),
-            emptyList(),
             noStars,
             HomeBrowseWrite(genres = listOf(genre("a", "Jazz", 7)))
         )
@@ -460,7 +404,7 @@ class HomeDaoTest {
     }
 
     @Test
-    fun `the snapshot reads the random row, the artists, seven main genres and the written genre rows`() = runTest {
+    fun `the snapshot reads the random row, the artists and the written genre rows`() = runTest {
         val genres = (1..9).map { genre("a", "G$it", albums = 20 - it) } + genre("a", "Empty", albums = 0)
         dao.writeHome(
             serverId = "a",
@@ -482,16 +426,14 @@ class HomeDaoTest {
                     entries("a", HomeListType.genre("G2"), "g2")
                 )
             ),
-            playlists = emptyList(),
             starred = noStars,
             browse = HomeBrowseWrite(listOf(artist("a", "r2"), artist("a", "r1")), genres)
         )
 
-        val snapshot = dao.snapshot("a", 10, PLAYLISTS)
+        val snapshot = dao.snapshot("a", 10)
 
         assertEquals(listOf("q2", "q1"), snapshot.random.map { it.id })
         assertEquals(listOf("r2", "r1"), snapshot.artists.map { it.id })
-        assertEquals((1..7).map { "G$it" }, snapshot.genres.map { it.id })
         assertEquals(listOf("G1", "G2"), snapshot.genreAlbums.map { it.name })
         assertEquals(listOf("g1"), snapshot.genreAlbums[0].albums.map { it.id })
         assertEquals(listOf("g2"), snapshot.genreAlbums[1].albums.map { it.id })
@@ -508,17 +450,15 @@ class HomeDaoTest {
                 HomeListWrite(jazz, listOf(albumWrite("a", "j1")), entries("a", jazz, "j1")),
                 HomeListWrite(folk, listOf(albumWrite("a", "k1")), entries("a", folk, "k1"))
             ),
-            emptyList(),
             noStars,
             HomeBrowseWrite(genres = listOf(genre("a", "Jazz", 9), genre("a", "Folk", 4)))
         )
 
         database.catalogDao().upsertGenres(listOf(genre("a", "Blues", 20)))
 
-        val snapshot = dao.snapshot("a", 10, PLAYLISTS)
+        val snapshot = dao.snapshot("a", 10)
         assertEquals(listOf("Jazz", "Folk"), snapshot.genreAlbums.map { it.name })
         assertEquals(listOf("j1"), snapshot.genreAlbums[0].albums.map { it.id })
-        assertEquals(listOf("Blues", "Jazz", "Folk"), snapshot.genres.map { it.id })
     }
 
     @Test
@@ -528,7 +468,6 @@ class HomeDaoTest {
             "a",
             5,
             listOf(HomeListWrite(genreList, listOf(albumWrite("a", "g1")), entries("a", genreList, "g1"))),
-            emptyList(),
             noStars,
             HomeBrowseWrite(listOf(artist("a", "r1"), artist("a", "r2")), listOf(genre("a", "G1", 3)))
         )
@@ -536,12 +475,11 @@ class HomeDaoTest {
             "a",
             6,
             emptyList(),
-            emptyList(),
             noStars,
             HomeBrowseWrite(listOf(artist("a", "r3")), listOf(genre("a", "G1", 3)))
         )
 
-        val snapshot = dao.snapshot("a", 10, PLAYLISTS)
+        val snapshot = dao.snapshot("a", 10)
         assertEquals(listOf("r3"), snapshot.artists.map { it.id })
         assertTrue(snapshot.genreAlbums.isEmpty())
         dao.observeLists("a").test {
@@ -556,7 +494,6 @@ class HomeDaoTest {
             "a",
             5,
             emptyList(),
-            emptyList(),
             noStars,
             HomeBrowseWrite(listOf(artist("a", "r1")), listOf(genre("a", "G1", 3)))
         )
@@ -564,13 +501,13 @@ class HomeDaoTest {
             "b",
             5,
             emptyList(),
-            emptyList(),
             noStars,
             HomeBrowseWrite(listOf(artist("b", "r9")), listOf(genre("b", "G9", 3)))
         )
 
-        assertEquals(listOf("r1"), dao.snapshot("a", 10, PLAYLISTS).artists.map { it.id })
-        assertEquals(listOf("G9"), dao.snapshot("b", 10, PLAYLISTS).genres.map { it.id })
+        assertEquals(listOf("r1"), dao.snapshot("a", 10).artists.map { it.id })
+        assertEquals(listOf("G1"), database.catalogDao().getGenres("a").map { it.id })
+        assertEquals(listOf("G9"), database.catalogDao().getGenres("b").map { it.id })
     }
 
     @Test
@@ -585,12 +522,11 @@ class HomeDaoTest {
                     entries("a", HomeListType.RECENT, "x1")
                 )
             ),
-            emptyList(),
             noStars,
             fresh = false
         )
 
-        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(listOf("x1"), dao.snapshot("a", 10).recent.map { it.id })
         dao.observeLists("a").test {
             assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 0)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -609,7 +545,6 @@ class HomeDaoTest {
             "a",
             60,
             listOf(HomeListWrite(genreList, listOf(albumWrite("a", "g1")), entries("a", genreList, "g1"))),
-            emptyList(),
             noStars,
             HomeBrowseWrite(listOf(artist("a", "r1")), listOf(genre("a", "G1", 1)))
         )
@@ -625,7 +560,6 @@ class HomeDaoTest {
         dao.writeHome(
             "a",
             5,
-            emptyList(),
             emptyList(),
             HomeStarredWrite(
                 emptyList(),
@@ -667,7 +601,6 @@ class HomeDaoTest {
             "a",
             2,
             emptyList(),
-            listOf(playlist("a", "p1", 1)),
             HomeStarredWrite(emptyList(), emptyList(), emptyList())
         )
 

@@ -114,7 +114,7 @@ class HomeConnectivityJourneyTest {
     }
 
     private fun waitForHome() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(FakeOpenSubsonicServer.PLAYLIST_TILE_TAG), TIMEOUT_MILLIS)
+        composeRule.waitUntilExactlyOneExists(hasTestTag(FakeOpenSubsonicServer.TRACK_TILE_TAG), TIMEOUT_MILLIS)
     }
 
     /**
@@ -149,12 +149,12 @@ class HomeConnectivityJourneyTest {
 
         connectivity.setOnline(false)
         waitForBanner(R.string.connectivity_offline)
-        composeRule.onNodeWithTag(FakeOpenSubsonicServer.PLAYLIST_TILE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(FakeOpenSubsonicServer.TRACK_TILE_TAG).assertIsDisplayed()
 
         connectivity.setOnline(true)
         waitForBanner(R.string.connectivity_back_online)
         waitForNoBanner()
-        composeRule.onNodeWithTag(FakeOpenSubsonicServer.PLAYLIST_TILE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(FakeOpenSubsonicServer.TRACK_TILE_TAG).assertIsDisplayed()
     }
 
     @Test
@@ -166,7 +166,7 @@ class HomeConnectivityJourneyTest {
         pullUntil(banner(R.string.connectivity_server_unreachable))
         // The error line stays hidden while the banner shows, and the cached home stays.
         composeRule.onAllNodes(hasTestTag(HomeTags.REFRESH_ERROR)).assertCountEquals(0)
-        composeRule.onNodeWithTag(FakeOpenSubsonicServer.PLAYLIST_TILE_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(FakeOpenSubsonicServer.TRACK_TILE_TAG).assertIsDisplayed()
 
         fake.down = false
         pullUntil(banner(R.string.connectivity_server_back_online))
@@ -214,7 +214,7 @@ class HomeConnectivityJourneyTest {
             hasText(text(ServerR.string.add_server_error_credentials)) and inTag(AddServerTags.FIELD_ERROR),
             TIMEOUT_MILLIS
         )
-        composeRule.onNodeWithTag(FakeOpenSubsonicServer.PLAYLIST_TILE_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(FakeOpenSubsonicServer.TRACK_TILE_TAG).assertDoesNotExist()
     }
 
     private fun assertNoBanner() {

@@ -135,6 +135,13 @@ data class MaigoTypography(
         fontSize = 13.sp,
         lineHeight = 18.sp
     ),
+    /** Quick-access tile second line (the artists of a track). */
+    val tileSubtitle: TextStyle = maigoTextStyle(
+        fontFamily = MaigoFonts.Outfit,
+        fontWeight = FontWeight.Normal,
+        fontSize = 11.sp,
+        lineHeight = 14.sp
+    ),
     /** Album card title. */
     val cardTitle: TextStyle = maigoTextStyle(
         fontFamily = MaigoFonts.Outfit,

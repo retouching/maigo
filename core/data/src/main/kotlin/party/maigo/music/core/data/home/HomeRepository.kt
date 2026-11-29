@@ -9,7 +9,8 @@ interface HomeRepository {
     fun observeHome(serverId: String): Flow<HomeContent>
 
     /**
-     * Fetches the three album lists, the favorites and the playlists, then writes them in one transaction.
+     * Fetches the album lists, the quick picks, the favorites, the genres and the artists, then writes them in one
+     * transaction.
      * Without [force] nothing happens while the cache is fresh. Offline answers `NetworkUnavailable` with no call.
      * Any failure writes nothing and returns the first error.
      */

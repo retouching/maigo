@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -28,16 +29,20 @@ import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import party.maigo.music.core.designsystem.component.MaigoMenuArtist
 import party.maigo.music.core.designsystem.theme.MaigoSizes
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 import party.maigo.music.core.designsystem.theme.coverPlaceholderFor
 import party.maigo.music.core.model.home.CoverArt
+import party.maigo.music.core.model.library.ArtistLink
+import party.maigo.music.core.model.library.ArtistRole
 import party.maigo.music.core.model.library.Decade
 import party.maigo.music.core.model.library.MenuTarget
 
@@ -52,7 +57,6 @@ class HomeScreenTest {
     private var favorites = 0
     private val albums = mutableListOf<String>()
     private val artists = mutableListOf<String>()
-    private val playlists = mutableListOf<String>()
     private val libraries = mutableListOf<Pair<String?, Decade?>>()
 
     private fun album(id: String, kind: String) = HomeAlbumUi(
@@ -79,29 +83,30 @@ class HomeScreenTest {
         HomeDecadeUi("decade-1990", 1990, Decade.Exact(1990), coverPlaceholderFor("decade-1990"))
     )
 
-    private fun playlistTile() = HomeTileUi.Media(
-        key = "tile-playlist-p1",
-        title = "Mix one",
-        cover = null,
-        placeholder = coverPlaceholderFor("p1"),
-        menu = MenuTarget.Playlist("p1", "Mix one", null, 0, null, pinned = false)
+    private fun trackTile(id: String, subtitle: String? = "Artist $id") = HomeTileUi.Track(
+        key = "tile-track-$id",
+        title = "Track $id",
+        subtitle = subtitle,
+        cover = CoverArt("srv", "cv-$id"),
+        placeholder = coverPlaceholderFor("cv-$id"),
+        menu = MenuTarget.Track(
+            id = id,
+            title = "Track $id",
+            artists = listOf(ArtistLink("ar-$id", ArtistRole.ARTIST)),
+            albumId = "al-$id",
+            cover = CoverArt("srv", "cv-$id"),
+            favorite = false
+        ),
+        menuArtists = persistentListOf(MaigoMenuArtist("ar-$id", "Artist $id"))
     )
 
-    private fun albumTile() = HomeTileUi.Media(
-        key = "tile-album-a1",
-        title = "Album tile",
-        cover = CoverArt("srv", "ca1"),
-        placeholder = coverPlaceholderFor("ca1"),
-        menu = MenuTarget.Album("a1", "Album tile", "", null, CoverArt("srv", "ca1"), false, false)
-    )
-
-    private fun loaded(frequent: Boolean = true, random: Boolean = true) = HomeUiContent.Loaded(
+    private fun loaded(latest: Boolean = true, random: Boolean = true) = HomeUiContent.Loaded(
         tileRows = persistentListOf(
-            persistentListOf(HomeTileUi.Favorites, playlistTile()),
-            persistentListOf(albumTile())
+            persistentListOf(HomeTileUi.Favorites, trackTile("t1")),
+            persistentListOf(trackTile("t2"))
         ),
         recent = listOf(album("r1", "recent"), album("r2", "recent")).toImmutableList(),
-        frequent = if (frequent) listOf(album("f1", "frequent")).toImmutableList() else persistentListOf(),
+        latest = if (latest) listOf(album("f1", "latest")).toImmutableList() else persistentListOf(),
         newest = listOf(album("n1", "newest")).toImmutableList(),
         random = if (random) listOf(album("x1", "random")).toImmutableList() else persistentListOf(),
         artists = persistentListOf(artist("ar1"), artist("ar2")),
@@ -114,20 +119,20 @@ class HomeScreenTest {
 
     private fun newAccount() = HomeUiContent.Loaded(
         tileRows = persistentListOf(
-            persistentListOf(
-                HomeTileUi.Random,
-                HomeTileUi.Genre("category-genre-Jazz", "Jazz", coverPlaceholderFor("genre-Jazz"))
-            ),
-            persistentListOf(HomeTileUi.Genre("category-genre-Rock", "Rock", coverPlaceholderFor("genre-Rock")))
+            persistentListOf(trackTile("t1"), trackTile("t2")),
+            persistentListOf(trackTile("t3"))
         ),
         recent = persistentListOf(),
-        frequent = persistentListOf(),
+        latest = persistentListOf(),
         newest = listOf(album("n1", "newest")).toImmutableList(),
         random = listOf(album("x1", "random")).toImmutableList(),
         artists = persistentListOf(),
         decades = persistentListOf(),
         genreRows = persistentListOf()
     )
+
+    private val sections =
+        listOf("Recent", "Latest from most played artists", "New albums", "Random", "By decade", "Jazz", "Rock")
 
     private lateinit var shown: MutableState<HomeUiState>
 
@@ -147,7 +152,6 @@ class HomeScreenTest {
                     onOpenFavorites = { favorites++ },
                     onOpenAlbum = { albums += it },
                     onOpenArtist = { artists += it },
-                    onOpenPlaylist = { playlists += it },
                     onOpenLibrary = { genre, decade -> libraries += genre to decade }
                 )
             }
@@ -163,9 +167,11 @@ class HomeScreenTest {
 
         composeRule.onNodeWithText("Good evening alice").assertIsDisplayed()
         composeRule.onNodeWithText("All").assertIsSelected()
-        listOf("Albums", "Playlists").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
-        listOf("Favorites", "Mix one", "Album tile").forEach { composeRule.onNodeWithText(it).assertIsDisplayed() }
-        listOf("Recent", "Most played", "New albums", "Random", "By decade", "Jazz", "Rock").forEach {
+        composeRule.onNodeWithText("Albums").assertIsDisplayed()
+        listOf("Favorites", "Track t1", "Artist t1", "Track t2").forEach {
+            composeRule.onNodeWithText(it).assertIsDisplayed()
+        }
+        sections.forEach {
             composeRule.onNodeWithText(it).assertIsDisplayed()
         }
         composeRule.onAllNodesWithText("Artists").assertCountEquals(2)
@@ -181,20 +187,19 @@ class HomeScreenTest {
     fun `the sections follow the mockup order`() {
         show(state(loaded()))
 
-        val titles = listOf("Recent", "Most played", "New albums", "Random", "By decade", "Jazz", "Rock")
-        val tops = titles.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top.value }
+        val tops = sections.map { composeRule.onNodeWithText(it).getUnclippedBoundsInRoot().top.value }
         assertEquals(tops.sorted(), tops)
         val artists = composeRule.onNodeWithTag(HomeTags.ARTISTS_SECTION).getUnclippedBoundsInRoot().top.value
         assertTrue(tops[3] < artists && artists < tops[4])
-        val tile = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot().top.value
+        val tile = composeRule.onNodeWithTag("tile-track-t1").getUnclippedBoundsInRoot().top.value
         assertTrue(tile < tops[0])
     }
 
     @Test
     fun `an empty section has no title and no row`() {
-        show(state(loaded(frequent = false, random = false)))
+        show(state(loaded(latest = false, random = false)))
 
-        composeRule.onNodeWithText("Most played").assertDoesNotExist()
+        composeRule.onNodeWithText("Latest from most played artists").assertDoesNotExist()
         composeRule.onNodeWithText("Random").assertDoesNotExist()
         composeRule.onNodeWithText("Recent").assertIsDisplayed()
         composeRule.onNodeWithText("New albums").assertIsDisplayed()
@@ -264,7 +269,7 @@ class HomeScreenTest {
         show(state(loaded()))
 
         val chip = firstChipBounds()
-        val tile = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot()
+        val tile = composeRule.onNodeWithTag("tile-track-t1").getUnclippedBoundsInRoot()
         assertEquals(16f, (tile.top - chip.bottom).value, 0.5f)
     }
 
@@ -320,13 +325,14 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `loading shows skeleton blocks and the section titles, no data`() {
+    fun `loading shows the favorites tile and seven skeleton tiles, no data`() {
         show(state(HomeUiContent.Loading))
 
-        composeRule.onAllNodesWithTag(HomeTags.SKELETON_TILE).assertCountEquals(8)
-        composeRule.onAllNodesWithTag(HomeTags.SKELETON_CARD).assertCountEquals(6)
-        composeRule.onNodeWithText("Recent").assertIsDisplayed()
-        composeRule.onNodeWithText("Most played").assertIsDisplayed()
+        composeRule.onAllNodesWithTag(HomeTags.SKELETON_TILE).assertCountEquals(7)
+        composeRule.onNodeWithText("Favorites").assertIsDisplayed()
+        composeRule.onNodeWithTag("tile-favorites").performClick()
+        assertEquals(1, favorites)
+        composeRule.onNodeWithText("Recent").assertDoesNotExist()
         composeRule.onNodeWithText("All").assertIsDisplayed()
         composeRule.onNodeWithText("Home").assertDoesNotExist()
     }
@@ -379,13 +385,13 @@ class HomeScreenTest {
     fun `the notification covers the top of the screen and takes no room in the list`() {
         show(state(loaded()))
         val chipBefore = firstChipBounds()
-        val tileBefore = composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot()
+        val tileBefore = composeRule.onNodeWithTag("tile-track-t1").getUnclippedBoundsInRoot()
         update(state(loaded()).copy(showRefreshError = true))
 
         val notification = composeRule.onNodeWithTag(HomeTags.REFRESH_ERROR).getUnclippedBoundsInRoot()
         assertEquals(0f, notification.top.value, 0.5f)
         assertEquals(chipBefore, firstChipBounds())
-        assertEquals(tileBefore, composeRule.onNodeWithTag("tile-playlist-p1").getUnclippedBoundsInRoot())
+        assertEquals(tileBefore, composeRule.onNodeWithTag("tile-track-t1").getUnclippedBoundsInRoot())
     }
 
     @Test
@@ -458,20 +464,18 @@ class HomeScreenTest {
 
     @Test
     fun `each chip sends its filter and the selected one follows the state`() {
-        show(state(loaded()).copy(filter = HomeFilter.Playlists))
+        show(state(loaded()).copy(filter = HomeFilter.Albums))
 
-        composeRule.onNodeWithText("Playlists").assertIsSelected()
+        composeRule.onNodeWithText("Albums").assertIsSelected()
         composeRule.onNodeWithText("All").assertIsNotSelected()
         composeRule.onNodeWithText("All").performClick()
         composeRule.onNodeWithText("Albums").performClick()
-        composeRule.onNodeWithText("Playlists").performClick()
         composeRule.onAllNodesWithText("Artists")[0].performClick()
 
         assertEquals(
             listOf(
                 HomeAction.SelectFilter(HomeFilter.All),
                 HomeAction.SelectFilter(HomeFilter.Albums),
-                HomeAction.SelectFilter(HomeFilter.Playlists),
                 HomeAction.SelectFilter(HomeFilter.Artists)
             ),
             actions
@@ -484,27 +488,23 @@ class HomeScreenTest {
 
         composeRule.onNodeWithText("All").assertIsDisplayed()
         composeRule.onNodeWithText("Albums").assertIsDisplayed()
-        composeRule.onNodeWithText("Playlists").assertDoesNotExist()
         composeRule.onAllNodesWithText("Artists").assertCountEquals(1)
     }
 
     @Test
-    fun `tiles and cards open their page with the right identifier`() {
+    fun `the favorites tile and the cards open their page with the right identifier`() {
         show(state(loaded()))
 
         composeRule.onNodeWithTag("tile-favorites").performClick()
-        composeRule.onNodeWithTag("tile-playlist-p1").performClick()
-        composeRule.onNodeWithTag("tile-album-a1").performClick()
         composeRule.onNodeWithTag("recent-r2").performClick()
-        composeRule.onNodeWithTag("frequent-f1").performClick()
+        composeRule.onNodeWithTag("latest-f1").performClick()
         composeRule.onNodeWithTag("newest-n1").performClick()
         composeRule.onNodeWithTag("random-x1").performClick()
         composeRule.onNodeWithTag("genre-Jazz-j1").performClick()
         composeRule.onNodeWithTag("artist-ar2").performClick()
 
         assertEquals(1, favorites)
-        assertEquals(listOf("p1"), playlists)
-        assertEquals(listOf("a1", "r2", "f1", "n1", "x1", "j1"), albums)
+        assertEquals(listOf("r2", "f1", "n1", "x1", "j1"), albums)
         assertEquals(listOf("ar2"), artists)
         assertTrue(libraries.isEmpty())
     }
@@ -538,36 +538,71 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `new account shows the category tiles in the tile grid`() {
+    fun `new account shows tracks in the grid, without favorites tile or category tiles`() {
         show(state(newAccount()))
 
-        composeRule.onNodeWithTag("category-random").assertIsDisplayed()
-        composeRule.onNodeWithTag("category-genre-Jazz").assertIsDisplayed()
-        composeRule.onNodeWithTag("category-genre-Rock").assertIsDisplayed()
+        listOf("tile-track-t1", "tile-track-t2", "tile-track-t3").forEach {
+            composeRule.onNodeWithTag(it).assertIsDisplayed()
+        }
         composeRule.onNodeWithText("Favorites").assertDoesNotExist()
         composeRule.onNodeWithText("Recent").assertDoesNotExist()
         composeRule.onNodeWithText("New albums").assertIsDisplayed()
     }
 
     @Test
-    fun `a genre tile opens the library on that genre`() {
-        show(state(newAccount()))
+    fun `a track tile shows its title in bold and its artists under it, and a tap does nothing`() {
+        show(state(loaded()))
 
-        composeRule.onNodeWithTag("category-genre-Rock").performClick()
+        val title = composeRule.onNodeWithText("Track t1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val subtitle = composeRule.onNodeWithText("Artist t1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(title.left.value, subtitle.left.value, 0.5f)
+        assertTrue(subtitle.top > title.top)
 
-        assertEquals(listOf<Pair<String?, Decade?>>("Rock" to null), libraries)
+        composeRule.onNodeWithTag("tile-track-t1").performClick()
+
+        assertTrue(albums.isEmpty() && artists.isEmpty() && actions.isEmpty())
+        assertEquals(0, favorites)
     }
 
     @Test
-    @Config(qualifiers = "en-w360dp-h300dp")
-    fun `the random tile scrolls to the random section and opens nothing`() {
-        show(state(newAccount()))
-        composeRule.onNodeWithTag(HomeTags.RANDOM_SECTION).assertDoesNotExist()
+    fun `a track tile without artists shows its title alone`() {
+        show(state(newAccount().copy(tileRows = persistentListOf(persistentListOf(trackTile("t9", subtitle = null))))))
 
-        composeRule.onNodeWithTag("category-random").performClick()
+        composeRule.onNodeWithText("Track t9").assertIsDisplayed()
+        composeRule.onNodeWithText("Artist t9").assertDoesNotExist()
+    }
 
-        composeRule.onNodeWithTag(HomeTags.RANDOM_SECTION).assertIsDisplayed()
-        assertTrue(albums.isEmpty() && libraries.isEmpty() && actions.isEmpty())
+    @Test
+    fun `a long press on a track tile opens its menu with the artists text and the artist to open`() {
+        show(state(loaded()))
+
+        composeRule.onNodeWithTag("tile-track-t2").performTouchInput { longClick() }
+
+        val tile = trackTile("t2")
+        assertEquals(listOf<HomeAction>(HomeAction.OpenMenu(tile.menu, "Artist t2", tile.menuArtists)), actions)
+    }
+
+    @Test
+    fun `the menu of a track without a known artist has no go to artist`() {
+        val tile = trackTile("t1").copy(menuArtists = persistentListOf())
+        show(state(loaded()).copy(menu = HomeMenuUi(tile.menu, "Artist t1", tile.menuArtists)))
+
+        composeRule.onNodeWithText("Add to favorites").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to artist").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the menu of a track names its artists, offers favorite and go to album and go to artist`() {
+        val tile = trackTile("t1")
+        show(state(loaded()).copy(menu = HomeMenuUi(tile.menu, "Artist t1", tile.menuArtists)))
+
+        composeRule.onNodeWithText("Add to favorites").assertIsDisplayed()
+        composeRule.onNodeWithText("Go to album").performClick()
+        composeRule.onNodeWithText("Go to artist").performClick()
+
+        assertEquals(listOf("al-t1"), albums)
+        assertEquals(listOf("ar-t1"), artists)
+        assertEquals(listOf<HomeAction>(HomeAction.CloseMenu, HomeAction.CloseMenu), actions)
     }
 
     @Test
@@ -581,35 +616,29 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `a long press on an artist card and on a playlist tile opens their menu`() {
+    fun `a long press on an artist card opens its menu`() {
         show(state(loaded()))
 
         composeRule.onNodeWithTag("artist-ar1").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("tile-playlist-p1").performTouchInput { longClick() }
-        composeRule.onNodeWithTag("tile-album-a1").performTouchInput { longClick() }
 
-        assertEquals(
-            listOf<HomeAction>(
-                HomeAction.OpenMenu(artist("ar1").menu),
-                HomeAction.OpenMenu(playlistTile().menu),
-                HomeAction.OpenMenu(albumTile().menu)
-            ),
-            actions
-        )
+        assertEquals(listOf<HomeAction>(HomeAction.OpenMenu(artist("ar1").menu)), actions)
     }
 
     @Test
     fun `the long press is exposed as an accessibility action named more actions`() {
         show(state(loaded()))
 
-        listOf("recent-r1", "artist-ar1", "tile-playlist-p1").forEach { tag ->
+        listOf("recent-r1", "artist-ar1", "tile-track-t1").forEach { tag ->
             val config = composeRule.onNodeWithTag(tag).fetchSemanticsNode().config
             assertEquals("More actions", config[SemanticsActions.OnLongClick].label)
         }
+        composeRule.onNodeWithTag("tile-track-t1").assertHasNoClickAction()
+        val track = composeRule.onNodeWithTag("tile-track-t1").fetchSemanticsNode().config
+        assertNull(track.getOrNull(SemanticsProperties.Role))
     }
 
     @Test
-    fun `favorites, random, genre and decade have no menu`() {
+    fun `favorites and decade have no menu`() {
         show(state(loaded()))
 
         listOf("tile-favorites", "decade-2020").forEach { tag ->
@@ -669,15 +698,6 @@ class HomeScreenTest {
     }
 
     @Test
-    fun `the menu of a playlist is worded playlist and offers pin but no favorite`() {
-        show(state(loaded()).copy(menu = HomeMenuUi(playlistTile().menu)))
-
-        composeRule.onNodeWithText("Playlist").assertIsDisplayed()
-        composeRule.onNodeWithText("Pin").assertIsDisplayed()
-        composeRule.onNodeWithText("Add to favorites").assertDoesNotExist()
-    }
-
-    @Test
     fun `no menu is shown without a target`() {
         show(state(loaded()))
 
@@ -693,7 +713,7 @@ class HomeScreenTest {
         composeRule.onNodeWithText("Bonsoir alice").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Réglages").assertIsDisplayed()
         composeRule.onNodeWithText("Favoris").assertIsDisplayed()
-        composeRule.onNodeWithText("Les plus écoutés").assertIsDisplayed()
+        composeRule.onNodeWithText("Dernières sorties des artistes les plus écoutés").assertIsDisplayed()
         composeRule.onNodeWithText("Nouveaux albums").assertIsDisplayed()
         composeRule.onNodeWithText("Au hasard").assertIsDisplayed()
         composeRule.onNodeWithText("Par décennie").assertIsDisplayed()

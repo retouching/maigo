@@ -90,7 +90,6 @@ internal object FeatureScreens : ShellScreens {
         onOpenFavorites = actions::openFavorites,
         onOpenAlbum = actions::openAlbum,
         onOpenArtist = actions::openArtist,
-        onOpenPlaylist = actions::openPlaylist,
         onOpenLibrary = actions::openLibrary
     )
 

@@ -21,6 +21,7 @@ import party.maigo.music.core.database.entity.HomeListEntity
 import party.maigo.music.core.database.entity.HomeListEntryEntity
 import party.maigo.music.core.database.entity.HomeListType
 import party.maigo.music.core.database.entity.ServerEntity
+import party.maigo.music.core.database.entity.TrackArtistEntity
 import party.maigo.music.core.database.entity.TrackEntity
 
 /** The quick picks and the latest list of the home, in Room. */
@@ -66,10 +67,19 @@ class HomePicksDaoTest {
         emptyList()
     )
 
+    private fun withArtists(write: TrackWrite, vararg artistIds: String) = TrackWrite(
+        write.track,
+        artistIds.mapIndexed { index, id ->
+            TrackArtistEntity(write.track.serverId, write.track.id, id, "ARTIST", index)
+        },
+        emptyList(),
+        emptyList()
+    )
+
     private fun picks(server: String, vararg ids: String) = HomePicksWrite(ids.map { trackWrite(server, it) })
 
     private suspend fun write(server: String, fetchedAt: Long, picks: HomePicksWrite?, fresh: Boolean = true) =
-        dao.writeHome(server, fetchedAt, emptyList(), emptyList(), noStar, fresh = fresh, picks = picks)
+        dao.writeHome(server, fetchedAt, emptyList(), noStar, fresh = fresh, picks = picks)
 
     private suspend fun picksOf(server: String) = dao.snapshot(server, 10, 10).picks.map { it.id }
 
@@ -82,6 +92,25 @@ class HomePicksDaoTest {
             HomeListEntity("a", HomeListType.PICKS, 7),
             snapshot.lists.single {
                 it.list == HomeListType.PICKS
+            }
+        )
+    }
+
+    @Test
+    fun `the snapshot gives the artists of each pick in order with the known names, track artists only`() = runTest {
+        val two = withArtists(trackWrite("a", "t1"), "ar-b", "ar-a")
+        val none = trackWrite("a", "t2")
+        val other = withArtists(trackWrite("b", "t1"), "ar-x")
+        write("b", 7, HomePicksWrite(listOf(other)))
+        write("a", 7, HomePicksWrite(listOf(two, none)))
+        database.catalogDao().upsertArtists(listOf(TestRows.artist("a", "ar-a")))
+
+        val artists = dao.snapshot("a", 10, 10).trackArtists
+        assertEquals(listOf("t1"), artists.keys.toList())
+        assertEquals(
+            listOf("ar-b" to "", "ar-a" to "Artist ar-a"),
+            artists.getValue("t1").map {
+                it.artistId to it.name
             }
         )
     }
@@ -122,7 +151,7 @@ class HomePicksDaoTest {
     fun `the latest list is written and read back in position order`() = runTest {
         val albums = listOf("l2", "l1").map { AlbumWrite(album("a", it), emptyList(), emptyList(), emptyList()) }
         val entries = listOf("l2", "l1").mapIndexed { i, id -> HomeListEntryEntity("a", HomeListType.LATEST, i, id) }
-        dao.writeHome("a", 3, listOf(HomeListWrite(HomeListType.LATEST, albums, entries)), emptyList(), noStar)
+        dao.writeHome("a", 3, listOf(HomeListWrite(HomeListType.LATEST, albums, entries)), noStar)
         assertEquals(listOf("l2", "l1"), dao.snapshot("a", 10, 10).latest.map { it.id })
     }
 

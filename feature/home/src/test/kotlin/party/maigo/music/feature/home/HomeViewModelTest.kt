@@ -24,8 +24,6 @@ import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.home.AlbumCard
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.HomeContent
-import party.maigo.music.core.model.home.HomeTile
-import party.maigo.music.core.model.library.MenuTarget
 import party.maigo.music.core.testing.FakeClock
 import party.maigo.music.core.testing.TestDispatcherExtension
 import party.maigo.music.core.testing.TestDispatcherProvider
@@ -73,16 +71,15 @@ class HomeViewModelTest {
         AlbumCard(id, "Album $id", "Artist $id", cover?.let { CoverArt("srv", it) })
 
     private fun filled(
-        tiles: List<HomeTile> = listOf(HomeTile.Favorites),
+        hasFavorites: Boolean = true,
         recent: List<AlbumCard> = listOf(card("r1")),
-        frequent: List<AlbumCard> = emptyList(),
+        latest: List<AlbumCard> = emptyList(),
         newest: List<AlbumCard> = listOf(card("n1"))
     ) = HomeContent(
-        tiles = tiles,
-        categoryTiles = emptyList(),
+        hasFavorites = hasFavorites,
         quickPicks = emptyList(),
         recent = recent,
-        latestFromTopArtists = frequent,
+        latestFromTopArtists = latest,
         newest = newest,
         random = emptyList(),
         artists = emptyList(),
@@ -236,44 +233,28 @@ class HomeViewModelTest {
     @Test
     fun `maps the cache to ui models with a placeholder computed by the mapper`() = runTest(dispatcher.scheduler) {
         home.content.value = filled(
-            tiles = listOf(
-                HomeTile.Favorites,
-                HomeTile.PlaylistTile("p1", "Mix", CoverArt("srv", "pc1")),
-                HomeTile.AlbumTile("a1", "Album one", null)
-            ),
             recent = listOf(card("r1"), card("r2", cover = null)),
-            frequent = emptyList()
+            latest = listOf(card("l1"))
         )
         val viewModel = viewModel()
 
         val loaded = viewModel.loaded()
-        assertEquals(
-            listOf("tile-favorites", "tile-playlist-p1", "tile-album-a1"),
-            loaded.tileRows.flatten().map { it.key }
-        )
-        assertEquals(listOf(2, 1), loaded.tileRows.map { it.size })
-        val playlist = loaded.tileRows[0][1] as HomeTileUi.Media
-        assertEquals("Mix", playlist.title)
-        assertEquals(CoverArt("srv", "pc1"), playlist.cover)
-        assertEquals(coverPlaceholderFor("pc1"), playlist.placeholder)
-        assertEquals(MenuTarget.Playlist("p1", "Mix", null, 0, CoverArt("srv", "pc1"), pinned = false), playlist.menu)
-        val album = loaded.tileRows[1][0] as HomeTileUi.Media
-        assertEquals(coverPlaceholderFor("a1"), album.placeholder)
-        assertEquals(MenuTarget.Album("a1", "Album one", "", null, null, favorite = false, pinned = false), album.menu)
+        assertEquals(listOf("tile-favorites"), loaded.tileRows.flatten().map { it.key })
+        assertEquals(HomeTileUi.Favorites, loaded.tileRows[0][0])
 
         assertEquals(listOf("recent-r1", "recent-r2"), loaded.recent.map { it.key })
         assertEquals("Album r1", loaded.recent[0].title)
         assertEquals("Artist r1", loaded.recent[0].subtitle)
         assertEquals(coverPlaceholderFor("cv-r1"), loaded.recent[0].placeholder)
         assertEquals(coverPlaceholderFor("r2"), loaded.recent[1].placeholder)
-        assertTrue(loaded.frequent.isEmpty())
+        assertEquals(listOf("latest-l1"), loaded.latest.map { it.key })
         assertEquals(listOf("newest-n1"), loaded.newest.map { it.key })
     }
 
     @Test
     fun `shows the empty library after a successful refresh that found nothing`() = runTest(dispatcher.scheduler) {
         home.onRefreshed = {
-            home.content.value = filled(emptyList(), emptyList(), emptyList(), emptyList())
+            home.content.value = filled(false, emptyList(), emptyList(), emptyList())
         }
         val viewModel = viewModel()
 

@@ -45,7 +45,6 @@ data class MaigoSizes(
     val tileGap: Dp = 8.dp,
     val tileTextPadding: Dp = 8.dp,
     val tileHeartIcon: Dp = 22.dp,
-    val tileGenreIcon: Dp = 20.dp,
     val albumCover: Dp = 128.dp,
     val albumRowGap: Dp = 12.dp,
     val albumTextGap: Dp = 8.dp,

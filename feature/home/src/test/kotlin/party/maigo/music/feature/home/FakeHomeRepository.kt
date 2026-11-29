@@ -40,8 +40,7 @@ class FakeHomeRepository(initial: HomeContent = emptyCache()) : HomeRepository {
 
     companion object {
         fun emptyCache() = HomeContent(
-            tiles = emptyList(),
-            categoryTiles = emptyList(),
+            hasFavorites = false,
             quickPicks = emptyList(),
             recent = emptyList(),
             latestFromTopArtists = emptyList(),

@@ -4,10 +4,12 @@ import party.maigo.music.core.data.catalog.CatalogMapper
 import party.maigo.music.core.data.catalog.IsoTime
 import party.maigo.music.core.database.dao.AlbumWrite
 import party.maigo.music.core.database.dao.HomeDao
+import party.maigo.music.core.database.dao.HomeTrackArtist
 import party.maigo.music.core.database.entity.HomeListType
 import party.maigo.music.core.database.entity.TrackEntity
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.home.QuickPick
+import party.maigo.music.core.model.home.QuickPickArtist
 import party.maigo.music.core.network.opensubsonic.dto.AlbumDto
 import party.maigo.music.core.network.opensubsonic.dto.GenreDto
 import party.maigo.music.core.network.opensubsonic.dto.SongDto
@@ -57,8 +59,15 @@ internal object HomeMapping {
         )
     }
 
-    fun TrackEntity.toQuickPick(serverId: String) =
-        QuickPick(id, title, displayArtist, coverArtId?.let { CoverArt(serverId, it) }, albumId, starredAt != null)
+    fun TrackEntity.toQuickPick(serverId: String, artists: List<HomeTrackArtist> = emptyList()) = QuickPick(
+        id,
+        title,
+        displayArtist,
+        coverArtId?.let { CoverArt(serverId, it) },
+        albumId,
+        starredAt != null,
+        artists.map { QuickPickArtist(it.artistId, it.name) }
+    )
 
     private fun AlbumDto.firstArtistId(): String? =
         artists.firstNotNullOfOrNull { it.id?.takeIf(String::isNotBlank) } ?: artistId?.takeIf(String::isNotBlank)

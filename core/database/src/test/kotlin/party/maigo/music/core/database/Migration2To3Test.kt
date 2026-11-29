@@ -69,6 +69,11 @@ class Migration2To3Test {
                 "INSERT INTO home_list_entries (server_id, list, position, album_id) " +
                     "VALUES ('s1', 'recent', 0, 'al1')"
             )
+            execSQL("INSERT INTO home_lists (server_id, list, fetched_at) VALUES ('s1', 'frequent', 3)")
+            execSQL(
+                "INSERT INTO home_list_entries (server_id, list, position, album_id) " +
+                    "VALUES ('s1', 'frequent', 0, 'al1')"
+            )
             // Stands for a search index trigger: the migration must not recreate the indexed tables.
             execSQL("CREATE TRIGGER tracks_probe_au AFTER UPDATE ON tracks BEGIN SELECT 1; END")
             trackRowId = query("SELECT rowid FROM tracks WHERE id = 't1'").use {
@@ -95,6 +100,17 @@ class Migration2To3Test {
         assertEquals(listOf("al1"), db.strings("SELECT album_id FROM home_list_entries"))
         assertEquals(listOf("Jazz"), db.strings("SELECT genre_id FROM album_genres"))
         assertEquals(listOf("$trackRowId"), db.strings("SELECT rowid FROM tracks WHERE id = 't1'"))
+        db.close()
+    }
+
+    @Test
+    fun `the most played home list of the old home is deleted and the others stay`() {
+        seedVersion2()
+
+        val db = helper.runMigrationsAndValidate(DB, 3, true, MIGRATION_2_3)
+
+        assertEquals(listOf("recent"), db.strings("SELECT list FROM home_lists"))
+        assertEquals(listOf("recent"), db.strings("SELECT list FROM home_list_entries"))
         db.close()
     }
 
