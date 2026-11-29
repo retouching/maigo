@@ -44,6 +44,7 @@ Every point below is something the owner corrected at least once. Read this file
 - Home sections never repeat an album (owner, 2026-11-29): an album shows only in the first section that has it, in display order: Recent (the grid holds no album), Latest from the most played artists (replaces Most played), New albums, Random, then the genre rows. The dedupe runs where `HomeContent` is built (`DefaultHomeRepository`), never in composition, and the lists are fetched larger than their row so each row stays full when the server has enough albums.
 - An empty home section is hidden, and so is a home filter chip whose filter would show nothing (« Tout » / « All » always stays); when the selected chip disappears, the home goes back to All. The fixed decades do not keep the Albums chip alive.
 - A Library tab with nothing (no playlist, no album…) shows the per-tab title-only empty state (« Aucune playlist » / « No playlists »…), without a sentence under it.
+- Offline, the Library tabs show the cached rows with no footer line such as « N albums enregistrés sur l'appareil » (owner, 2026-11-29): the offline banner is enough, as on the search. The empty state « nothing saved on the device » (nothing cached) stays.
 
 ## Server brands and licenses
 

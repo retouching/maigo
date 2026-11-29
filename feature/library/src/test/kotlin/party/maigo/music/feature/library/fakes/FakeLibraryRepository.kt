@@ -30,7 +30,7 @@ class FakeLibraryRepository : LibraryRepository {
     val genreRefreshes = CopyOnWriteArrayList<Pair<String, Boolean>>()
     var items: List<LibraryItem> = emptyList()
     val listState =
-        MutableStateFlow(LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true, count = 0))
+        MutableStateFlow(LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true))
     val genres = MutableStateFlow<List<Genre>>(emptyList())
     val emptyLibrary = MutableStateFlow(false)
     var stale = false

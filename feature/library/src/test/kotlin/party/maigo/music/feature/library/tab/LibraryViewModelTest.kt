@@ -264,44 +264,29 @@ class LibraryViewModelTest {
     @Test
     fun `the thin bar shows while the source loads in arrival order`() = runTest(scheduler) {
         library.listState.value =
-            LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false, count = 30)
+            LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false)
         val viewModel = viewModel()
         assertTrue(viewModel.state().list.loadingBar)
-        assertNull(viewModel.state().list.offlineCount)
 
-        library.listState.value = LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true, count = 80)
+        library.listState.value = LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true)
         runCurrent()
         assertFalse(viewModel.state().list.loadingBar)
         assertTrue(viewModel.state().list.ready)
     }
 
     @Test
-    fun `offline the footer counts what the device kept`() = runTest(scheduler) {
+    fun `offline the list state carries no footer, in the cache or on a partial server list`() = runTest(scheduler) {
         connectivity.setOnline(false)
-        library.listState.value = LibraryListState(LibraryMode.Cache, complete = true, sortApplied = true, count = 4)
+        library.listState.value = LibraryListState(LibraryMode.Cache, complete = true, sortApplied = true)
         val viewModel = viewModel()
 
-        assertEquals(4, viewModel.state().list.offlineCount)
+        assertTrue(viewModel.state().list.ready)
+        assertFalse(viewModel.state().list.loadingBar)
 
-        library.listState.value = LibraryListState(LibraryMode.Remote, complete = false, sortApplied = true, count = 50)
+        library.listState.value = LibraryListState(LibraryMode.Remote, complete = false, sortApplied = true)
         runCurrent()
-        assertEquals(50, viewModel.state().list.offlineCount)
-
-        library.listState.value = LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true, count = 50)
-        runCurrent()
-        assertNull(viewModel.state().list.offlineCount)
-
-        library.listState.value = LibraryListState(LibraryMode.Cache, complete = true, sortApplied = true, count = 0)
-        runCurrent()
-        assertNull(viewModel.state().list.offlineCount)
-    }
-
-    @Test
-    fun `online an incomplete list has no footer`() = runTest(scheduler) {
-        library.listState.value = LibraryListState(LibraryMode.Remote, complete = false, sortApplied = true, count = 50)
-        val viewModel = viewModel()
-
-        assertNull(viewModel.state().list.offlineCount)
+        assertTrue(viewModel.state().list.ready)
+        assertFalse(viewModel.state().list.loadingBar)
     }
 
     @Test
@@ -409,10 +394,9 @@ class LibraryViewModelTest {
         runTest(scheduler) {
             connectivity.setOnline(false)
             library.listState.value =
-                LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false, count = 30)
+                LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false)
             val viewModel = viewModel()
             assertFalse(viewModel.state().list.loadingBar)
-            assertEquals(30, viewModel.state().list.offlineCount)
 
             connectivity.setOnline(true)
             reachability.reportFailure(DomainError.Unreachable)
@@ -428,7 +412,7 @@ class LibraryViewModelTest {
     fun `a background load that stopped on an error stops the bar, shows the notification and Retry resumes it`() =
         runTest(scheduler) {
             library.listState.value =
-                LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false, count = 50)
+                LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false)
             val viewModel = viewModel()
             assertTrue(viewModel.state().list.loadingBar)
             assertFalse(viewModel.state().showRefreshError)
@@ -455,7 +439,7 @@ class LibraryViewModelTest {
     @Test
     fun `Retry after a failed page only does not restart a healthy background loading`() = runTest(scheduler) {
         library.listState.value =
-            LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false, count = 50)
+            LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false)
         val viewModel = viewModel()
         act(viewModel, LibraryAction.LoadFailed(LibraryLoadException(DomainError.ServerError(0))))
         assertTrue(viewModel.state().showRefreshError)
@@ -473,7 +457,6 @@ class LibraryViewModelTest {
                 LibraryMode.Remote,
                 complete = false,
                 sortApplied = false,
-                count = 50,
                 failure = DomainError.Unauthorized
             )
         val viewModel = viewModel()
@@ -490,7 +473,7 @@ class LibraryViewModelTest {
 
     @Test
     fun `the list state says when the source is complete`() = runTest(scheduler) {
-        library.listState.value = LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true, count = 0)
+        library.listState.value = LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true)
         val viewModel = viewModel()
 
         assertTrue(viewModel.state().list.complete)

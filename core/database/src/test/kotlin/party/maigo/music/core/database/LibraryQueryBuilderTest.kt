@@ -171,18 +171,6 @@ class LibraryQueryBuilderTest {
         assertEquals(listOf<Any>("s"), query.args)
     }
 
-    @Test
-    fun `the count reads the same rows`() {
-        val filters = LibraryFilters(favoritesOnly = true, genres = setOf("Rock"))
-        val rows = LibraryQueryBuilder.rows("s", LibraryTab.Albums, LibrarySort.AToZ, filters, null)
-
-        val count = LibraryQueryBuilder.count("s", LibraryTab.Albums, filters, null)
-
-        assertTrue(count.sql.startsWith("SELECT COUNT(*) FROM ("))
-        assertTrue(count.sql.contains("a.starred_at IS NOT NULL"))
-        assertEquals(rows.args, count.args)
-    }
-
     @Test(expected = IllegalArgumentException::class)
     fun `a source has at least one key`() {
         LibrarySource(emptyList())

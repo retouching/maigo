@@ -597,25 +597,6 @@ class LibraryDaoPagingTest {
     }
 
     @Test
-    fun `the count follows the filtered rows`() = runTest {
-        val count = LibraryQueryBuilder.count("a", LibraryTab.Albums, LibraryFilters(favoritesOnly = true), null)
-        dao.observeCount(count).test {
-            assertEquals(0, awaitItem())
-            dao.writePage(
-                "a",
-                key,
-                LibraryRows.Albums(listOf(albumWrite("a1", starred = 1), albumWrite("a2"))),
-                0,
-                2,
-                true,
-                1
-            )
-            assertEquals(1, awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
     fun `the library is empty only once the server answered no album at all`() = runTest {
         val keys = listOf(key, "other")
         dao.observeIsEmpty("a", keys).test {
@@ -689,10 +670,6 @@ class LibraryDaoPagingTest {
         assertEquals(1, holderDao.entryCount("a", key))
         assertEquals(listOf("a1"), holderDao.entryIds("a", key))
         assertEquals(listOf("a1"), snapshot { holderDao.albums(query()) }.map { it.id })
-        assertEquals(
-            1,
-            holderDao.observeCount(LibraryQueryBuilder.count("a", LibraryTab.Albums, LibraryFilters.None, null)).first()
-        )
         assertEquals(listOf("Rock"), holderDao.observeGenres("a").first().map { it.id })
         assertTrue(holderDao.observeAnyFetched("a", listOf(key)).first())
         assertFalse(holderDao.observeComplete("a", listOf(key)).first())

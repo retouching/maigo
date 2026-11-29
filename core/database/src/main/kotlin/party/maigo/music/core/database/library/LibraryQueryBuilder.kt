@@ -104,12 +104,6 @@ object LibraryQueryBuilder {
     /** More positions than any key holds. */
     private const val KEY_RANK_STEP = 1_000_000_000L
 
-    /** How many rows [rows] reads (the sort does not change it). */
-    fun count(serverId: String, tab: LibraryTab, filters: LibraryFilters, source: LibrarySource?): LibraryQuery =
-        rows(serverId, tab, LibrarySort.Default, filters, source).let {
-            LibraryQuery("SELECT COUNT(*) FROM (${it.sql})", it.args)
-        }
-
     private fun appendFilters(
         sql: StringBuilder,
         args: MutableList<Any>,

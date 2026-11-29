@@ -136,15 +136,13 @@ data class LibraryFilterSheetUi(
  * What the screen shows around the list. [ready]: the list state was read once. [loadingBar]: the source is still
  * loading in the background and shows in arrival order (online only). [complete]: every part loaded to its end.
  * [backgroundFailed]: that background loading stopped on an error (the notification shows while online).
- * [offlineCount]: the « N … saved on the device » footer, null when it does not show.
  */
 @Immutable
 data class LibraryListUi(
     val ready: Boolean = false,
     val loadingBar: Boolean = false,
     val complete: Boolean = false,
-    val backgroundFailed: Boolean = false,
-    val offlineCount: Int? = null
+    val backgroundFailed: Boolean = false
 )
 
 /**

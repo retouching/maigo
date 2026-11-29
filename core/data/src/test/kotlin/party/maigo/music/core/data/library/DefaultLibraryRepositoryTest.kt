@@ -197,7 +197,7 @@ class DefaultLibraryRepositoryTest {
         assertEquals(listOf("x1", "x2"), items.map { it.id })
         assertEquals(0, provider.albumListRequests.size)
         assertEquals(
-            LibraryListState(LibraryMode.Cache, complete = true, sortApplied = true, count = 2),
+            LibraryListState(LibraryMode.Cache, complete = true, sortApplied = true),
             repository.observeListState("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None).first()
         )
     }
@@ -214,10 +214,9 @@ class DefaultLibraryRepositoryTest {
 
         assertEquals(listOf("al1"), items.map { it.id })
         assertEquals(1, provider.albumListRequests.size)
-        // The footer counts the rows the list shows, not the whole cache.
+        // Only the rows of the loaded list show, not the whole cache.
         val state = repository.observeListState("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None).first()
         assertEquals(LibraryMode.Remote, state.mode)
-        assertEquals(1, state.count)
     }
 
     @Test
@@ -427,7 +426,6 @@ class DefaultLibraryRepositoryTest {
                 LibraryMode.Remote,
                 complete = false,
                 sortApplied = false,
-                count = 50,
                 failure = DomainError.Unreachable
             ),
             state
@@ -466,7 +464,6 @@ class DefaultLibraryRepositoryTest {
             collecting.cancel()
 
             assertNull(done.failure)
-            assertEquals(120, done.count)
         }
 
     @Test
@@ -503,7 +500,6 @@ class DefaultLibraryRepositoryTest {
             collecting.cancel()
 
             assertNull(done.failure)
-            assertEquals(120, done.count)
             // The first part is fetched again from its start before the rest.
             assertEquals(0, provider.callLog.filter { it.first() == "searchPage" }.drop(calls).first()[2])
         }
@@ -536,7 +532,6 @@ class DefaultLibraryRepositoryTest {
         collecting = backgroundScope.launch {
             repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).collect {}
         }
-        states.first { it.failure != null && it.count == 50 }
         advanceUntilIdle()
         val calls = provider.callLog.count { it.first() == "searchPage" }
 
@@ -625,7 +620,7 @@ class DefaultLibraryRepositoryTest {
             .first { it.complete }
         collecting.cancel()
 
-        assertEquals(LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true, count = 230), state)
+        assertEquals(LibraryListState(LibraryMode.Remote, complete = true, sortApplied = true), state)
         assertEquals(listOf(0, 50, 100, 150, 200), provider.callLog.filter { it.first() == "searchPage" }.map { it[2] })
         val items = repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).asSnapshot()
         // The snapshot holds the first read of the paging source: the start of the sorted list.

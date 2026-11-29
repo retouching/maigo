@@ -34,7 +34,6 @@ import party.maigo.music.core.data.connectivity.ConnectivityState
 import party.maigo.music.core.data.connectivity.ConnectivityStatus
 import party.maigo.music.core.data.library.LibraryListState
 import party.maigo.music.core.data.library.LibraryLoadException
-import party.maigo.music.core.data.library.LibraryMode
 import party.maigo.music.core.data.library.LibraryPreferences
 import party.maigo.music.core.data.library.LibraryRepository
 import party.maigo.music.core.data.library.LibrarySettings
@@ -351,20 +350,14 @@ private fun reconnected(before: ConnectivityState, now: ConnectivityState): Bool
 /**
  * The bar while a source loads in the background in arrival order, online and without a failure of that loading:
  * offline, unreachable or after an error nothing loads until the connection comes back or « Retry » (the screen also
- * hides it on a failed page). The footer shows without a
- * connection, when the list holds only what the device kept: the whole cache ([LibraryMode.Cache]), or a server list
- * that did not load to its end.
+ * hides it on a failed page). Offline there is no footer: the offline banner says the list is what the device kept.
  */
 private fun listUiOf(state: LibraryListState?, connection: ConnectivityState): LibraryListUi {
     if (state == null) return LibraryListUi()
-    val offline = connection == ConnectivityState.NoConnection
     return LibraryListUi(
         ready = true,
         loadingBar = !state.sortApplied && connection == ConnectivityState.Online && state.failure == null,
         backgroundFailed = state.failure != null,
-        complete = state.complete,
-        offlineCount = state.count.takeIf {
-            it > 0 && offline && (state.mode == LibraryMode.Cache || !state.complete)
-        }
+        complete = state.complete
     )
 }

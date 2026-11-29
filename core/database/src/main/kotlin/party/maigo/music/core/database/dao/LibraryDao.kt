@@ -117,9 +117,6 @@ abstract class LibraryDao : CatalogRowsWriter() {
 
     open fun tracks(query: LibraryQuery): PagingSource<Int, LibraryTrackRow> = trackSource(query.toRoom())
 
-    /** The value of a `LibraryQueryBuilder.count` statement, again after each write to a table it reads. */
-    open fun observeCount(query: LibraryQuery): Flow<Int> = countFlow(query.toRoom()).distinctUntilChanged()
-
     /** The genres of [serverId], most albums first, then by name. */
     @Query("SELECT * FROM genres WHERE server_id = :serverId ORDER BY album_count DESC, id")
     abstract fun observeGenres(serverId: String): Flow<List<GenreEntity>>
@@ -260,20 +257,6 @@ abstract class LibraryDao : CatalogRowsWriter() {
         ]
     )
     protected abstract fun trackSource(query: SupportSQLiteQuery): PagingSource<Int, LibraryTrackRow>
-
-    @RawQuery(
-        observedEntities = [
-            AlbumEntity::class,
-            ArtistEntity::class,
-            PlaylistEntity::class,
-            TrackEntity::class,
-            AlbumArtistEntity::class,
-            AlbumGenreEntity::class,
-            TrackGenreEntity::class,
-            PageEntryEntity::class
-        ]
-    )
-    protected abstract fun countFlow(query: SupportSQLiteQuery): Flow<Int>
 
     @Query(
         "SELECT EXISTS(SELECT 1 FROM page_fetches AS f WHERE f.server_id = :serverId AND f.page_key IN (:keys) " +

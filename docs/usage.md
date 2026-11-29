@@ -39,7 +39,7 @@ Artists show their number of albums, playlists their number of tracks and their 
 
 - **Loading**: lists load page by page as the list scrolls. A filtered list, or a sort the server cannot give, shows the first pages in the order they arrive with a thin bar under the toolbar, keeps loading by itself, then takes its sort.
 - **Refresh**: pulling down loads the list again from the server. Coming back to the tab, or to maigo, loads it again when it is more than 15 minutes old. A failed load shows the same notification as the home, with **Retry**. When the connection comes back, the list goes on loading from where it stopped.
-- **Offline**: the list shows what the device kept, with filters and sort working on it, and a line such as "4 albums saved on the device" at the end. With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
+- **Offline**: the list shows what the device kept, with filters and sort working on it, and the offline banner says so (no count line at the end). With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
 
 ## Search
 

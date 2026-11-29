@@ -36,8 +36,6 @@ class HolderLibraryDao(private val holder: MaigoDatabaseHolder) : LibraryDao() {
 
     override fun tracks(query: LibraryQuery): PagingSource<Int, LibraryTrackRow> = delegate.tracks(query)
 
-    override fun observeCount(query: LibraryQuery): Flow<Int> = holder.observe { it.libraryDao().observeCount(query) }
-
     override fun observeGenres(serverId: String): Flow<List<GenreEntity>> =
         holder.observe { it.libraryDao().observeGenres(serverId) }
 
@@ -81,8 +79,6 @@ class HolderLibraryDao(private val holder: MaigoDatabaseHolder) : LibraryDao() {
     override fun playlistSource(query: SupportSQLiteQuery): PagingSource<Int, LibraryPlaylistRow> = error(UNUSED)
 
     override fun trackSource(query: SupportSQLiteQuery): PagingSource<Int, LibraryTrackRow> = error(UNUSED)
-
-    override fun countFlow(query: SupportSQLiteQuery): Flow<Int> = error(UNUSED)
 
     override fun isEmptyFlow(serverId: String, keys: List<String>): Flow<Boolean> = error(UNUSED)
 

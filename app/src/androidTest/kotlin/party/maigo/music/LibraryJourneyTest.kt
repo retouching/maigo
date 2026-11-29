@@ -1,7 +1,5 @@
 package party.maigo.music
 
-import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -14,7 +12,6 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.HiltAndroidTest
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -142,33 +139,24 @@ class LibraryJourneyTest : AppJourneyTest() {
     }
 
     @Test
-    fun offlineTheCachedAlbumsEndWithTheCountSavedOnTheDevice() {
+    fun offlineTheCachedAlbumsShowWithoutAnyFooter() {
         launch()
         waitForTag(FakeOpenSubsonicServer.TRACK_TILE_TAG)
         composeRule.waitForIdle()
 
-        // The home saved the albums it fetched, read back from the `albums` table. Offline from the start,
-        // the library reads that cache, so the count does not depend on how far a page load got.
+        // The home saved the albums it fetched. Offline from the start, the library reads that cache: the rows show
+        // and the offline banner is enough, so no « saved on the device » line closes the list.
         connectivity.setOnline(false)
         openTab(R.string.tab_library)
         waitForSelectedTab(R.string.tab_library)
         waitForTag(LibraryTags.LIST)
         waitForText("Album 001")
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
+        repeat(SCROLLS) {
             composeRule.onNodeWithTag(LibraryTags.LIST).performTouchInput { swipeUp(durationMillis = FLING_MILLIS) }
             composeRule.waitForIdle()
-            exists(hasTestTag(LibraryTags.FOOTER))
         }
-
-        val shown = composeRule.onNodeWithTag(LibraryTags.FOOTER).fetchSemanticsNode()
-            .config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        val expected = holder.database.openHelper.readableDatabase
-            .query("SELECT COUNT(*) FROM albums").use { cursor ->
-                cursor.moveToFirst()
-                cursor.getInt(0)
-            }
-        assertTrue("the cache holds $expected albums", expected > 0)
-        assertEquals(plural(LibraryR.plurals.library_saved_albums, expected), shown)
+        assertTrue(!exists(hasText("saved on the device", substring = true)))
+        assertTrue(!exists(hasText("enregistr", substring = true)))
     }
 
     @Test
@@ -185,5 +173,6 @@ class LibraryJourneyTest : AppJourneyTest() {
 
     private companion object {
         const val FLING_MILLIS = 60L
+        const val SCROLLS = 6
     }
 }

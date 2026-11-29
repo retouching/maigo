@@ -46,26 +46,6 @@
     <string name="library_decade_range">%1$d à %2$d</string>
     <string name="library_show_as_list">Afficher en liste</string>
     <string name="library_show_as_grid">Afficher en grille</string>
-    <plurals name="library_saved_albums">
-        <item quantity="one">%d album enregistré sur l\'appareil</item>
-        <item quantity="many">%d albums enregistrés sur l\'appareil</item>
-        <item quantity="other">%d albums enregistrés sur l\'appareil</item>
-    </plurals>
-    <plurals name="library_saved_artists">
-        <item quantity="one">%d artiste enregistré sur l\'appareil</item>
-        <item quantity="many">%d artistes enregistrés sur l\'appareil</item>
-        <item quantity="other">%d artistes enregistrés sur l\'appareil</item>
-    </plurals>
-    <plurals name="library_saved_playlists">
-        <item quantity="one">%d playlist enregistrée sur l\'appareil</item>
-        <item quantity="many">%d playlists enregistrées sur l\'appareil</item>
-        <item quantity="other">%d playlists enregistrées sur l\'appareil</item>
-    </plurals>
-    <plurals name="library_saved_tracks">
-        <item quantity="one">%d titre enregistré sur l\'appareil</item>
-        <item quantity="many">%d titres enregistrés sur l\'appareil</item>
-        <item quantity="other">%d titres enregistrés sur l\'appareil</item>
-    </plurals>
     <string name="library_empty_title">Bibliothèque vide</string>
     <string name="library_empty_body">Aucune musique sur le serveur pour l\'instant.</string>
     <string name="library_tab_offline_body">Rien n\'est encore enregistré sur l\'appareil.</string>

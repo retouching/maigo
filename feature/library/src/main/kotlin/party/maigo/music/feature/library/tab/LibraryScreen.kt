@@ -57,7 +57,6 @@ object LibraryTags {
     const val TOOLBAR = "library_toolbar"
     const val SKELETON = "library_skeleton"
     const val EMPTY_STATE = "library_empty_state"
-    const val FOOTER = "library_footer"
     const val REFRESH_ERROR = "library_refresh_error"
     const val FILTER_SHEET = "library_filter_sheet"
 }
@@ -66,7 +65,6 @@ internal const val TYPE_PINS = "pins"
 internal const val TYPE_TABS = "tabs"
 internal const val TYPE_TOOLBAR = "toolbar"
 internal const val TYPE_EMPTY = "empty"
-internal const val TYPE_FOOTER = "footer"
 
 /** How long a pull waits for its load to start before it drops the indicator (a list that has nothing to load). */
 private const val PULL_START_TIMEOUT_MILLIS = 1_000L
@@ -278,9 +276,6 @@ private fun LibraryList(
             LibraryBody.Loading -> skeletonItems(grid = state.grid)
             LibraryBody.Items -> {
                 rows(items, state.grid, targets)
-                state.list.offlineCount?.let { count ->
-                    fullItem(key = "footer", contentType = TYPE_FOOTER) { OfflineFooter(state.tab, count) }
-                }
             }
             LibraryBody.EmptyList -> Unit
             else -> fullItem(key = "empty-$body", contentType = TYPE_EMPTY) {

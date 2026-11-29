@@ -33,7 +33,6 @@ import kotlinx.collections.immutable.toImmutableList
 import party.maigo.music.core.designsystem.component.MaigoCover
 import party.maigo.music.core.designsystem.component.MaigoFilterChip
 import party.maigo.music.core.designsystem.component.MaigoFilterChipRow
-import party.maigo.music.core.designsystem.component.MaigoListFooter
 import party.maigo.music.core.designsystem.component.MaigoLoadingBar
 import party.maigo.music.core.designsystem.component.MaigoQuickTile
 import party.maigo.music.core.designsystem.component.MaigoSortMenu
@@ -194,20 +193,6 @@ internal fun Toolbar(
             MaigoLoadingBar(Modifier.align(Alignment.BottomStart).padding(bottom = sizes.chipRowOuterPadding))
         }
     }
-}
-
-@Composable
-internal fun OfflineFooter(tab: LibraryTab, count: Int) {
-    val plural = when (tab) {
-        LibraryTab.Albums -> R.plurals.library_saved_albums
-        LibraryTab.Artists -> R.plurals.library_saved_artists
-        LibraryTab.Playlists -> R.plurals.library_saved_playlists
-        LibraryTab.Tracks -> R.plurals.library_saved_tracks
-    }
-    MaigoListFooter(
-        text = pluralStringResource(plural, count, count),
-        modifier = Modifier.testTag(LibraryTags.FOOTER)
-    )
 }
 
 @Composable

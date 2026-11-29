@@ -44,22 +44,6 @@
     <string name="library_decade_range">%1$d to %2$d</string>
     <string name="library_show_as_list">Show as list</string>
     <string name="library_show_as_grid">Show as grid</string>
-    <plurals name="library_saved_albums">
-        <item quantity="one">%d album saved on the device</item>
-        <item quantity="other">%d albums saved on the device</item>
-    </plurals>
-    <plurals name="library_saved_artists">
-        <item quantity="one">%d artist saved on the device</item>
-        <item quantity="other">%d artists saved on the device</item>
-    </plurals>
-    <plurals name="library_saved_playlists">
-        <item quantity="one">%d playlist saved on the device</item>
-        <item quantity="other">%d playlists saved on the device</item>
-    </plurals>
-    <plurals name="library_saved_tracks">
-        <item quantity="one">%d track saved on the device</item>
-        <item quantity="other">%d tracks saved on the device</item>
-    </plurals>
     <string name="library_empty_title">Empty library</string>
     <string name="library_empty_body">No music on the server yet.</string>
     <string name="library_tab_offline_body">Nothing is saved on the device yet.</string>

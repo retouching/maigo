@@ -17,16 +17,14 @@ enum class LibraryMode { Remote, Cache }
  * What the screen shows around a list. [complete]: every part was loaded to its end (always true in
  * [LibraryMode.Cache]).
  * [sortApplied]: false while a source the server does not sort is still loading and shows in arrival order (the thin
- * loading bar); unfiltered albums follow the server's sort and are always sorted. [count]: the rows the list reads,
- * with the same statement as the list (the « N … saved on the device » footer). [failure]: why the background loading
- * of an incomplete source stopped (null while it loads, once it ends, or before it starts); it stays until a new load
- * starts ([LibraryRepository.resume], a return of the connection, a new collection of the list).
+ * loading bar); unfiltered albums follow the server's sort and are always sorted. [failure]: why the background
+ * loading of an incomplete source stopped (null while it loads, once it ends, or before it starts); it stays until a
+ * new load starts ([LibraryRepository.resume], a return of the connection, a new collection of the list).
  */
 data class LibraryListState(
     val mode: LibraryMode,
     val complete: Boolean,
     val sortApplied: Boolean,
-    val count: Int,
     val failure: DomainError? = null
 )
 

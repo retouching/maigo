@@ -278,27 +278,17 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun `7_9 offline with a cache the footer counts what the device kept, per tab`() {
-        val offline = ready.copy(
-            connection = ConnectivityState.NoConnection,
-            list = LibraryListUi(ready = true, offlineCount = 4)
-        )
+    fun `7_9 offline with a cache shows the cached rows and no footer, on every tab`() {
+        val offline = ready.copy(connection = ConnectivityState.NoConnection)
         show(offline, PagingData.from(albums))
-        composeRule.onNodeWithText("4 albums saved on the device").assertIsDisplayed()
+        composeRule.onNodeWithText("4 albums saved on the device").assertDoesNotExist()
 
-        current.value = offline.copy(tab = LibraryTab.Tracks, list = LibraryListUi(ready = true, offlineCount = 1))
-        composeRule.onNodeWithText("1 track saved on the device").assertIsDisplayed()
-        current.value = offline.copy(tab = LibraryTab.Artists, list = LibraryListUi(ready = true, offlineCount = 2))
-        composeRule.onNodeWithText("2 artists saved on the device").assertIsDisplayed()
-        current.value = offline.copy(tab = LibraryTab.Playlists, list = LibraryListUi(ready = true, offlineCount = 3))
-        composeRule.onNodeWithText("3 playlists saved on the device").assertIsDisplayed()
-    }
-
-    @Test
-    fun `no footer online`() {
-        show(ready, PagingData.from(albums))
-
-        composeRule.onNodeWithTag(LibraryTags.FOOTER).assertDoesNotExist()
+        current.value = offline.copy(tab = LibraryTab.Tracks)
+        composeRule.onNodeWithText("saved on the device", substring = true).assertDoesNotExist()
+        current.value = offline.copy(tab = LibraryTab.Artists)
+        composeRule.onNodeWithText("saved on the device", substring = true).assertDoesNotExist()
+        current.value = offline.copy(tab = LibraryTab.Playlists)
+        composeRule.onNodeWithText("saved on the device", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -553,8 +543,7 @@ class LibraryScreenTest {
         val tiles = persistentListOf(pin("al-9").toTile())
         val offline = ready.copy(
             pins = tiles,
-            connection = ConnectivityState.NoConnection,
-            list = LibraryListUi(ready = true, offlineCount = 4)
+            connection = ConnectivityState.NoConnection
         )
         show(offline, PagingData.from(albums))
 
@@ -564,7 +553,7 @@ class LibraryScreenTest {
         composeRule.onNodeWithText("Titres").assertIsDisplayed()
         composeRule.onNodeWithText("Filtres").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Afficher en liste").assertIsDisplayed()
-        composeRule.onNodeWithText("4 albums enregistrés sur l'appareil").assertIsDisplayed()
+        composeRule.onNodeWithText("enregistrés sur l'appareil", substring = true).assertDoesNotExist()
 
         current.value = ready.copy(
             filters = LibraryFilters(genres = setOf("Jazz")),

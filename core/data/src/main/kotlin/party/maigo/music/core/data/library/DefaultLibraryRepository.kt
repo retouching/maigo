@@ -92,16 +92,12 @@ constructor(
             dao.observeShape(status, serverId, plan).flatMapLatest { shape ->
                 val source = plan.sourceFor(shape.complete).takeIf { shape.remote }
                 val key = listKey(serverId, plan)
-                combine(
-                    dao.observeCount(LibraryQueryBuilder.count(serverId, plan.tab, plan.filters, source)),
-                    background.failure(key)
-                ) { count, failure ->
+                background.failure(key).map { failure ->
                     val complete = !shape.remote || shape.complete
                     LibraryListState(
                         mode = if (shape.remote) LibraryMode.Remote else LibraryMode.Cache,
                         complete = complete,
                         sortApplied = complete || plan.serverSorted,
-                        count = count,
                         failure = failure.takeIf { shape.remote && !complete }
                     )
                 }
