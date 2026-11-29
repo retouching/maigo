@@ -62,6 +62,10 @@ android {
         generateLocaleConfig = true
     }
 
+    // The fake OpenSubsonic server is shared: the journeys on a device and its own JVM test compile the same files.
+    sourceSets["test"].kotlin.directories.add("src/fakeServer/kotlin")
+    sourceSets["androidTest"].kotlin.directories.add("src/fakeServer/kotlin")
+
     buildFeatures {
         buildConfig = true
     }
@@ -132,8 +136,14 @@ dependencies {
     androidTestImplementation(projects.core.testing)
     androidTestImplementation(libs.hilt.android.testing)
     androidTestImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.kotlinx.serialization.json)
     androidTestImplementation(libs.androidx.room.runtime)
     kspAndroidTest(libs.hilt.compiler)
+}
+
+// Detekt only reads src/main and src/test by default: the shared fake server is analysed too.
+detekt {
+    source.from("src/fakeServer/kotlin")
 }
 
 // The JUnit Jupiter jars of :core:testing both ship META-INF/LICENSE-notice.md: drop it from the test APK only.

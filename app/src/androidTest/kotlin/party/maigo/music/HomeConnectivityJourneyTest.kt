@@ -137,7 +137,7 @@ class HomeConnectivityJourneyTest {
         launch()
 
         waitForHome()
-        composeRule.onNodeWithText("Road Mix").assertIsDisplayed()
+        composeRule.onNodeWithTag(FakeOpenSubsonicServer.TRACK_TILE_TAG).assertIsDisplayed()
         assertNoBanner()
         composeRule.onAllNodes(hasTestTag(HomeTags.REFRESH_ERROR)).assertCountEquals(0)
     }
