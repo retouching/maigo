@@ -45,6 +45,7 @@ Every point below is something the owner corrected at least once. Read this file
 - An empty home section is hidden, and so is a home filter chip whose filter would show nothing (« Tout » / « All » always stays); when the selected chip disappears, the home goes back to All. The fixed decades do not keep the Albums chip alive.
 - A Library tab with nothing (no playlist, no album…) shows the per-tab title-only empty state (« Aucune playlist » / « No playlists »…), without a sentence under it.
 - Offline, the Library tabs show the cached rows with no footer line such as « N albums enregistrés sur l'appareil » (owner, 2026-11-29): the offline banner is enough, as on the search. The empty state « nothing saved on the device » (nothing cached) stays.
+- Pages and tabs change with no animation (owner, 2026-11-29): the default 700 ms Navigation fade looked slow and the system back gesture blended both pages. No fade, no slide, no predictive back preview; a new page transition needs a mockup and the owner's validation.
 
 ## Server brands and licenses
 

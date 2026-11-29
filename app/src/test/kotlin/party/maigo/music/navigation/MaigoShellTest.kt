@@ -1,16 +1,19 @@
 package party.maigo.music.navigation
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -88,6 +91,43 @@ class MaigoShellTest {
     }
 
     private fun screens() = navController.currentBackStack.value.map { it.destination }.filterNot { it is NavGraph }
+
+    @Test
+    fun `pages and tabs change with no animation, back included`() {
+        show()
+        composeRule.mainClock.autoAdvance = false
+        fun oneFrameShowsOnly(text: String) {
+            repeat(FRAMES) { composeRule.mainClock.advanceTimeByFrame() }
+            composeRule.onAllNodesWithTag(STAND_IN_SCREEN).assertCountEquals(1)
+            shows(text)
+        }
+        composeRule.runOnIdle { actions.openAlbum("a1") }
+        oneFrameShowsOnly("album:a1")
+        composeRule.runOnIdle { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        oneFrameShowsOnly("home")
+        tab("Search").performClick()
+        oneFrameShowsOnly("search")
+    }
+
+    @Test
+    fun `the system back gesture shows no preview of the page below`() {
+        show()
+        act { openAlbum("a1") }
+        val album = composeRule.onNodeWithTag(STAND_IN_SCREEN)
+        val before = album.getUnclippedBoundsInRoot()
+        val dispatcher = composeRule.activity.onBackPressedDispatcher
+        composeRule.runOnIdle {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 1200f, 0.1f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(400f, 1200f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        composeRule.waitForIdle()
+        // The page under it is composed but stays hidden: the album keeps its place and size, nothing shrinks.
+        val during = composeRule.onNode(hasText("album:a1")).getUnclippedBoundsInRoot()
+        assertEquals(before, during)
+        composeRule.runOnIdle { dispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        shows("home")
+    }
 
     @Test
     fun `each tab keeps its own stack`() {
@@ -374,3 +414,6 @@ class MaigoShellTest {
         else -> route.orEmpty().substringAfterLast('.').substringBefore('/')
     }
 }
+
+/** About 100 ms: the host swaps pages within a few frames, the default 700 ms fade kept both on screen. */
+private const val FRAMES = 6

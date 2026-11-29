@@ -1,5 +1,7 @@
 package party.maigo.music.navigation
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,6 +38,8 @@ import party.maigo.music.feature.settings.navigation.SettingsSearchDestination
  * search with its keyboard). Screens never go under the bar: the host takes the height left above it. The bar pads
  * itself for the system navigation bar; without the bar, the host pads for the navigation bar and the keyboard, so
  * the settings search results end above the keyboard (the add-server form's own `imePadding` then adds nothing).
+ * Pages and tabs change with no animation (owner, 2026-11-29): no fade, no slide, and the system back gesture
+ * shows no preview of the page below.
  *
  * Tests give their own [sessionEvents], [navController] and stand-in [screens].
  */
@@ -75,6 +79,12 @@ internal fun MaigoShell(
                 .weight(1f)
                 .then(if (barShown) Modifier else Modifier.windowInsetsPadding(HIDDEN_BAR_INSETS))
                 .testTag(ShellTags.CONTENT),
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
+            predictivePopEnterTransition = { EnterTransition.None },
+            predictivePopExitTransition = { ExitTransition.None },
             builder = graph
         )
         if (tab != null) ShellBottomBar(current = tab, navigator = navigator)
