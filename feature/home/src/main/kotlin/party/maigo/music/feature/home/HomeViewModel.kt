@@ -43,7 +43,7 @@ private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
 private const val EVENING_START_HOUR = 18
 
-/** The errors that mean « no connection »: nothing else may claim it. */
+/** The errors that mean « no connection » or « server unreachable »: nothing else may claim either. */
 private val NETWORK_ERRORS =
     setOf<DomainError?>(DomainError.NetworkUnavailable, DomainError.Unreachable, DomainError.Timeout)
 

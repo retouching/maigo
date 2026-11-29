@@ -34,8 +34,9 @@ interface ServerRepository {
      * Forgets a server whose credentials the server rejected, with everything kept for it. Order, so a failure
      * on the way never leaves a server shown as valid without its credentials: the row (its cache goes by
      * cascade) first, then the known origin, the credentials, and last the cover credentials and the cover
-     * cache. A failure on the row changes nothing. A later failure does not stop the remaining steps, and
-     * is reported once they all ran.
+     * cache. A failure on the row changes nothing. Once the row is gone the result is a success: a later
+     * failure does not stop the remaining steps, it is logged, and leftover credentials are purged at the next
+     * start.
      */
     suspend fun signOut(serverId: String): AppResult<Unit>
 }
