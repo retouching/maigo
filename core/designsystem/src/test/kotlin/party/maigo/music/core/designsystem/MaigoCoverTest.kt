@@ -40,6 +40,7 @@ import org.robolectric.annotation.GraphicsMode
 import party.maigo.music.core.designsystem.component.COVER_FADE_MILLIS
 import party.maigo.music.core.designsystem.component.MaigoCover
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
+import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 @RunWith(RobolectricTestRunner::class)
@@ -169,6 +170,30 @@ class MaigoCoverTest {
         assertTrue(factory is CrossfadeTransition.Factory)
         assertEquals(COVER_FADE_MILLIS, (factory as CrossfadeTransition.Factory).durationMillis)
         assertEquals(150, COVER_FADE_MILLIS)
+    }
+
+    @Test
+    fun `the image does not fade when the animations local is false`() {
+        val factories = CopyOnWriteArrayList<Transition.Factory>()
+        SingletonImageLoader.setUnsafe(
+            ImageLoader.Builder(RuntimeEnvironment.getApplication())
+                .components { add(FactoryRecorder(factories)) }
+                .build()
+        )
+        try {
+            composeRule.setContent {
+                MaigoTheme {
+                    CompositionLocalProvider(LocalAnimationsEnabled provides false) {
+                        MaigoCover("cover", placeholder, RectangleShape, 48.dp)
+                    }
+                }
+            }
+            composeRule.waitUntil(timeoutMillis = 5_000) { factories.isNotEmpty() }
+        } finally {
+            SingletonImageLoader.reset()
+        }
+
+        assertEquals(Transition.Factory.NONE, factories.first())
     }
 
     @Test

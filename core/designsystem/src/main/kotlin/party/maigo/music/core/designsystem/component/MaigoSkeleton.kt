@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.translate
+import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 private const val SHIMMER_MILLIS = 1300
@@ -63,7 +64,7 @@ fun MaigoSkeleton(modifier: Modifier = Modifier, shape: Shape = RectangleShape) 
 
 @Composable
 private fun shimmerPhase(): State<Float> {
-    if (!rememberAnimationsEnabled()) return remember { mutableFloatStateOf(STATIC_PHASE) }
+    if (!LocalAnimationsEnabled.current) return remember { mutableFloatStateOf(STATIC_PHASE) }
     return rememberInfiniteTransition(label = "skeleton").animateFloat(
         initialValue = 0f,
         targetValue = 1f,

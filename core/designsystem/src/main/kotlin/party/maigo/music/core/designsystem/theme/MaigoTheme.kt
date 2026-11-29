@@ -48,7 +48,9 @@ fun MaigoTheme(content: @Composable () -> Unit) {
     val materialColors = remember(colors) { colors.toColorScheme() }
     val materialTypography = remember(typography) { typography.toMaterial() }
     val materialShapes = remember(shapes) { shapes.toMaterial() }
+    val animationsEnabled = rememberAnimationsEnabled()
     CompositionLocalProvider(
+        LocalAnimationsEnabled provides animationsEnabled,
         LocalMaigoColors provides colors,
         LocalMaigoTypography provides typography,
         LocalMaigoSpacing provides MaigoSpacing(),

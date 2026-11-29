@@ -18,6 +18,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
+import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 
 internal const val COVER_FADE_MILLIS = 150
 
@@ -38,7 +39,7 @@ private fun coverRequest(context: PlatformContext, model: Any?, sizePx: Int, fad
 fun MaigoCover(model: Any?, placeholder: CoverPlaceholder, shape: Shape, size: Dp, modifier: Modifier = Modifier) {
     val sizePx = with(LocalDensity.current) { size.roundToPx().coerceAtLeast(1) }
     val context = LocalPlatformContext.current
-    val fade = rememberAnimationsEnabled()
+    val fade = LocalAnimationsEnabled.current
     val request = remember(model, sizePx, context, fade) { coverRequest(context, model, sizePx, fade) }
     val gradient = remember(placeholder) { Brush.linearGradient(listOf(placeholder.start, placeholder.end)) }
     Box(modifier = modifier.size(size).clip(shape).background(gradient)) {

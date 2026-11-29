@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import party.maigo.music.core.designsystem.icon.MaigoIcons
+import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 private class LastShown(var state: MaigoConnectivityState)
@@ -41,7 +42,7 @@ fun MaigoConnectivityBanner(
     serverBackOnlineText: String,
     modifier: Modifier = Modifier
 ) {
-    val animated = rememberAnimationsEnabled()
+    val animated = LocalAnimationsEnabled.current
     val last = remember { LastShown(MaigoConnectivityState.NoConnection) }
     val shown = if (state == MaigoConnectivityState.Hidden) last.state else state
     SideEffect { last.state = shown }

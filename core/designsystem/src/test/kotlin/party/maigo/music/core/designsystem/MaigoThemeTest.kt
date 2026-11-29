@@ -1,5 +1,7 @@
 package party.maigo.music.core.designsystem
 
+import android.content.ContentResolver
+import android.provider.Settings
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -9,6 +11,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import party.maigo.music.core.designsystem.theme.LocalAnimationsEnabled
 import party.maigo.music.core.designsystem.theme.MaigoTheme
 
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +31,32 @@ class MaigoThemeTest {
         assertEquals(Color(0xFF5FB0EA), scheme.primary)
         assertEquals(Color(0xFF101824), scheme.background)
         assertEquals(Color(0xFF182335), scheme.surface)
+    }
+
+    private fun setAnimatorScale(resolver: ContentResolver, scale: Float) {
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, scale)
+    }
+
+    @Test
+    fun `the theme provides the animations setting once and follows it`() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        setAnimatorScale(resolver, 1f)
+        var enabled = false
+        composeRule.setContent { MaigoTheme { enabled = LocalAnimationsEnabled.current } }
+        composeRule.waitForIdle()
+        assertEquals(true, enabled)
+
+        setAnimatorScale(resolver, 0f)
+        composeRule.waitForIdle()
+        assertEquals(false, enabled)
+    }
+
+    @Test
+    fun `the animations local defaults to enabled without the theme`() {
+        var enabled = false
+        composeRule.setContent { enabled = LocalAnimationsEnabled.current }
+        composeRule.waitForIdle()
+        assertEquals(true, enabled)
     }
 
     @Test
