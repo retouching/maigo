@@ -40,6 +40,10 @@ Every point below is something the owner corrected at least once. Read this file
 - Store the server type and version so behavior can adapt to what each server supports.
 - Mobile data limits come later as a setting; do not block features on metered networks for now.
 
+- Home sections never repeat an album (owner, 2026-11-29): an album shows only in the first section that has it, in display order: quick tiles, Recent, Most played, New albums, Random, then the genre rows. The dedupe runs where `HomeContent` is built (`DefaultHomeRepository`), never in composition, and the lists are fetched larger than their row so each row stays full when the server has enough albums.
+- An empty home section is hidden, and so is a home filter chip whose filter would show nothing (« Tout » / « All » always stays); when the selected chip disappears, the home goes back to All. The fixed decades do not keep the Albums chip alive.
+- A Library tab with nothing (no playlist, no album…) shows the per-tab title-only empty state (« Aucune playlist » / « No playlists »…), without a sentence under it.
+
 ## Network
 
 - User-Agent: `maigo/<versionName>+<versionCode> (Android <release>; API <sdk>; <buildType>) okhttp/<version>` toward saved or validating server origins, a short `maigo/<major.minor> (Android)` elsewhere. The last token names the real HTTP stack and changes if a request does not go through OkHttp.

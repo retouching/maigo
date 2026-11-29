@@ -40,8 +40,8 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
         fresh: Boolean
     ) = delegate.writeHome(serverId, fetchedAt, lists, playlists, starred, browse, fresh)
 
-    override suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int, genreLimit: Int) =
-        delegate.snapshot(serverId, rowSize, playlistLimit, genreLimit)
+    override suspend fun snapshot(serverId: String, rowSize: Int, playlistLimit: Int, genreLimit: Int, listLimit: Int) =
+        delegate.snapshot(serverId, rowSize, playlistLimit, genreLimit, listLimit)
 
     override suspend fun clearStarred(serverId: String) = delegate.clearStarred(serverId)
 

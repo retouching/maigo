@@ -162,6 +162,14 @@ class HomeDaoTest {
     }
 
     @Test
+    fun `listLimit reads more entries than rowSize and defaults to rowSize`() = runTest {
+        replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
+
+        assertEquals(listOf("x1", "x2", "x3"), dao.snapshot("a", 2, PLAYLISTS, listLimit = 3).recent.map { it.id })
+        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2, PLAYLISTS).recent.map { it.id })
+    }
+
+    @Test
     fun `replacing a list drops the old entries and updates its fetch time`() = runTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
         replace("a", HomeListType.RECENT, 20, "x3", "x4")

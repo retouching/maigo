@@ -248,19 +248,88 @@ class HomeViewModelSectionsTest {
     }
 
     @Test
-    fun `a chip with nothing to show is not the empty library, and all brings everything back`() =
-        runTest(dispatcher.scheduler) {
-            home.content.value = everything().copy(tiles = listOf(HomeTile.Favorites))
-            val viewModel = viewModel()
+    fun `a chip whose filter would show nothing is hidden, all always stays`() = runTest(dispatcher.scheduler) {
+        home.content.value = everything().copy(tiles = listOf(HomeTile.Favorites), artists = emptyList())
+        val viewModel = viewModel()
 
-            viewModel.onAction(HomeAction.SelectFilter(HomeFilter.Playlists))
-            runCurrent()
-            assertTrue(viewModel.loaded().tileRows.isEmpty())
+        assertEquals(listOf(HomeFilter.All, HomeFilter.Albums), viewModel.uiState.value.filters)
+    }
 
-            viewModel.onAction(HomeAction.SelectFilter(HomeFilter.All))
-            runCurrent()
-            assertEquals(1, viewModel.loaded().tileRows.flatten().size)
-        }
+    @Test
+    fun `the albums chip is hidden when there is no album tile nor album section`() = runTest(dispatcher.scheduler) {
+        home.content.value = blank.copy(tiles = listOf(HomeTile.Favorites, HomeTile.PlaylistTile("p1", "Mix", null)))
+        val viewModel = viewModel()
+
+        assertEquals(listOf(HomeFilter.All, HomeFilter.Playlists), viewModel.uiState.value.filters)
+    }
+
+    @Test
+    fun `a chip hidden then refilled does not come back selected`() = runTest(dispatcher.scheduler) {
+        home.content.value = everything()
+        val viewModel = viewModel()
+        viewModel.onAction(HomeAction.SelectFilter(HomeFilter.Playlists))
+        runCurrent()
+
+        home.content.value = everything().copy(tiles = listOf(HomeTile.Favorites))
+        runCurrent()
+        assertEquals(HomeFilter.All, viewModel.uiState.value.filter)
+
+        home.content.value = everything()
+        runCurrent()
+        assertEquals(HomeFilter.All, viewModel.uiState.value.filter)
+    }
+
+    @Test
+    fun `outside the loaded state only the all chip is shown`() = runTest(dispatcher.scheduler) {
+        home.content.value = blank
+        val viewModel = viewModel()
+
+        assertEquals(HomeUiContent.EmptyLibrary, viewModel.uiState.value.content)
+        assertEquals(listOf(HomeFilter.All), viewModel.uiState.value.filters)
+    }
+
+    @Test
+    fun `every chip is shown when every filter has something`() = runTest(dispatcher.scheduler) {
+        home.content.value = everything()
+        val viewModel = viewModel()
+
+        assertEquals(HomeFilter.entries, viewModel.uiState.value.filters)
+    }
+
+    @Test
+    fun `the fixed decades alone do not keep the albums chip`() = runTest(dispatcher.scheduler) {
+        home.content.value = blank.copy(artists = listOf(ArtistCard("ar1", "Mira", null)))
+        val viewModel = viewModel()
+
+        assertEquals(listOf(HomeFilter.All, HomeFilter.Artists), viewModel.uiState.value.filters)
+    }
+
+    @Test
+    fun `the selected chip falls back to all when its filter empties`() = runTest(dispatcher.scheduler) {
+        home.content.value = everything()
+        val viewModel = viewModel()
+        viewModel.onAction(HomeAction.SelectFilter(HomeFilter.Playlists))
+        runCurrent()
+        assertEquals(HomeFilter.Playlists, viewModel.uiState.value.filter)
+
+        home.content.value = everything().copy(tiles = listOf(HomeTile.Favorites, HomeTile.AlbumTile("a1", "A", null)))
+        runCurrent()
+
+        assertEquals(HomeFilter.All, viewModel.uiState.value.filter)
+        assertEquals(2, viewModel.loaded().tileRows.flatten().size)
+    }
+
+    @Test
+    fun `selecting a hidden chip shows all`() = runTest(dispatcher.scheduler) {
+        home.content.value = everything().copy(tiles = listOf(HomeTile.Favorites))
+        val viewModel = viewModel()
+
+        viewModel.onAction(HomeAction.SelectFilter(HomeFilter.Playlists))
+        runCurrent()
+
+        assertEquals(HomeFilter.All, viewModel.uiState.value.filter)
+        assertEquals(1, viewModel.loaded().tileRows.flatten().size)
+    }
 
     @Test
     fun `the chip goes back to all when the server changes`() = runTest(dispatcher.scheduler) {

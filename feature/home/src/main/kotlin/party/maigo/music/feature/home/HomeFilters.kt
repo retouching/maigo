@@ -37,6 +37,21 @@ internal fun HomeUiContent.Loaded.filteredBy(filter: HomeFilter): HomeUiContent.
     )
 }
 
+/**
+ * The chips to show: [HomeFilter.All] always, the others only when their filter keeps something. The fixed decades
+ * do not count, they would keep the albums chip alive on a home with no album.
+ */
+internal fun HomeUiContent.Loaded.availableFilters(): ImmutableList<HomeFilter> =
+    HomeFilter.entries.filter { it == HomeFilter.All || filteredBy(it).hasItems() }.toImmutableList()
+
+private fun HomeUiContent.Loaded.hasItems() = tileRows.isNotEmpty() ||
+    recent.isNotEmpty() ||
+    frequent.isNotEmpty() ||
+    newest.isNotEmpty() ||
+    random.isNotEmpty() ||
+    artists.isNotEmpty() ||
+    genreRows.isNotEmpty()
+
 private fun HomeTileUi.isPlaylist() = this is HomeTileUi.Media && menu is MenuTarget.Playlist
 
 internal fun List<HomeTileUi>.inRows(): ImmutableList<ImmutableList<HomeTileUi>> =

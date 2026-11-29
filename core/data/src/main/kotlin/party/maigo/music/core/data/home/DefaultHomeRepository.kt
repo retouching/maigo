@@ -69,24 +69,40 @@ class DefaultHomeRepository @Inject constructor(
      */
     override fun observeHome(serverId: String): Flow<HomeContent> = dao.observeHomeInvalidation(serverId)
         .conflate()
-        .map { dao.snapshot(serverId, ROW_SIZE, MAX_TILES).toContent(serverId) }
+        .map { dao.snapshot(serverId, ROW_SIZE, MAX_TILES, listLimit = MAX_FETCH_SIZE).toContent(serverId) }
         .distinctUntilChanged()
         .flowOn(dispatchers.io)
 
+    /**
+     * An album shows in the first section that has it, in display order: the quick-access tiles, Recent, Most
+     * played, New albums, Random, then the genre rows. The lists are fetched larger than their row
+     * ([FETCH_SIZES]), so a row is cut at [ROW_SIZE] after the albums already shown are skipped.
+     */
     private fun HomeSnapshot.toContent(serverId: String): HomeContent {
-        fun AlbumEntity.card() = toCard(serverId, albumArtistIds[id])
-        val recentAlbums = recent.distinctBy { it.id }
-        val tiles = tiles(serverId, starredTrackCount, playlists, recentAlbums, albumArtistIds)
+        val shown = mutableSetOf<String>()
+
+        fun List<AlbumEntity>.section(): List<AlbumCard> = distinctBy { it.id }
+            .filter { it.id !in shown }
+            .take(ROW_SIZE)
+            .onEach { shown += it.id }
+            .map { it.toCard(serverId, albumArtistIds[it.id]) }
+
+        val tiles = tiles(serverId, starredTrackCount, playlists, recent.distinctBy { it.id }, albumArtistIds)
+        shown += tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id }
+        val recentCards = recent.section()
+        val frequentCards = frequent.section()
+        val newestCards = newest.section()
+        val randomCards = random.section()
         return HomeContent(
             tiles = tiles,
             categoryTiles = categoryTiles(tiles.isEmpty() && lists.isNotEmpty(), genres),
-            recent = recentAlbums.map { it.card() },
-            frequent = frequent.distinctBy { it.id }.map { it.card() },
-            newest = newest.distinctBy { it.id }.map { it.card() },
-            random = random.distinctBy { it.id }.map { it.card() },
+            recent = recentCards,
+            frequent = frequentCards,
+            newest = newestCards,
+            random = randomCards,
             artists = artists.map { ArtistCard(it.id, it.name, cover(serverId, it.coverArtId)) },
             genreRows = genreAlbums
-                .map { row -> GenreRow(row.name, row.albums.distinctBy { it.id }.map { it.card() }) }
+                .map { row -> GenreRow(row.name, row.albums.section()) }
                 .filter { it.albums.isNotEmpty() },
             isEmptyCache = lists.isEmpty()
         )
@@ -148,7 +164,7 @@ class DefaultHomeRepository @Inject constructor(
     private suspend fun fetchAll(credentials: ServerCredentials): Fetched<HomeFetch> = coroutineScope {
         val settledBefore = flusher.settled()
         val lists = LIST_TYPES.map { (list, type) ->
-            list to async { provider.albumList(credentials, type, ROW_SIZE, 0) }
+            list to async { provider.albumList(credentials, type, FETCH_SIZES.getValue(list), 0) }
         }
         val starred = async { provider.starred(credentials) }
         val playlists = async { provider.playlists(credentials) }
@@ -174,7 +190,7 @@ class DefaultHomeRepository @Inject constructor(
         }
         val genreResults = genreNames.map { name ->
             HomeListType.genre(name) to async {
-                provider.albumList(credentials, AlbumListQuery.ByGenre(name), ROW_SIZE, 0)
+                provider.albumList(credentials, AlbumListQuery.ByGenre(name), GENRE_FETCH_SIZE, 0)
             }
         }.map { (list, call) -> list to call.await() }
         val results = listResults.map { it.second } + genreResults.map { it.second } +
@@ -227,6 +243,7 @@ class DefaultHomeRepository @Inject constructor(
 
     private companion object {
         const val ROW_SIZE = 20
+        const val GENRE_FETCH_SIZE = 40
         const val MAX_TILES = 8
         const val MAX_AGE_MILLIS = PageRefresher.MAX_AGE_MILLIS
         const val HOME_KEY = "home"
@@ -237,5 +254,19 @@ class DefaultHomeRepository @Inject constructor(
             HomeListType.RANDOM to AlbumListQuery.Random
         )
         val LISTS = LIST_TYPES.map { it.first }
+
+        /**
+         * Sizes asked from the server: a row shows [ROW_SIZE] albums once those of the sections before it are skipped.
+         * Recent loses at most the 8 tiles, Most played those and Recent (28), New albums those and Most played (48);
+         * Random and the genre lists are drawn from the whole library, so a margin is enough. The artist query of the
+         * snapshot is chunked by 500 ids, so a bigger size never reaches SQLite's variable limit.
+         */
+        val FETCH_SIZES = mapOf(
+            HomeListType.RECENT to 30,
+            HomeListType.FREQUENT to 50,
+            HomeListType.NEWEST to 70,
+            HomeListType.RANDOM to 40
+        )
+        val MAX_FETCH_SIZE = maxOf(FETCH_SIZES.values.max(), GENRE_FETCH_SIZE)
     }
 }

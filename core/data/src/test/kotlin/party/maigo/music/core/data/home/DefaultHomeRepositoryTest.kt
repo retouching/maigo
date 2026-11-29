@@ -205,11 +205,14 @@ class DefaultHomeRepositoryTest {
         provider.albumLists[AlbumListQuery.Random] = AppResult.Success(
             listOf(AlbumDto(id = "q1", name = "Q1", displayArtist = "Duo", artistId = "ar-q"))
         )
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(
+            listOf(AlbumDto(id = "f1", name = "F1", displayArtist = "Duo", artistId = "ar-f"))
+        )
         repository.refresh("s", force = false)
 
         val home = repository.observeHome("s").first()
 
-        assertEquals(listOf("ar-b", "ar-solo", null), home.recent.map { it.artistId })
+        assertEquals(listOf("ar-f"), home.frequent.map { it.artistId })
         assertEquals(
             listOf("ar-b", "ar-solo", null),
             home.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.artistId }
@@ -222,10 +225,11 @@ class DefaultHomeRepositoryTest {
         assertEquals(AppResult.Success(Unit), repository.refresh("s", force = false))
         val home = repository.observeHome("s").first()
         assertFalse(home.isEmptyCache)
-        assertEquals(listOf("r1", "r2", "r3"), home.recent.map { it.id })
+        assertEquals(listOf("r1", "r2", "r3"), home.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
+        assertTrue(home.recent.isEmpty())
         assertEquals(listOf("f1", "f2"), home.frequent.map { it.id })
         assertEquals(listOf("n1", "n2"), home.newest.map { it.id })
-        assertEquals(AlbumCard("r1", "Name r1", "Artist", CoverArt("s", "cov-r1")), home.recent.first())
+        assertEquals(AlbumCard("f1", "Name f1", "Artist", CoverArt("s", "cov-f1")), home.frequent.first())
         assertEquals(
             setOf(
                 AlbumListQuery.Recent,
@@ -237,12 +241,12 @@ class DefaultHomeRepositoryTest {
             ),
             provider.albumListRequests.map { it.first }.toSet()
         )
-        assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
+        assertTrue(provider.albumListRequests.all { it.third == 0 })
     }
 
     @Test
     fun `rows hold at most 20 albums`() = runTest {
-        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 25))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 40))
         repository.refresh("s", force = false)
         assertEquals(20, repository.observeHome("s").first().recent.size)
     }
@@ -299,7 +303,7 @@ class DefaultHomeRepositoryTest {
             repository.refresh("s", force = false)
             val next = awaitItem()
             assertFalse(next.isEmptyCache)
-            assertEquals(listOf("r1", "r2", "r3"), next.recent.map { it.id })
+            assertEquals(listOf("r1", "r2", "r3"), next.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
             assertEquals(listOf("f1", "f2"), next.frequent.map { it.id })
             assertEquals(listOf("n1", "n2"), next.newest.map { it.id })
             cancelAndIgnoreRemainingEvents()
@@ -441,6 +445,88 @@ class DefaultHomeRepositoryTest {
     private fun home() = repository.observeHome("s")
 
     @Test
+    fun `an album of the tiles is not in recent`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 12))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals((1..8).map { "r$it" }, content.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
+        assertEquals((9..12).map { "r$it" }, content.recent.map { it.id })
+    }
+
+    @Test
+    fun `an album shows in the first section that has it, in display order`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 12))
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("r", 12).drop(8) + albums("f", 2))
+        provider.albumLists[AlbumListQuery.Newest] = AppResult.Success(albums("f", 1) + albums("n", 1))
+        provider.albumLists[AlbumListQuery.Random] = AppResult.Success(albums("n", 1) + albums("q", 1))
+        provider.albumLists[AlbumListQuery.ByGenre("Jazz")] = AppResult.Success(albums("q", 1) + albums("j", 1))
+        provider.albumLists[AlbumListQuery.ByGenre("Folk")] = AppResult.Success(albums("j", 1) + albums("k", 1))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals(listOf("r9", "r10", "r11", "r12"), content.recent.map { it.id })
+        assertEquals(listOf("f1", "f2"), content.frequent.map { it.id })
+        assertEquals(listOf("n1"), content.newest.map { it.id })
+        assertEquals(listOf("q1"), content.random.map { it.id })
+        assertEquals(listOf(listOf("j1"), listOf("k1")), content.genreRows.map { row -> row.albums.map { it.id } })
+    }
+
+    @Test
+    fun `an album past the 20th of a list still gets its artist`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(
+            albums("r", 30).map { if (it.id == "r25") it.copy(artistId = "ar-25") else it }
+        )
+        repository.refresh("s", force = false)
+        val recent = home().first().recent
+        assertEquals("ar-25", recent.single { it.id == "r25" }.artistId)
+    }
+
+    @Test
+    fun `a playlist tile leaves one album tile less and Recent starts at the next album`() = runTest {
+        provider.playlistsResult = AppResult.Success(listOf(playlist("p1", "2025-06-01T00:00:00Z")))
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 12))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals(HomeTile.PlaylistTile("p1", "PL p1", null), content.tiles.first())
+        assertEquals((1..7).map { "r$it" }, content.tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id })
+        assertEquals((8..12).map { "r$it" }, content.recent.map { it.id })
+    }
+
+    @Test
+    fun `a section hidden by the dedupe is empty`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 3))
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("r", 2))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertTrue(content.recent.isEmpty())
+        assertTrue(content.frequent.isEmpty())
+    }
+
+    @Test
+    fun `rows stay full after the dedupe when the lists hold enough albums`() = runTest {
+        provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(albums("r", 30))
+        provider.albumLists[AlbumListQuery.Frequent] = AppResult.Success(albums("r", 28) + albums("f", 22))
+        provider.albumLists[AlbumListQuery.Newest] =
+            AppResult.Success(albums("r", 28) + albums("f", 20) + albums("n", 22))
+        repository.refresh("s", force = false)
+        val content = home().first()
+        assertEquals((9..28).map { "r$it" }, content.recent.map { it.id })
+        assertEquals((1..20).map { "f$it" }, content.frequent.map { it.id })
+        assertEquals((1..20).map { "n$it" }, content.newest.map { it.id })
+    }
+
+    @Test
+    fun `each list is fetched a bit larger than its row so the dedupe leaves it full`() = runTest {
+        repository.refresh("s", force = false)
+        val sizes = provider.albumListRequests.associate { it.first to it.second }
+        assertEquals(30, sizes[AlbumListQuery.Recent])
+        assertEquals(50, sizes[AlbumListQuery.Frequent])
+        assertEquals(70, sizes[AlbumListQuery.Newest])
+        assertEquals(40, sizes[AlbumListQuery.Random])
+        assertEquals(40, sizes[AlbumListQuery.ByGenre("Jazz")])
+        assertEquals(40, sizes[AlbumListQuery.ByGenre("Folk")])
+    }
+
+    @Test
     fun `a new account shows the category tiles, random first then the main genres`() = runTest {
         provider.albumLists[AlbumListQuery.Recent] = AppResult.Success(emptyList())
         repository.refresh("s", force = false)
@@ -499,7 +585,7 @@ class DefaultHomeRepositoryTest {
             content.genreRows[1]
         )
         assertTrue(provider.callLog.contains(listOf("searchPage", CatalogKind.Artist, 0, 20)))
-        assertTrue(provider.albumListRequests.all { it.second == 20 && it.third == 0 })
+        assertTrue(provider.albumListRequests.all { it.third == 0 })
     }
 
     @Test
@@ -633,7 +719,10 @@ class DefaultHomeRepositoryTest {
 
         assertEquals(AppResult.Success(Unit), refresh.await())
         assertEquals(1L, flusher.settled())
-        assertEquals(listOf("r1", "r2", "r3"), home().first().recent.map { it.id })
+        assertEquals(
+            listOf("r1", "r2", "r3"),
+            home().first().tiles.filterIsInstance<HomeTile.AlbumTile>().map { it.id }
+        )
         assertTrue(repository.isStale("s"))
     }
 

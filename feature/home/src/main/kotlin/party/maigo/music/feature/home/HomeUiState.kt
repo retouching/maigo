@@ -2,6 +2,7 @@ package party.maigo.music.feature.home
 
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import party.maigo.music.core.designsystem.theme.CoverPlaceholder
 import party.maigo.music.core.model.home.CoverArt
 import party.maigo.music.core.model.library.Decade
@@ -124,7 +125,8 @@ data class HomeMenuUi(val target: MenuTarget)
 /**
  * [isRefreshing] is the pull-to-refresh indicator: only a pull sets it, the silent refresh on open does not.
  * [showRefreshError] is the notification that slides in from the top. [filter] is the selected chip, [menu] the
- * open item menu (null when none).
+ * open item menu (null when none). [filters] are the chips shown: a chip whose filter would show nothing is
+ * hidden, [filter] is [HomeFilter.All] when the selected chip is not among them.
  */
 @Immutable
 data class HomeUiState(
@@ -134,5 +136,6 @@ data class HomeUiState(
     val isRefreshing: Boolean,
     val showRefreshError: Boolean,
     val filter: HomeFilter = HomeFilter.All,
+    val filters: ImmutableList<HomeFilter> = HomeFilter.entries.toImmutableList(),
     val menu: HomeMenuUi? = null
 )

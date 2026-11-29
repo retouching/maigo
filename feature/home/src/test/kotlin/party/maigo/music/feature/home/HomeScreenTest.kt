@@ -479,6 +479,16 @@ class HomeScreenTest {
     }
 
     @Test
+    fun `a chip that is not in the state filters is not shown`() {
+        show(state(loaded()).copy(filters = persistentListOf(HomeFilter.All, HomeFilter.Albums)))
+
+        composeRule.onNodeWithText("All").assertIsDisplayed()
+        composeRule.onNodeWithText("Albums").assertIsDisplayed()
+        composeRule.onNodeWithText("Playlists").assertDoesNotExist()
+        composeRule.onAllNodesWithText("Artists").assertCountEquals(1)
+    }
+
+    @Test
     fun `tiles and cards open their page with the right identifier`() {
         show(state(loaded()))
 

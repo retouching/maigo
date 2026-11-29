@@ -175,25 +175,26 @@ abstract class HomeDao : CatalogRowsWriter() {
     }
 
     /**
-     * Reads the list headers, the album rows (at most [rowSize] albums each), the artists row, the [genreLimit] main
-     * genres (most albums first), the albums of the genre lists the last refresh wrote, the [playlistLimit]
-     * latest playlists and the starred track count in one transaction, so a concurrent [writeHome] is seen whole
-     * or not at all.
+     * Reads the list headers, the album rows (at most [listLimit] albums each), the artists row (at most
+     * [rowSize]), the [genreLimit] main genres (most albums first), the albums of the genre lists the last refresh
+     * wrote, the [playlistLimit] latest playlists and the starred track count in one transaction, so a concurrent
+     * [writeHome] is seen whole or not at all.
      */
     @Transaction
     open suspend fun snapshot(
         serverId: String,
         rowSize: Int,
         playlistLimit: Int,
-        genreLimit: Int = GENRE_LIMIT
+        genreLimit: Int = GENRE_LIMIT,
+        listLimit: Int = rowSize
     ): HomeSnapshot {
         val genres = mainGenres(serverId, genreLimit)
-        val recent = listAlbums(serverId, HomeListType.RECENT, rowSize)
-        val frequent = listAlbums(serverId, HomeListType.FREQUENT, rowSize)
-        val newest = listAlbums(serverId, HomeListType.NEWEST, rowSize)
-        val random = listAlbums(serverId, HomeListType.RANDOM, rowSize)
+        val recent = listAlbums(serverId, HomeListType.RECENT, listLimit)
+        val frequent = listAlbums(serverId, HomeListType.FREQUENT, listLimit)
+        val newest = listAlbums(serverId, HomeListType.NEWEST, listLimit)
+        val random = listAlbums(serverId, HomeListType.RANDOM, listLimit)
         val genreAlbums = writtenGenreNames(serverId).map {
-            HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), rowSize))
+            HomeGenreAlbums(it, listAlbums(serverId, HomeListType.genre(it), listLimit))
         }
         val albumIds = (
             recent + frequent + newest + random + genreAlbums.flatMap {
@@ -211,7 +212,7 @@ abstract class HomeDao : CatalogRowsWriter() {
             genreAlbums = genreAlbums,
             playlists = recentPlaylists(serverId, playlistLimit),
             starredTrackCount = starredTrackCount(serverId),
-            albumArtistIds = firstAlbumArtists(serverId, albumIds)
+            albumArtistIds = albumIds.chunked(ARTIST_QUERY_CHUNK).flatMap { firstAlbumArtists(serverId, it) }
                 .groupBy { it.ownerId }
                 .mapValues { (_, rows) -> rows.first().artistId }
         )
@@ -320,6 +321,9 @@ abstract class HomeDao : CatalogRowsWriter() {
     companion object {
         /** The genres the category tiles show. */
         const val GENRE_LIMIT = 7
+
+        /** Album ids per artist query, well under SQLite's variable limit (999 on API 26). */
+        const val ARTIST_QUERY_CHUNK = 500
 
         /** The genres that get a carousel. */
         const val GENRE_ROWS = 2

@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import party.maigo.music.core.designsystem.R as DesignR
@@ -252,7 +253,7 @@ private fun HomeBody(
             },
             contentPadding = PaddingValues(bottom = MaigoTheme.spacing.s16)
         ) {
-            item(key = "chips", contentType = TYPE_CHIPS) { FilterChips(state.filter, onAction) }
+            item(key = "chips", contentType = TYPE_CHIPS) { FilterChips(state.filter, state.filters, onAction) }
             when (val content = state.content) {
                 HomeUiContent.Loading -> loadingItems()
                 is HomeUiContent.Loaded -> loadedItems(content, targets)
@@ -300,7 +301,7 @@ private fun HomeBody(
 
 /** The chips filter the sections; the selected one follows [filter]. */
 @Composable
-private fun FilterChips(filter: HomeFilter, onAction: (HomeAction) -> Unit) {
+private fun FilterChips(filter: HomeFilter, filters: ImmutableList<HomeFilter>, onAction: (HomeAction) -> Unit) {
     MaigoFilterChipRow(
         modifier = Modifier.padding(
             start = MaigoTheme.sizes.screenHorizontalPadding,
@@ -308,11 +309,15 @@ private fun FilterChips(filter: HomeFilter, onAction: (HomeAction) -> Unit) {
             bottom = MaigoTheme.sizes.chipRowOuterPadding
         )
     ) {
-        Chip(R.string.home_filter_all, HomeFilter.All, filter, onAction)
-        Chip(R.string.home_filter_albums, HomeFilter.Albums, filter, onAction)
-        Chip(R.string.home_filter_playlists, HomeFilter.Playlists, filter, onAction)
-        Chip(R.string.home_filter_artists, HomeFilter.Artists, filter, onAction)
+        filters.forEach { Chip(it.label(), it, filter, onAction) }
     }
+}
+
+private fun HomeFilter.label(): Int = when (this) {
+    HomeFilter.All -> R.string.home_filter_all
+    HomeFilter.Albums -> R.string.home_filter_albums
+    HomeFilter.Playlists -> R.string.home_filter_playlists
+    HomeFilter.Artists -> R.string.home_filter_artists
 }
 
 @Composable

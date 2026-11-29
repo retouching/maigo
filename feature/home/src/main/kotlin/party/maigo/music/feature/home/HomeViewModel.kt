@@ -6,6 +6,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Duration
 import java.time.Instant
 import javax.inject.Inject
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -39,6 +41,7 @@ import party.maigo.music.core.data.server.ServerRepository
 import party.maigo.music.core.data.server.ServerState
 import party.maigo.music.core.model.library.MenuTarget
 
+private val ONLY_ALL = persistentListOf(HomeFilter.All)
 private const val STOP_TIMEOUT_MILLIS = 5_000L
 private const val MORNING_START_HOUR = 5
 private const val AFTERNOON_START_HOUR = 12
@@ -48,7 +51,12 @@ private const val EVENING_START_HOUR = 18
  * The cached home once mapped, with what decides between its states. [loaded] is already filtered by the chip;
  * [libraryEmpty] looks at the whole library, so an empty chip is never taken for an empty library.
  */
-private class Cached(val isEmptyCache: Boolean, val libraryEmpty: Boolean, val loaded: HomeUiContent.Loaded)
+private class Cached(
+    val isEmptyCache: Boolean,
+    val libraryEmpty: Boolean,
+    val loaded: HomeUiContent.Loaded,
+    val filters: ImmutableList<HomeFilter>
+)
 
 /**
  * The home screen state: the cached home of the current server, refreshed each time the screen starts, by pull, by
@@ -89,7 +97,11 @@ class HomeViewModel @Inject constructor(
             if (id != null) {
                 emitAll(
                     combine(home.observeHome(id), filter) { content, chip ->
-                        Cached(content.isEmptyCache, content.isLibraryEmpty(), content.toLoaded().filteredBy(chip))
+                        val all = content.toLoaded()
+                        val filters = all.availableFilters()
+                        // A chip that is gone is forgotten, so it does not come back selected when it refills.
+                        val shown = if (chip in filters) chip else HomeFilter.All.also { filter.value = it }
+                        Cached(content.isEmptyCache, content.isLibraryEmpty(), all.filteredBy(shown), filters)
                     }
                 )
             }
@@ -119,9 +131,10 @@ class HomeViewModel @Inject constructor(
             username = name,
             content = content,
             isRefreshing = session.isRefreshing,
-            showRefreshError = session.showsError(content is HomeUiContent.Loaded, connection)
+            showRefreshError = session.showsError(content is HomeUiContent.Loaded, connection),
+            filters = if (content is HomeUiContent.Loaded && cached != null) cached.filters else ONLY_ALL
         )
-    }.combine(filter) { state, chip -> state.copy(filter = chip) }
+    }.combine(filter) { state, chip -> state.copy(filter = if (chip in state.filters) chip else HomeFilter.All) }
         .combine(menu) { state, open -> state.copy(menu = open) }
         .stateIn(
             viewModelScope,
