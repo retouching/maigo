@@ -8,6 +8,16 @@
 4. The address, username, and password are stored encrypted via Android Keystore.
 5. Password managers can fill the username and password, and offer to save them once the connection succeeds. The saved entry is tied to maigo, not to the server address.
 
+## Moving around
+
+A bar at the bottom of the screen holds four tabs: Home, Search, Library and Favorites. Each tab keeps its own pages: open an album from Search, switch to Home, come back to Search, and the album is still there. A page opened from a tab stays in that tab (an artist opened from an album of the library is in the Library tab), and the tab stays lit on every page it opened. Tapping the tab you are on goes back to its first screen.
+
+The bar shows on the four tabs, on album, artist and playlist pages and in the settings (the gear of the home opens them in the Home tab). It is hidden on the add-server screen and in the settings search.
+
+- **Back** goes to the previous page of the current tab. On the first screen of Search, Library or Favorites it goes to Home, and on Home it closes maigo.
+- From the home, the Favorites tile opens the Favorites tab, and a genre tile, "See all" or a decade card opens the Library tab on the albums filtered on that genre or decade, in place of what the tab showed before.
+- Signing out, or a server that refuses the saved credentials, closes every page of every tab before the add-server screen opens.
+
 ## Home
 
 The home screen greets the user by name: "Good morning" from 5:00, "Good afternoon" from 12:00 and "Good evening" from 18:00 (in French, « Bonjour » until 17:59, then « Bonsoir »). The gear at the top right opens the settings. Under the title, the chips All, Albums, Playlists and Artists filter what the home shows. It shows quick tiles (favorites, recent playlists and albums), then the rows Recent, Most played, New albums, Random, Artists, By decade (The 2020s, 2010s, 2000s and 1990s) and one row for each of the two main genres, with covers loaded from the server. An album appears in one place only: an album shown as a quick tile is not repeated in Recent, one shown in Recent is not repeated in Most played, and so on down the page. A row with nothing in it is not shown, and neither is a chip that would show nothing (All is always there). A new account with no favorite and no playlist gets category tiles instead of the quick tiles: Random, which scrolls to the Random row, then the main genres. Every tile and card opens its page: an album, an artist, a playlist, the favorites, or the library filtered on a genre or a decade (the genre tiles and "See all" open that genre). A long press on an album, an artist or a playlist opens its menu.

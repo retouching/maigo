@@ -21,4 +21,9 @@
     <string name="connectivity_server_unreachable">Serveur injoignable</string>
     <string name="connectivity_server_back_online">Serveur de nouveau joignable</string>
     <string name="connectivity_back_online">Connexion rétablie</string>
+
+    <string name="tab_home">Accueil</string>
+    <string name="tab_search">Recherche</string>
+    <string name="tab_library">Bibliothèque</string>
+    <string name="tab_favorites">Favoris</string>
 </resources>

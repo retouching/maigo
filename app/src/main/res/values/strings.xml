@@ -23,4 +23,9 @@
     <string name="connectivity_server_unreachable">Server unreachable</string>
     <string name="connectivity_server_back_online">Server reachable again</string>
     <string name="connectivity_back_online">Back online</string>
+
+    <string name="tab_home">Home</string>
+    <string name="tab_search">Search</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_favorites">Favorites</string>
 </resources>

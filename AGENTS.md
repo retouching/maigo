@@ -40,7 +40,7 @@ The app name is written "maigo", always lowercase, even at the start of a senten
 - `:core:designsystem` — Material 3 theme, typography, shared dumb Compose primitives, Coil 3 wrapper. Depends on `:core:model` only.
 - `:core:testing` — test-only shared fakes, fixtures, `TestDispatcherExtension`.
 - `:feature:*` — `home`, `search`, `library`, `favorites`, `player`, `history`, `radio`, `server` (add-server journey), `settings`. Never depends on another `:feature:*`, `:core:database`, or `:core:network`.
-- `:app` — `@HiltAndroidApp`, `MainActivity`, root `NavHost`, ProGuard/R8 rules.
+- `:app` — `@HiltAndroidApp`, `MainActivity`, the four-tab shell (`MaigoShell`: root `NavHost` with one nested graph per tab, bottom bar), ProGuard/R8 rules.
 
 ## Kotlin, Compose, Performance & Privacy Rules
 
