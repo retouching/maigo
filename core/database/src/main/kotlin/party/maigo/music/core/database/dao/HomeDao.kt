@@ -147,25 +147,8 @@ abstract class HomeDao {
     @Query("SELECT COUNT(*) FROM tracks WHERE server_id = :serverId AND starred_at IS NOT NULL")
     protected abstract suspend fun starredTrackCount(serverId: String): Int
 
-    @Query(
-        """
-        SELECT albums.* FROM home_list_entries
-        JOIN albums ON albums.server_id = home_list_entries.server_id AND albums.id = home_list_entries.album_id
-        WHERE home_list_entries.server_id = :serverId AND home_list_entries.list = :list
-        ORDER BY home_list_entries.position
-        LIMIT :limit
-        """
-    )
-    abstract fun observeListAlbums(serverId: String, list: String, limit: Int): Flow<List<AlbumEntity>>
-
     @Query("SELECT * FROM home_lists WHERE server_id = :serverId")
     abstract fun observeLists(serverId: String): Flow<List<HomeListEntity>>
-
-    @Query("SELECT * FROM playlists WHERE server_id = :serverId ORDER BY changed_at DESC, id LIMIT :limit")
-    abstract fun observeRecentPlaylists(serverId: String, limit: Int): Flow<List<PlaylistEntity>>
-
-    @Query("SELECT COUNT(*) FROM tracks WHERE server_id = :serverId AND starred_at IS NOT NULL")
-    abstract fun observeStarredTrackCount(serverId: String): Flow<Int>
 
     @Upsert
     protected abstract suspend fun upsertAlbums(albums: List<AlbumEntity>)

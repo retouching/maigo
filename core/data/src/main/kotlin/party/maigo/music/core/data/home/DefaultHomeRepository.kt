@@ -109,7 +109,8 @@ constructor(
 
     private fun cover(serverId: String, coverArtId: String?) = coverArtId?.let { CoverArt(serverId, it) }
 
-    override suspend fun isStale(serverId: String): Boolean = withContext(dispatchers.io) {
+    /** True when one of the three album lists is missing or was fetched more than 15 minutes ago. */
+    internal suspend fun isStale(serverId: String): Boolean = withContext(dispatchers.io) {
         val fetched = dao.observeLists(serverId).first().associate { it.list to it.fetchedAt }
         val now = clock.nowEpochMillis()
         LISTS.any { list -> fetched[list]?.let { now - it > MAX_AGE_MILLIS } ?: true }

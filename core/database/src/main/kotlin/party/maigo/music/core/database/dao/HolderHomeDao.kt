@@ -40,17 +40,8 @@ class HolderHomeDao(private val holder: MaigoDatabaseHolder) : HomeDao() {
     override fun observeHomeInvalidation(serverId: String): Flow<Unit> =
         holder.observe { it.homeDao().observeHomeInvalidation(serverId) }
 
-    override fun observeListAlbums(serverId: String, list: String, limit: Int): Flow<List<AlbumEntity>> =
-        holder.observe { it.homeDao().observeListAlbums(serverId, list, limit) }
-
     override fun observeLists(serverId: String): Flow<List<HomeListEntity>> =
         holder.observe { it.homeDao().observeLists(serverId) }
-
-    override fun observeRecentPlaylists(serverId: String, limit: Int): Flow<List<PlaylistEntity>> =
-        holder.observe { it.homeDao().observeRecentPlaylists(serverId, limit) }
-
-    override fun observeStarredTrackCount(serverId: String): Flow<Int> =
-        holder.observe { it.homeDao().observeStarredTrackCount(serverId) }
 
     // Protected primitives are only reached through the delegate's own transactions.
     override fun observeHomeTables(query: SupportSQLiteQuery): Flow<Int> = error(UNUSED)

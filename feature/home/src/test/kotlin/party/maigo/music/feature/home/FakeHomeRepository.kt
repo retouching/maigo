@@ -30,8 +30,6 @@ class FakeHomeRepository(initial: HomeContent = emptyCache()) : HomeRepository {
         return content
     }
 
-    override suspend fun isStale(serverId: String): Boolean = true
-
     override suspend fun refresh(serverId: String, force: Boolean): AppResult<Unit> {
         calls += RefreshCall(serverId, force)
         gate?.await()

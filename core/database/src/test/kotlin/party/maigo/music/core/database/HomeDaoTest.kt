@@ -31,6 +31,7 @@ import party.maigo.music.core.database.entity.TrackEntity
 class HomeDaoTest {
     private companion object {
         const val SETTLE_MILLIS = 300L
+        const val PLAYLISTS = 10
     }
 
     private lateinit var database: MaigoDatabase
@@ -138,20 +139,14 @@ class HomeDaoTest {
     fun `a list is read back in position order, not id order`() = runTest {
         replace("a", HomeListType.RECENT, 10, "z", "m", "a1")
 
-        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("z", "m", "a1"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("z", "m", "a1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
     }
 
     @Test
     fun `the limit keeps the first positions`() = runTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
 
-        dao.observeListAlbums("a", HomeListType.RECENT, 2).test {
-            assertEquals(listOf("x1", "x2"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("x1", "x2"), dao.snapshot("a", 2, PLAYLISTS).recent.map { it.id })
     }
 
     @Test
@@ -159,10 +154,7 @@ class HomeDaoTest {
         replace("a", HomeListType.RECENT, 10, "x1", "x2", "x3")
         replace("a", HomeListType.RECENT, 20, "x3", "x4")
 
-        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("x3", "x4"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("x3", "x4"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
         dao.observeLists("a").test {
             assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 20)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -175,10 +167,7 @@ class HomeDaoTest {
         replace("a", HomeListType.NEWEST, 11, "n1", "n2")
         replace("a", HomeListType.RECENT, 12, "x2")
 
-        dao.observeListAlbums("a", HomeListType.NEWEST, 10).test {
-            assertEquals(listOf("n1", "n2"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("n1", "n2"), dao.snapshot("a", 10, PLAYLISTS).newest.map { it.id })
         dao.observeLists("a").test {
             assertEquals(
                 listOf(HomeListEntity("a", HomeListType.NEWEST, 11), HomeListEntity("a", HomeListType.RECENT, 12)),
@@ -193,10 +182,7 @@ class HomeDaoTest {
         replace("a", HomeListType.RECENT, 10, "x1")
         replace("b", HomeListType.RECENT, 11, "y1", "y2")
 
-        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("x1"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
         dao.observeLists("b").test {
             assertEquals(listOf(HomeListEntity("b", HomeListType.RECENT, 11)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -214,10 +200,7 @@ class HomeDaoTest {
             assertTrue(awaitItem().isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
-        dao.observeListAlbums("b", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("y1"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("y1"), dao.snapshot("b", 10, PLAYLISTS).recent.map { it.id })
         val remaining = database.openHelper.readableDatabase.query("SELECT COUNT(*) FROM home_list_entries").use {
             it.moveToFirst()
             it.getInt(0)
@@ -240,10 +223,7 @@ class HomeDaoTest {
             starred = HomeStarredWrite(emptyList(), emptyList(), emptyList())
         )
 
-        dao.observeRecentPlaylists("a", 3).test {
-            assertEquals(listOf("p3", "p1", "p2"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("p3", "p1", "p2"), dao.snapshot("a", 10, 3).playlists.map { it.id })
     }
 
     @Test
@@ -262,14 +242,8 @@ class HomeDaoTest {
             )
         )
 
-        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("x1"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
-        dao.observeStarredTrackCount("a").test {
-            assertEquals(2, awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
+        assertEquals(2, dao.snapshot("a", 10, PLAYLISTS).starredTrackCount)
         assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
         assertEquals(listOf("x1", "x2"), database.catalogDao().getAlbums("a").map { it.id })
         assertEquals(7L, database.catalogDao().getArtists("a").single().starredAt)
@@ -302,10 +276,7 @@ class HomeDaoTest {
         assertNull(catalog.getArtists("a").single().starredAt)
         assertNull(catalog.getAlbums("a").single().starredAt)
         assertEquals(listOf("p2"), database.playlistDao().getPlaylists("a").map { it.id })
-        dao.observeStarredTrackCount("a").test {
-            assertEquals(1, awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(1, dao.snapshot("a", 10, PLAYLISTS).starredTrackCount)
     }
 
     @Test
@@ -365,10 +336,7 @@ class HomeDaoTest {
         assertEquals(7L, database.catalogDao().getTracks("a").single().starredAt)
         assertEquals(listOf("p1"), database.playlistDao().getPlaylists("a").map { it.id })
         assertEquals(listOf("x1"), database.catalogDao().getAlbums("a").map { it.id })
-        dao.observeListAlbums("a", HomeListType.RECENT, 10).test {
-            assertEquals(listOf("x1"), awaitItem().map { it.id })
-            cancelAndIgnoreRemainingEvents()
-        }
+        assertEquals(listOf("x1"), dao.snapshot("a", 10, PLAYLISTS).recent.map { it.id })
         dao.observeLists("a").test {
             assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 5)), awaitItem())
             cancelAndIgnoreRemainingEvents()
@@ -415,8 +383,8 @@ class HomeDaoTest {
             HomeStarredWrite(emptyList(), emptyList(), emptyList())
         )
 
-        holderDao.observeListAlbums("a", HomeListType.RECENT, 5).test {
-            assertEquals(listOf("x1"), awaitItem().map { it.id })
+        holderDao.observeLists("a").test {
+            assertEquals(listOf(HomeListEntity("a", HomeListType.RECENT, 1)), awaitItem())
             holder.closeAndDeleteFiles()
             assertTrue(awaitItem().isEmpty())
             cancelAndIgnoreRemainingEvents()
