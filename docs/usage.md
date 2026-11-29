@@ -17,6 +17,20 @@ The home screen greets the user by name: "Good morning" from 5:00, "Good afterno
 - **Other failures**: with nothing saved yet, a server error shows "Loading failed" and **Retry**. A server without music shows "Empty library".
 - **Rejected credentials**: when the server refuses the saved username or password, maigo forgets that server (its saved data, covers and credentials) and opens the add-server screen with the address and username filled in, and "Incorrect username or password." shown. Only the password is typed again.
 
+## Library
+
+The library tab starts with the pinned items (pinned from the "…" menu of an album, an artist or a playlist) in a row of small tiles that scrolls sideways; the row is not shown when nothing is pinned. Under it, the chips Albums, Artists, Playlists and Tracks pick the list, and a toolbar sets how it shows:
+
+- **Filters** opens a sheet: "Favorites only", the year by decade ("2020 and later", "2010 to 2019", "2000 to 2009", "Before 2000") and the genres of the server. Each choice applies at once and **Clear** removes them all. The pill turns blue with the number of filters on. Artists can be filtered by favorites and genre; playlists have no filters. A genre tile or a decade card of the home opens the albums filtered on it (the 1990s card adds a "1990 to 1999" chip).
+- **Sort**: A-Z, Recently added or Year (newest first) for albums and tracks, A-Z for artists and playlists. maigo keeps the sort of each list and the album view across launches.
+- **List or grid**, for the albums only: a two column grid with the title and the artist, or a list with "artist, year".
+
+Artists show their number of albums, playlists their number of tracks and their owner, tracks their artist and length. Tapping an album, an artist or a playlist opens its page; tapping a track does nothing yet. On every row, card and pinned tile, "…" (when shown) and a long press open the menu; the grid and the pinned tiles have no "…", only the long press.
+
+- **Loading**: lists load page by page as the list scrolls. A filtered list, or a sort the server cannot give, shows the first pages in the order they arrive with a thin bar under the toolbar, keeps loading by itself, then takes its sort.
+- **Refresh**: pulling down loads the list again from the server. Coming back to the tab, or to maigo, loads it again when it is more than 15 minutes old. A failed load shows the same notification as the home, with **Retry**. When the connection comes back, the list goes on loading from where it stopped.
+- **Offline**: the list shows what the device kept, with filters and sort working on it, and a line such as "4 albums saved on the device" at the end. With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
+
 ## Album page
 
 An album opens from a card, a tile or a menu. It shows the cover, the title, the artist (tap it to open the artist), then the year, the number of tracks and the total length, for example "2024, 12 tracks, 52 min". Under it, the heart adds the album to the favorites or removes it, and "…" opens the album menu (favorite, pin, go to artist). Play, shuffle and download are shown grayed out: they come with playback and downloads. The tracks follow, with a "Disc 1", "Disc 2" header when the album has several discs; each track shows its number on its disc, its artists when they differ from the album's, a small heart when it is a favorite, and its length. Tapping a track does nothing yet; its "…" opens the track menu (favorite, go to album, go to artist, one entry per artist when there are several).

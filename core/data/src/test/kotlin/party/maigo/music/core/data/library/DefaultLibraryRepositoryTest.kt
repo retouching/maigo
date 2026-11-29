@@ -14,11 +14,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -420,7 +422,192 @@ class DefaultLibraryRepositoryTest {
 
         assertEquals(first.map { it.id }, items.map { it.id })
         val state = repository.observeListState("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).first()
-        assertEquals(LibraryListState(LibraryMode.Remote, complete = false, sortApplied = false, count = 50), state)
+        assertEquals(
+            LibraryListState(
+                LibraryMode.Remote,
+                complete = false,
+                sortApplied = false,
+                count = 50,
+                failure = DomainError.Unreachable
+            ),
+            state
+        )
+    }
+
+    @Test
+    fun `a background load that fails keeps its error in the list state until a resume loads the rest`() =
+        runTest(dispatcher) {
+            val all = (0 until 120).map { song("t%03d".format(it), "Title %03d".format(119 - it)) }
+            var failing = true
+            provider.searchPageAnswer = { _, offset, size ->
+                if (offset > 0 && failing) {
+                    AppResult.Failure(DomainError.ServerError(0))
+                } else {
+                    AppResult.Success(CatalogPage(songs = all.drop(offset).take(size)))
+                }
+            }
+            val repository = repository()
+            val collecting = backgroundScope.launch {
+                repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).collect {}
+            }
+            val states = repository.observeListState("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None)
+
+            val failed = states.first { it.failure != null }
+            assertEquals(DomainError.ServerError(0), failed.failure)
+            assertFalse(failed.complete)
+            val calls = provider.callLog.count { it.first() == "searchPage" }
+            advanceUntilIdle()
+            // Stopped: nothing is asked again by itself while the connection does not change.
+            assertEquals(calls, provider.callLog.count { it.first() == "searchPage" })
+
+            failing = false
+            repository.resume("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None)
+            val done = states.first { it.complete }
+            collecting.cancel()
+
+            assertNull(done.failure)
+            assertEquals(120, done.count)
+        }
+
+    @Test
+    fun `after a failed first load nothing is asked until the connection comes back, then the whole list loads`() =
+        runTest(dispatcher) {
+            val all = (0 until 120).map { song("t%03d".format(it), "Title %03d".format(119 - it)) }
+            var failing = true
+            provider.searchPageAnswer = { _, offset, size ->
+                if (failing) {
+                    AppResult.Failure(DomainError.ServerError(0))
+                } else {
+                    AppResult.Success(CatalogPage(songs = all.drop(offset).take(size)))
+                }
+            }
+            val repository = repository()
+            val collecting = backgroundScope.launch {
+                repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).collect {}
+            }
+            val states = repository.observeListState("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None)
+
+            assertEquals(DomainError.ServerError(0), states.first { it.failure != null }.failure)
+            advanceUntilIdle()
+            val calls = provider.callLog.count { it.first() == "searchPage" }
+            advanceUntilIdle()
+            assertEquals(calls, provider.callLog.count { it.first() == "searchPage" })
+
+            failing = false
+            connectivity.setOnline(false)
+            // Nothing was fetched: offline the list reads the cache, and nothing is asked.
+            states.first { it.mode == LibraryMode.Cache }
+            assertEquals(calls, provider.callLog.count { it.first() == "searchPage" })
+            connectivity.setOnline(true)
+            val done = states.first { it.complete }
+            collecting.cancel()
+
+            assertNull(done.failure)
+            assertEquals(120, done.count)
+            // The first part is fetched again from its start before the rest.
+            assertEquals(0, provider.callLog.filter { it.first() == "searchPage" }.drop(calls).first()[2])
+        }
+
+    @Test
+    fun `a resume after a failed first load refreshes a stale first part before the rest`() = runTest(dispatcher) {
+        val all = (0 until 120).map { song("t%03d".format(it), "Title %03d".format(119 - it)) }
+        var failHead = false
+        var failRest = true
+        provider.searchPageAnswer = { _, offset, size ->
+            val fails = if (offset == 0) failHead else failRest
+            if (fails) {
+                AppResult.Failure(DomainError.ServerError(0))
+            } else {
+                AppResult.Success(CatalogPage(songs = all.drop(offset).take(size)))
+            }
+        }
+        val repository = repository()
+        val states = repository.observeListState("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None)
+        // A first visit loads the first part, then stops on the second.
+        var collecting = backgroundScope.launch {
+            repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).collect {}
+        }
+        states.first { it.failure != null }
+        collecting.cancel()
+
+        // Later, the first part is stale and the server fails on it.
+        clock.advanceBy(PageRefresher.MAX_AGE_MILLIS + 1)
+        failHead = true
+        collecting = backgroundScope.launch {
+            repository.pages("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None).collect {}
+        }
+        states.first { it.failure != null && it.count == 50 }
+        advanceUntilIdle()
+        val calls = provider.callLog.count { it.first() == "searchPage" }
+
+        failHead = false
+        failRest = false
+        repository.resume("s", LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None)
+        val done = states.first { it.complete }
+        collecting.cancel()
+
+        assertNull(done.failure)
+        assertEquals(0, provider.callLog.filter { it.first() == "searchPage" }.drop(calls).first()[2])
+    }
+
+    @Test
+    fun `a refresh that works, as a pull does, clears the failure and loads the rest`() = runTest(dispatcher) {
+        val all = (0 until 120).map { song("t%03d".format(it), "Title %03d".format(119 - it)) }
+        var failing = true
+        provider.searchPageAnswer = { _, offset, size ->
+            if (offset > 0 && failing) {
+                AppResult.Failure(DomainError.ServerError(0))
+            } else {
+                AppResult.Success(CatalogPage(songs = all.drop(offset).take(size)))
+            }
+        }
+        val refresher = PageRefresher(
+            servers,
+            database.pageDao(),
+            connectivity,
+            reachability,
+            session,
+            clock,
+            dispatchers,
+            logger
+        )
+        val flusher = OutboxFlusher(
+            backgroundScope,
+            database.outboxDao(),
+            database.serverDao(),
+            servers,
+            provider,
+            connectivity,
+            reachability,
+            session,
+            clock,
+            dispatchers,
+            logger
+        )
+        val background = BackgroundLoads(
+            ConnectivityStatus(connectivity, reachability),
+            connectivity,
+            database.pageDao(),
+            clock
+        )
+        val plan = LibrarySources.plan(LibraryTab.Tracks, LibrarySort.AToZ, LibraryFilters.None, currentYear = 2026)
+        val key = listKey("s", plan)
+        val list = background.listLoader(
+            "s",
+            key,
+            plan.parts,
+            LibraryPageLoader(database.libraryDao(), provider, refresher, flusher, clock)
+        )
+        val loading = backgroundScope.launch { background.loadToTheEnd(list, key, 50) }
+
+        assertEquals(DomainError.ServerError(0), background.failure(key).first { it != null })
+        failing = false
+        assertTrue(list.refresh(50) is AppResult.Success)
+
+        assertNull(background.failure(key).first { it == null })
+        database.libraryDao().observeComplete("s", plan.keys).first { it }
+        loading.cancel()
+        assertEquals(120, database.pageDao().entryIds("s", plan.keys.first()).size)
     }
 
     @Test
@@ -502,6 +689,24 @@ class DefaultLibraryRepositoryTest {
             val first = withTimeoutOrNull(SNAPSHOT_TIMEOUT_MS) { flowOf(awaitItem()).asSnapshot().firstOrNull() }
             if (first != null) return first.id
         }
+    }
+
+    @Test
+    fun `a list is stale when never fetched or fetched over 15 minutes ago, and only online`() = runTest(dispatcher) {
+        provider.albumLists[AlbumListQuery.AlphabeticalByName] = AppResult.Success(listOf(album("al1", "Birch")))
+        val repository = repository()
+        assertTrue(repository.isStale("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None))
+
+        repository.pages("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None).asSnapshot()
+        assertFalse(repository.isStale("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None))
+
+        clock.advanceBy(PageRefresher.MAX_AGE_MILLIS)
+        assertFalse(repository.isStale("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None))
+        clock.advanceBy(1)
+        assertTrue(repository.isStale("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None))
+
+        connectivity.setOnline(false)
+        assertFalse(repository.isStale("s", LibraryTab.Albums, LibrarySort.AToZ, LibraryFilters.None))
     }
 
     @Test

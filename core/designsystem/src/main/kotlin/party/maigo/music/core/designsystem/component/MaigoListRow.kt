@@ -1,6 +1,6 @@
 package party.maigo.music.core.designsystem.component
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +33,8 @@ internal const val LIST_ROW_COVER_TAG = "list-row-cover"
  * one line cut with « … ». At the end either the « … » button ([onMoreClick], a 48dp touch area whose icon centre
  * sits like the track rows') or any [trailing] content, which wins. Place it full width, without the screen
  * padding: the row adds the 18dp start margin. Everything but « … » is one merged accessibility node, clickable
- * only when [onClick] is given (no click action and no ripple otherwise).
+ * only when [onClick] is given (no click action and no ripple otherwise). A long press calls [onLongClick]
+ * (announced as an action named [onLongClickLabel]).
  */
 @Composable
 fun MaigoListRow(
@@ -43,7 +44,9 @@ fun MaigoListRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     onMoreClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null
 ) {
     val sizes = MaigoTheme.sizes
     val colors = MaigoTheme.colors
@@ -69,10 +72,12 @@ fun MaigoListRow(
                     if (onClick == null) {
                         Modifier.semantics(mergeDescendants = true) {}
                     } else {
-                        Modifier.clickable(
+                        Modifier.combinedClickable(
                             interactionSource = interactionSource,
                             indication = ripple(),
                             role = Role.Button,
+                            onLongClickLabel = onLongClickLabel,
+                            onLongClick = onLongClick,
                             onClick = onClick
                         )
                     }

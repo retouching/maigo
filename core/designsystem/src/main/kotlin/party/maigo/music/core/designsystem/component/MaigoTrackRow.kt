@@ -2,6 +2,8 @@ package party.maigo.music.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,9 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +50,8 @@ internal const val TRACK_BADGE_TAG = "track-heart-badge"
  * Place it full width, without the screen padding: the row adds the 18dp start margin and a 2dp end padding, so the
  * « … » icon centre sits 8dp inside the 18dp screen margin (26dp from the screen edge). Everything but « … » is one
  * merged accessibility node. The line is clickable only when [onClick] is given (inert for now: playback comes
- * later); without it there is no click action and no ripple.
+ * later); without it there is no click action and no ripple. A long press calls [onLongClick] (the « … » menu),
+ * announced as an action named [onLongClickLabel]; it adds no click action to a row without [onClick].
  */
 @Composable
 fun MaigoTrackRow(
@@ -58,7 +63,9 @@ fun MaigoTrackRow(
     number: Int? = null,
     leadingCover: (@Composable () -> Unit)? = null,
     favoriteState: MaigoFavoriteState = MaigoFavoriteState.None,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null
 ) {
     val sizes = MaigoTheme.sizes
     val colors = MaigoTheme.colors
@@ -89,15 +96,17 @@ fun MaigoTrackRow(
                 .testTag(TRACK_ROW_CONTENT_TAG)
                 .maigoFocusRing(interactionSource, MaigoTheme.shapes.tile)
                 .then(
-                    if (onClick == null) {
-                        Modifier.semantics(mergeDescendants = true) {}
-                    } else {
-                        Modifier.clickable(
+                    when {
+                        onClick != null -> Modifier.combinedClickable(
                             interactionSource = interactionSource,
                             indication = ripple(),
                             role = Role.Button,
+                            onLongClickLabel = onLongClickLabel,
+                            onLongClick = onLongClick,
                             onClick = onClick
                         )
+                        onLongClick != null -> Modifier.longPressOnly(onLongClick, onLongClickLabel)
+                        else -> Modifier.semantics(mergeDescendants = true) {}
                     }
                 ),
             horizontalArrangement = Arrangement.spacedBy(sizes.trackGap),
@@ -148,6 +157,16 @@ fun MaigoTrackRow(
         MaigoMoreButton(onMoreClick)
     }
 }
+
+/** A long press with no tap: the row keeps no click action (a tap on a track does nothing until playback). */
+private fun Modifier.longPressOnly(onLongClick: () -> Unit, label: String?): Modifier = this
+    .pointerInput(onLongClick) { detectTapGestures(onLongPress = { onLongClick() }) }
+    .semantics(mergeDescendants = true) {
+        onLongClick(label = label) {
+            onLongClick()
+            true
+        }
+    }
 
 @Composable
 private fun SmallHeart(state: MaigoFavoriteState, label: String) {

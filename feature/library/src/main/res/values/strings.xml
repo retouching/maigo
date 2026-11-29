@@ -23,4 +23,53 @@
         <item quantity="one">%d album</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <string name="library_title">Library</string>
+    <string name="library_pinned">Pinned</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artists</string>
+    <string name="library_tab_playlists">Playlists</string>
+    <string name="library_tab_tracks">Tracks</string>
+    <string name="library_filters">Filters</string>
+    <string name="library_sort_a_z">A-Z</string>
+    <string name="library_sort_recently_added">Recently added</string>
+    <string name="library_sort_year">Year</string>
+    <string name="library_sort_description">Sort, %s</string>
+    <string name="library_favorites_only">Favorites only</string>
+    <string name="library_filter_year">Year</string>
+    <string name="library_filter_genre">Genre</string>
+    <string name="library_decade_from_2020">2020 and later</string>
+    <string name="library_decade_2010s">2010 to 2019</string>
+    <string name="library_decade_2000s">2000 to 2009</string>
+    <string name="library_decade_before_2000">Before 2000</string>
+    <string name="library_decade_range">%1$d to %2$d</string>
+    <string name="library_show_as_list">Show as list</string>
+    <string name="library_show_as_grid">Show as grid</string>
+    <plurals name="library_saved_albums">
+        <item quantity="one">%d album saved on the device</item>
+        <item quantity="other">%d albums saved on the device</item>
+    </plurals>
+    <plurals name="library_saved_artists">
+        <item quantity="one">%d artist saved on the device</item>
+        <item quantity="other">%d artists saved on the device</item>
+    </plurals>
+    <plurals name="library_saved_playlists">
+        <item quantity="one">%d playlist saved on the device</item>
+        <item quantity="other">%d playlists saved on the device</item>
+    </plurals>
+    <plurals name="library_saved_tracks">
+        <item quantity="one">%d track saved on the device</item>
+        <item quantity="other">%d tracks saved on the device</item>
+    </plurals>
+    <string name="library_empty_title">Empty library</string>
+    <string name="library_empty_body">No music on the server yet.</string>
+    <string name="library_tab_offline_body">Nothing is saved on the device yet.</string>
+    <string name="library_tab_server_unreachable_body">The server is not responding and nothing is saved on the device yet.</string>
+    <string name="library_no_results">No results</string>
+    <string name="library_clear_filters">Clear filters</string>
+    <string name="library_menu_artist">Artist</string>
+    <string name="library_menu_playlist">Playlist</string>
+    <string name="library_no_albums">No albums</string>
+    <string name="library_no_artists">No artists</string>
+    <string name="library_no_playlists">No playlists</string>
+    <string name="library_no_tracks">No tracks</string>
 </resources>

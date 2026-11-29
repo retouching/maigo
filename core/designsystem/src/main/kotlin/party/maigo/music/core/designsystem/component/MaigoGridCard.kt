@@ -51,7 +51,8 @@ private fun Modifier.optionalClick(
  * the full width of the cell, clipped to 12dp, the title 8dp under it (13sp 500) and the subtitle (12sp
  * `textSecondary`), each on one line cut with « … ». The cell width is not known by the caller, so [cover] receives
  * the cover size to draw (a `MaigoCover` of that size). The grid itself is the caller's: 2 columns, 16dp between
- * rows, 12dp between columns. Only the cover ripples; without [onClick] the card is inert.
+ * rows, 12dp between columns. Only the cover ripples; without [onClick] the card is inert. A long press calls
+ * [onLongClick] (announced as an action named [onLongClickLabel]).
  */
 @Composable
 fun MaigoGridCard(
@@ -59,7 +60,9 @@ fun MaigoGridCard(
     subtitle: String,
     cover: @Composable (size: Dp) -> Unit,
     modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null
 ) {
     val shape = MaigoTheme.shapes.line
     val interactionSource = remember { MutableInteractionSource() }
@@ -69,7 +72,7 @@ fun MaigoGridCard(
             modifier = Modifier
                 .width(coverSize)
                 .maigoFocusRing(interactionSource, shape)
-                .optionalClick(interactionSource, onClick)
+                .optionalClick(interactionSource, onClick, onLongClick, onLongClickLabel)
         ) {
             Box(
                 modifier = Modifier

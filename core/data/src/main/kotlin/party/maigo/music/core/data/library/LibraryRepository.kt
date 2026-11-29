@@ -3,6 +3,7 @@ package party.maigo.music.core.data.library
 import androidx.paging.PagingData
 import kotlinx.coroutines.flow.Flow
 import party.maigo.music.core.common.AppResult
+import party.maigo.music.core.model.DomainError
 import party.maigo.music.core.model.library.Genre
 import party.maigo.music.core.model.library.LibraryFilters
 import party.maigo.music.core.model.library.LibraryItem
@@ -17,9 +18,17 @@ enum class LibraryMode { Remote, Cache }
  * [LibraryMode.Cache]).
  * [sortApplied]: false while a source the server does not sort is still loading and shows in arrival order (the thin
  * loading bar); unfiltered albums follow the server's sort and are always sorted. [count]: the rows the list reads,
- * with the same statement as the list (the « N … saved on the device » footer).
+ * with the same statement as the list (the « N … saved on the device » footer). [failure]: why the background loading
+ * of an incomplete source stopped (null while it loads, once it ends, or before it starts); it stays until a new load
+ * starts ([LibraryRepository.resume], a return of the connection, a new collection of the list).
  */
-data class LibraryListState(val mode: LibraryMode, val complete: Boolean, val sortApplied: Boolean, val count: Int)
+data class LibraryListState(
+    val mode: LibraryMode,
+    val complete: Boolean,
+    val sortApplied: Boolean,
+    val count: Int,
+    val failure: DomainError? = null
+)
 
 /**
  * The library tab's lists, read from Room page by page while a `RemoteMediator` loads them from the server.
@@ -52,6 +61,19 @@ interface LibraryRepository {
         sort: LibrarySort,
         filters: LibraryFilters
     ): Flow<LibraryListState>
+
+    /**
+     * True when the list [pages] gives for the same arguments should be loaded again: its first part was never
+     * fetched or is more than 15 minutes old, and the network is there (so a list read from the cache only is never
+     * stale). The screen asks it when it comes back and refreshes the list when true.
+     */
+    suspend fun isStale(serverId: String, tab: LibraryTab, sort: LibrarySort, filters: LibraryFilters): Boolean
+
+    /**
+     * Starts again the background loading of the list [pages] gives for the same arguments, after it stopped on a
+     * failure (« Retry » of the notification). Nothing happens when the list is not collected or not loading.
+     */
+    fun resume(serverId: String, tab: LibraryTab, sort: LibrarySort, filters: LibraryFilters)
 
     /** The genres of the server, most albums first, then by name. */
     fun observeGenres(serverId: String): Flow<List<Genre>>

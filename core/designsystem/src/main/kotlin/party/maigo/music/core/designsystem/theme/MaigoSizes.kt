@@ -127,6 +127,13 @@ data class MaigoSizes(
     val decadeHeight: Dp = 72.dp,
     val decadeStartPadding: Dp = 12.dp,
     val decadeBottomPadding: Dp = 10.dp,
+    /** Pinned tile of the library (`.pins .tile`): 156dp wide, 8dp apart, 48dp high like the quick tiles. */
+    val pinTileWidth: Dp = 156.dp,
+    /**
+     * The library toolbar is pulled up by this much under the chips: their 48dp touch areas overlap, so the pills sit
+     * 16dp apart (9dp + 9dp of touch area would give 18dp).
+     */
+    val chipToolbarOverlap: Dp = 2.dp,
     val toolIcon: Dp = 16.dp,
     val toolGap: Dp = 6.dp,
     val toolBadge: Dp = 16.dp,

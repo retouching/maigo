@@ -1,5 +1,6 @@
 package party.maigo.music.core.designsystem.component
 
+import android.annotation.SuppressLint
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -19,7 +20,10 @@ import androidx.compose.runtime.snapshots.Snapshot
 fun rememberStartAnchoredLazyListState(firstKey: Any?): LazyListState {
     val state = rememberLazyListState()
     val lastKey = remember { arrayOf(firstKey) }
-    // Read before this frame's layout, so it still describes the previous data; no subscription to scrolling.
+
+    // Read before this frame's layout, so it still describes the previous data; no subscription to scrolling
+    // (lint cannot see that withoutReadObservation keeps the scroll position out of the composition's reads).
+    @SuppressLint("FrequentlyChangingValue")
     val wasAtStart = Snapshot.withoutReadObservation {
         state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0
     }

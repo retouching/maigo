@@ -11,7 +11,6 @@ import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -19,6 +18,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import party.maigo.music.core.common.AppResult
 import party.maigo.music.core.common.Clock
 import party.maigo.music.core.common.DispatcherProvider
@@ -67,8 +67,7 @@ constructor(
 ) : LibraryRepository {
     private val loader = LibraryPageLoader(dao, provider, refresher, flusher, clock)
 
-    /** Where a list reads from and whether its source is complete. */
-    private data class Shape(val remote: Boolean, val complete: Boolean)
+    private val background = BackgroundLoads(status, connectivity, pages, clock)
 
     override fun pages(
         serverId: String,
@@ -78,7 +77,7 @@ constructor(
     ): Flow<PagingData<LibraryItem>> {
         val plan = LibrarySources.plan(tab, sort, filters, clock.currentYear())
         return dao.observeGeneration().flatMapLatest {
-            observeShape(serverId, plan).flatMapLatest { shape -> list(serverId, plan, shape) }
+            dao.observeShape(status, serverId, plan).flatMapLatest { shape -> list(serverId, plan, shape) }
         }
     }
 
@@ -90,56 +89,55 @@ constructor(
     ): Flow<LibraryListState> {
         val plan = LibrarySources.plan(tab, sort, filters, clock.currentYear())
         return dao.observeGeneration().flatMapLatest {
-            observeShape(serverId, plan).flatMapLatest { shape ->
+            dao.observeShape(status, serverId, plan).flatMapLatest { shape ->
                 val source = plan.sourceFor(shape.complete).takeIf { shape.remote }
-                dao.observeCount(LibraryQueryBuilder.count(serverId, plan.tab, plan.filters, source)).map { count ->
+                val key = listKey(serverId, plan)
+                combine(
+                    dao.observeCount(LibraryQueryBuilder.count(serverId, plan.tab, plan.filters, source)),
+                    background.failure(key)
+                ) { count, failure ->
                     val complete = !shape.remote || shape.complete
                     LibraryListState(
                         mode = if (shape.remote) LibraryMode.Remote else LibraryMode.Cache,
                         complete = complete,
                         sortApplied = complete || plan.serverSorted,
-                        count = count
+                        count = count,
+                        failure = failure.takeIf { shape.remote && !complete }
                     )
                 }
             }
         }.distinctUntilChanged().flowOn(dispatchers.io)
     }
 
-    private fun observeShape(serverId: String, plan: LibraryPlan): Flow<Shape> = combine(
-        status.state,
-        dao.observeAnyFetched(serverId, plan.keys),
-        dao.observeComplete(serverId, plan.keys)
-    ) { state, loaded, complete -> Shape(remote = state != ConnectivityState.NoConnection || loaded, complete) }
-        .distinctUntilChanged()
+    override suspend fun isStale(
+        serverId: String,
+        tab: LibraryTab,
+        sort: LibrarySort,
+        filters: LibraryFilters
+    ): Boolean {
+        val plan = LibrarySources.plan(tab, sort, filters, clock.currentYear())
+        return withContext(dispatchers.io) {
+            firstPartNeedsLoad(pages, serverId, plan.parts.first(), connectivity, clock)
+        }
+    }
+
+    override fun resume(serverId: String, tab: LibraryTab, sort: LibrarySort, filters: LibraryFilters) {
+        background.resume(listKey(serverId, LibrarySources.plan(tab, sort, filters, clock.currentYear())))
+    }
 
     private fun list(serverId: String, plan: LibraryPlan, shape: Shape): Flow<PagingData<LibraryItem>> {
         if (!shape.remote) return pager(serverId, plan, source = null, list = null)
-        val list = LibraryListLoader(serverId, plan.parts, loader, pages, connectivity, clock)
+        val key = listKey(serverId, plan)
+        val list = background.listLoader(serverId, key, plan.parts, loader)
         val paged = pager(serverId, plan, plan.sourceFor(shape.complete), list)
         return if (plan.serverSorted || shape.complete) {
             paged
         } else {
             flow {
                 coroutineScope {
-                    launch { loadToTheEnd(list) }
+                    launch { background.loadToTheEnd(list, key, PAGE_SIZE) }
                     paged.collect { emit(it) }
                 }
-            }
-        }
-    }
-
-    /**
-     * Loads the rest of an incomplete source while the list is collected: the first load if the pager has not run it,
-     * then part after part, again each time the connection changes; it stops at the end (the list then takes its
-     * sort) or at the first failure.
-     */
-    private suspend fun loadToTheEnd(list: LibraryListLoader) {
-        if (list.firstLoad(PAGE_SIZE) is AppResult.Failure) return
-        status.state.collectLatest { state ->
-            if (state != ConnectivityState.NoConnection) {
-                do {
-                    val result = list.loadNext(PAGE_SIZE)
-                } while (result is AppResult.Success && !result.value)
             }
         }
     }
@@ -197,5 +195,21 @@ constructor(
         const val PREFETCH_DISTANCE = 20
     }
 }
+
+/** Where a list reads from and whether its source is complete. */
+private data class Shape(val remote: Boolean, val complete: Boolean)
+
+/** The shape of a list: remote with a network (an unreachable server included) or once loaded, and complete. */
+private fun LibraryDao.observeShape(status: ConnectivityStatus, serverId: String, plan: LibraryPlan): Flow<Shape> =
+    combine(
+        status.state,
+        observeAnyFetched(serverId, plan.keys),
+        observeComplete(serverId, plan.keys)
+    ) { state, loaded, complete -> Shape(remote = state != ConnectivityState.NoConnection || loaded, complete) }
+        .distinctUntilChanged()
+
+/** One list of one server: its server keys, which hold ids or a genre name (never log it). */
+internal fun listKey(serverId: String, plan: LibraryPlan): String =
+    serverId + "\u001f" + plan.keys.joinToString("\u001f")
 
 private fun Clock.currentYear(): Int = Instant.ofEpochMilli(nowEpochMillis()).atZone(zone()).year

@@ -25,4 +25,57 @@
         <item quantity="many">%d albums</item>
         <item quantity="other">%d albums</item>
     </plurals>
+    <string name="library_title">Bibliothèque</string>
+    <string name="library_pinned">Épinglés</string>
+    <string name="library_tab_albums">Albums</string>
+    <string name="library_tab_artists">Artistes</string>
+    <string name="library_tab_playlists">Playlists</string>
+    <string name="library_tab_tracks">Titres</string>
+    <string name="library_filters">Filtres</string>
+    <string name="library_sort_a_z">A-Z</string>
+    <string name="library_sort_recently_added">Ajout récent</string>
+    <string name="library_sort_year">Année</string>
+    <string name="library_sort_description">Tri, %s</string>
+    <string name="library_favorites_only">Favoris seulement</string>
+    <string name="library_filter_year">Année</string>
+    <string name="library_filter_genre">Genre</string>
+    <string name="library_decade_from_2020">2020 et après</string>
+    <string name="library_decade_2010s">2010 à 2019</string>
+    <string name="library_decade_2000s">2000 à 2009</string>
+    <string name="library_decade_before_2000">Avant 2000</string>
+    <string name="library_decade_range">%1$d à %2$d</string>
+    <string name="library_show_as_list">Afficher en liste</string>
+    <string name="library_show_as_grid">Afficher en grille</string>
+    <plurals name="library_saved_albums">
+        <item quantity="one">%d album enregistré sur l\'appareil</item>
+        <item quantity="many">%d albums enregistrés sur l\'appareil</item>
+        <item quantity="other">%d albums enregistrés sur l\'appareil</item>
+    </plurals>
+    <plurals name="library_saved_artists">
+        <item quantity="one">%d artiste enregistré sur l\'appareil</item>
+        <item quantity="many">%d artistes enregistrés sur l\'appareil</item>
+        <item quantity="other">%d artistes enregistrés sur l\'appareil</item>
+    </plurals>
+    <plurals name="library_saved_playlists">
+        <item quantity="one">%d playlist enregistrée sur l\'appareil</item>
+        <item quantity="many">%d playlists enregistrées sur l\'appareil</item>
+        <item quantity="other">%d playlists enregistrées sur l\'appareil</item>
+    </plurals>
+    <plurals name="library_saved_tracks">
+        <item quantity="one">%d titre enregistré sur l\'appareil</item>
+        <item quantity="many">%d titres enregistrés sur l\'appareil</item>
+        <item quantity="other">%d titres enregistrés sur l\'appareil</item>
+    </plurals>
+    <string name="library_empty_title">Bibliothèque vide</string>
+    <string name="library_empty_body">Aucune musique sur le serveur pour l\'instant.</string>
+    <string name="library_tab_offline_body">Rien n\'est encore enregistré sur l\'appareil.</string>
+    <string name="library_tab_server_unreachable_body">Le serveur ne répond pas et rien n\'est encore enregistré sur l\'appareil.</string>
+    <string name="library_no_results">Aucun résultat</string>
+    <string name="library_clear_filters">Effacer les filtres</string>
+    <string name="library_menu_artist">Artiste</string>
+    <string name="library_menu_playlist">Playlist</string>
+    <string name="library_no_albums">Aucun album</string>
+    <string name="library_no_artists">Aucun artiste</string>
+    <string name="library_no_playlists">Aucune playlist</string>
+    <string name="library_no_tracks">Aucun titre</string>
 </resources>

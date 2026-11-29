@@ -55,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowDialog
+import party.maigo.music.core.designsystem.component.LOADING_BAR_TAG
 import party.maigo.music.core.designsystem.component.MENU_HEADER_COVER_TAG
 import party.maigo.music.core.designsystem.component.MENU_HEADER_TAG
 import party.maigo.music.core.designsystem.component.MaigoBottomSheet
@@ -68,7 +69,6 @@ import party.maigo.music.core.designsystem.component.MaigoMenuArtist
 import party.maigo.music.core.designsystem.component.MaigoSearchField
 import party.maigo.music.core.designsystem.component.MaigoSortMenu
 import party.maigo.music.core.designsystem.component.MaigoSwitch
-import party.maigo.music.core.designsystem.component.SEARCH_BAR_TAG
 import party.maigo.music.core.designsystem.component.SEARCH_FIELD_TAG
 import party.maigo.music.core.designsystem.component.SHEET_HANDLE_TAG
 import party.maigo.music.core.designsystem.component.SHEET_PANEL_TAG
@@ -511,7 +511,7 @@ class MaigoSheetComponentsTest {
         composeRule.onNodeWithTag(SEARCH_FIELD_TAG).assertHeightIsEqualTo(44.dp)
         composeRule.onNodeWithText("Tracks, artists, albums").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Clear").assertDoesNotExist()
-        composeRule.onNodeWithTag(SEARCH_BAR_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(LOADING_BAR_TAG).assertDoesNotExist()
         composeRule.onNode(hasSetTextAction()).performTextInput("night")
         assertEquals("night", state.text.toString())
         composeRule.onNodeWithText("Tracks, artists, albums").assertDoesNotExist()
@@ -520,9 +520,9 @@ class MaigoSheetComponentsTest {
         composeRule.onNode(hasSetTextAction()).performImeAction()
         assertEquals(1, searches)
         busy.value = true
-        composeRule.onNodeWithTag(SEARCH_BAR_TAG).assertHeightIsEqualTo(2.dp)
+        composeRule.onNodeWithTag(LOADING_BAR_TAG).assertHeightIsEqualTo(2.dp)
         busy.value = false
-        composeRule.onNodeWithTag(SEARCH_BAR_TAG).assertDoesNotExist()
+        composeRule.onNodeWithTag(LOADING_BAR_TAG).assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Clear").performClick()
         assertEquals("", state.text.toString())
         composeRule.onNodeWithContentDescription("Clear").assertDoesNotExist()
