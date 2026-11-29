@@ -39,7 +39,7 @@ Artists show their number of albums, playlists their number of tracks and their 
 
 - **Loading**: lists load page by page as the list scrolls. A filtered list, or a sort the server cannot give, shows the first pages in the order they arrive with a thin bar under the toolbar, keeps loading by itself, then takes its sort.
 - **Refresh**: pulling down loads the list again from the server. Coming back to the tab, or to maigo, loads it again when it is more than 15 minutes old. A failed load shows the same notification as the home, with **Retry**. When the connection comes back, the list goes on loading from where it stopped.
-- **Offline**: the list shows what the device kept, with filters and sort working on it, and the offline banner says so (no count line at the end). With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
+- **Offline**: the list shows what the device kept, with filters and sort working on it, and the offline banner says so. With nothing saved, it reads "No connection" with **Retry**. A server without music shows "Empty library", a list with nothing in it says so ("No playlists", for example), and filters that match nothing show "No results" with **Clear filters**.
 
 ## Search
 
@@ -55,7 +55,7 @@ The favorites tab lists everything starred on the server, in three chips: Tracks
 
 Tracks show their cover, artists, a blue heart and their length; albums fill a two column grid; artists are a list with a round picture and their number of albums. Albums and artists open their page; a track does nothing yet. "…" or a long press opens the menu (favorite or remove from favorites, pin for albums and artists, go to album, go to artist).
 
-A heart changed offline shows at once: a track added without a connection is in the list with a gray heart and a small clock until the server receives it, and one removed is gone. The list refreshes when the tab opens or the app returns to the foreground if it is more than 15 minutes old, on pull down and when the connection returns; a refresh that fails shows a notification over the top, and offline the list comes from the device, and a chip with nothing in it (no favorite album, for example) reads "No favorites" once the favorites were fetched before. "No favorites" and a sentence for the chip ("No favorite tracks yet.") show when there is nothing to list.
+A heart changed offline shows at once: a track added without a connection is in the list with a gray heart and a small clock until the server receives it, and one removed is gone. The list refreshes when the tab opens or the app returns to the foreground if it is more than 15 minutes old, on pull down and when the connection returns; a refresh that fails shows a notification over the top. Offline, the list comes from the device. A chip with nothing in it (no favorite album, for example) reads "No favorites" with a sentence for the chip ("No favorite tracks yet."), once the favorites were fetched before.
 
 ## Album page
 

@@ -44,4 +44,7 @@ Configure these repository secrets in GitHub for `release.yml`:
 ```bash
 ./gradlew ktlintCheck detekt lintDebug
 ./gradlew testDebugUnitTest
+./gradlew assembleDebugAndroidTest
 ```
+
+`assembleDebugAndroidTest` builds the instrumented tests. To run them, connect a device or start an emulator, then run `./gradlew connectedDebugAndroidTest`: the tests use a local fake server, so no real account is needed. They reinstall maigo on the device, which erases its data and the saved server.

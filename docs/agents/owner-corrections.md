@@ -64,5 +64,5 @@ Every point below is something the owner corrected at least once. Read this file
 
 - Never commit the owner's server dumps; test fixtures use invented names and numbers only.
 - RAM is limited: one Gradle invocation at a time, stop Gradle and Kotlin daemons after heavy runs.
-- Device and AVD tests run only when the owner allows them; the owner can pause them at any time.
+- Device and AVD tests run only when the owner allows them; the owner can pause them at any time. For the E2E runs of the navigation plan the owner's phone replaces the AVD (2026-11-29): the valid run is the whole suite on the phone, through `am instrument` when `connectedDebugAndroidTest` sees no device there (see tests.md); the run uninstalls maigo from the phone and nobody signs in with the owner's account. Never kill an adb server.
 - Every behavior must be testable without a real server: a fake server (MockWebServer) and fake connectivity in tests. A state that only a real server can show is a test gap to fix. A real account is for exceptional manual checks only, and its values never enter the repository.
