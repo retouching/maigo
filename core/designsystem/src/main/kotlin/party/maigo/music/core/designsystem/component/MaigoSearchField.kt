@@ -26,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -47,7 +49,8 @@ private const val CLEAR_ICON_DP = 18
  * announced « Clear ») that appears only while there is text and empties it. The keyboard action is « Search »:
  * the keyboard hides, then [onSearch] runs. The placeholder is drawn inside the text field node (its accessible name).
  * While [busy] (a server call is running) a [MaigoLoadingBar] slides along the bottom edge, 18dp in
- * from both sides, a still segment when the system « Remove animations » setting is on.
+ * from both sides, a still segment when the system « Remove animations » setting is on. A [focusRequester] is attached
+ * to the text itself, so a screen can open with the keyboard up (the settings search).
  */
 @Composable
 fun MaigoSearchField(
@@ -55,7 +58,8 @@ fun MaigoSearchField(
     placeholder: String,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
-    busy: Boolean = false
+    busy: Boolean = false,
+    focusRequester: FocusRequester? = null
 ) {
     val sizes = MaigoTheme.sizes
     val colors = MaigoTheme.colors
@@ -100,7 +104,9 @@ fun MaigoSearchField(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 BasicTextField(
                     state = state,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),
                     lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = MaigoTheme.typography.bodyLarge.copy(color = colors.text),
                     cursorBrush = SolidColor(colors.primary),

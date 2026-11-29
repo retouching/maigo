@@ -67,6 +67,15 @@ A playlist opens from a card, a tile or a menu. It shows the playlist's cover, o
 
 - **Refresh and offline**: same as the album page. A playlist never opened shows "No connection" (or "Server unreachable") and "This playlist is not saved on the device yet.", with **Retry**.
 
+## Settings
+
+The gear of the home opens the settings, one page in three sections: Server, Storage and About. A row of buttons stays at the top: tapping a section's button scrolls to it, the button of the section on screen is lit, and the magnifier at the end opens the settings search.
+
+- **Server**: the server's logo (Navidrome, Subsonic or Gonic; a generic server icon for any other type), its name, its type and version and the username, then the address, the type and version and the user. **Sign out** asks first ("Sign out?"), then erases everything maigo kept for that server (cache, covers, pinned items, favorites waiting to be sent, recent searches, saved credentials) and opens an empty add-server screen.
+- **Storage**: the space the covers and the data take on the device, and their total. **Clear cache** asks first, then erases the covers and the pages saved on the device; the server, the pinned items and the favorites waiting to be sent stay. The pages come back as they are opened again.
+- **About**: the version and build number, the license of maigo (Apache 2.0), **Open source licenses** (the libraries, fonts, icons and server logos maigo ships, each with its full license text) and **Source code**, which opens the repository in the browser.
+- **Search**: the magnifier opens a search over the names of every setting. Each result shows its section under it; tapping one goes back to the page, scrolls to that setting and lights it for a second. Accents and case do not matter ("donnees" finds « Données »).
+
 ## Language
 
 maigo is available in English and French and follows the language of your device. On Android 13 and later you can also set it per app in Android settings, under Languages.

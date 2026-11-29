@@ -25,6 +25,7 @@ class DefaultSettingsRepository @Inject constructor(
     private suspend fun toSettings(server: Server): SettingsServer {
         val credentials = (servers.credentials(server.id) as? AppResult.Success)?.value
         return SettingsServer(
+            id = server.id,
             name = server.name,
             brand = brandOf(server),
             typeLabel = server.serverType,

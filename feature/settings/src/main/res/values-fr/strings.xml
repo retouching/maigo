@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_server">Serveur</string>
+    <string name="settings_storage">Stockage</string>
+    <string name="settings_about">À propos</string>
+    <string name="settings_search">Rechercher dans les réglages</string>
+    <string name="settings_connection">Connexion</string>
+    <string name="settings_address">Adresse</string>
+    <string name="settings_type_version">Type et version</string>
+    <string name="settings_user">Utilisateur</string>
+    <string name="settings_sign_out">Se déconnecter</string>
+    <string name="settings_sign_out_title">Se déconnecter ?</string>
+    <string name="settings_sign_out_body">Le cache et les données enregistrées sur l\'appareil seront effacés.</string>
+    <string name="settings_cancel">Annuler</string>
+    <string name="settings_cache">Cache</string>
+    <string name="settings_covers">Pochettes</string>
+    <string name="settings_data">Données</string>
+    <string name="settings_total">Total</string>
+    <string name="settings_clear_cache">Vider le cache</string>
+    <string name="settings_clear_cache_title">Vider le cache ?</string>
+    <string name="settings_clear_cache_body">Les pochettes et les pages enregistrées sur l\'appareil seront effacées. Le serveur, les épinglés et les favoris en attente restent.</string>
+    <string name="settings_cache_note">Le cache garde les pochettes et les pages déjà ouvertes, pour le hors connexion.</string>
+    <string name="settings_application">Application</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_license">Licence</string>
+    <string name="settings_license_value">Apache 2.0</string>
+    <string name="settings_open_source_licenses">Licences open source</string>
+    <string name="settings_source_code">Code source</string>
+    <string name="settings_independence">maigo est un client indépendant, sans lien avec les projets Navidrome, Subsonic et Gonic ni approuvé par eux.</string>
+    <string name="settings_destructive">Action destructive</string>
+    <string name="settings_clear_failed">Échec du vidage du cache</string>
+    <string name="settings_sign_out_failed">Échec de la déconnexion</string>
+    <string name="settings_retry">Réessayer</string>
+    <string name="settings_no_result">Aucun réglage trouvé</string>
+    <string name="settings_libraries">Bibliothèques</string>
+    <string name="settings_fonts">Polices</string>
+    <string name="settings_icons">Icônes</string>
+    <string name="settings_server_logos">Logos des serveurs</string>
+    <string name="settings_logo_trademark">Marque de son projet</string>
+    <string name="settings_logo_gonic_credit">D\'après le gopher de Go de Renee French, CC BY 4.0</string>
+    <string name="settings_logo_navidrome_text">Le logo Navidrome est une marque du projet Navidrome. maigo l\'affiche sans modification, pour signaler un serveur Navidrome, selon les règles d\'usage du nom et du logo du projet (https://www.navidrome.org/brand/).</string>
+    <string name="settings_logo_subsonic_text">Le logo Subsonic appartient au projet Subsonic. Tous droits réservés. maigo l\'affiche sans modification, pour signaler un serveur Subsonic.</string>
+    <string name="settings_logo_gonic_text">Le logo Gonic est dessiné d\'après le gopher de Go, créé par Renee French et placé sous licence Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). maigo l\'affiche tel quel, pour signaler un serveur Gonic.</string>
+</resources>

@@ -13,6 +13,8 @@ maigo is designed to keep your listening habits and server credentials strictly 
 - **No data to the developers**: maigo sends nothing to them or to any third-party service. Your data stays on your device and your server.
 - **Private listening mode (planned)**: will suppress `Now Playing` broadcasts, scrobbles, and local history entries.
 - **Trusted certificates only**: maigo accepts the certificate authorities built into Android. Certificate authorities you install yourself in Android settings are not trusted, so a server with a certificate from a private authority will not connect. Plain `http://` addresses work for home servers, after an explicit confirmation.
+- **Sign-out**: **Sign out** in the settings erases everything maigo kept for that server: the cached data, the covers, the pinned items, the favorites waiting to be sent, the recent searches and the saved credentials. **Clear cache** erases only the cached data and the covers.
+- **External links**: the source code link in the settings opens in your browser only when you tap it; maigo fetches nothing before. The licenses and the server logos (Navidrome, Subsonic, Gonic) ship inside the app: showing them makes no request.
 - **No backups**: Android cloud backup and device-to-device transfer are turned off for maigo's data, so the encrypted database and credentials stay on this device.
 
 ## What maigo sends in the User-Agent

@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.delay
 import party.maigo.music.core.designsystem.icon.MaigoIcons
@@ -96,10 +97,11 @@ fun MaigoSettingsCard(modifier: Modifier = Modifier, content: @Composable () -> 
 /**
  * Settings line (validated mockup 9.x, class `.srow`), to place in a [MaigoSettingsCard]: a 20dp [icon] in
  * `textSecondary`, the [label] (14sp 500) with an optional [supporting] line (12sp `textSecondary`), then either a
- * [value] (13sp `textSecondary`) or a [trailing] chevron or external-link icon (18dp). 12dp by 18dp padding, 14dp
- * between the parts, 44dp high at least. A non-null [destructiveDescription] makes the row destructive: icon and
- * label turn `error` and the text is announced as the row's state (the caller passes it localized, so a
- * destructive row can never go unannounced). Clickable, as a button, only when [onClick] is given.
+ * [value] (13sp `textSecondary`, or bold `text` when [valueStrong], like a total) or a [trailing] chevron or
+ * external-link icon (18dp). 12dp by 18dp padding, 14dp between the parts, 44dp high at least. A non-null
+ * [destructiveDescription] makes the row destructive: icon and label turn `error` and the text is announced as the
+ * row's state (the caller passes it localized, so a destructive row can never go unannounced). Clickable, as a
+ * button, only when [onClick] is given.
  *
  * [highlighted] lights the row `rowHighlight` for a second (a search result just reached), then fades it out over
  * 400ms; with animations removed it snaps off after the same second. Changing [highlightKey] (a counter from the
@@ -113,6 +115,7 @@ fun MaigoSettingsRow(
     modifier: Modifier = Modifier,
     supporting: String? = null,
     value: String? = null,
+    valueStrong: Boolean = false,
     trailing: MaigoSettingsTrailing = MaigoSettingsTrailing.None,
     destructiveDescription: String? = null,
     highlighted: Boolean = false,
@@ -175,9 +178,14 @@ fun MaigoSettingsRow(
             }
         }
         if (value != null) {
+            val valueStyle = MaigoTheme.typography.bodyMedium
             BasicText(
                 text = value,
-                style = MaigoTheme.typography.bodyMedium.copy(color = colors.textSecondary),
+                style = if (valueStrong) {
+                    valueStyle.copy(color = colors.text, fontWeight = FontWeight.Bold)
+                } else {
+                    valueStyle.copy(color = colors.textSecondary)
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

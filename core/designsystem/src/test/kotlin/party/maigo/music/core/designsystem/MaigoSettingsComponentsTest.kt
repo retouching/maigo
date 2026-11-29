@@ -479,4 +479,23 @@ class MaigoSettingsComponentsTest {
         assertEquals(colors.primary, spans.single().item.color)
         assertEquals(colors.text, layout.layoutInput.style.color)
     }
+
+    @Test
+    fun `a strong value is bold and in the text color`() {
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoSettingsCard {
+                    MaigoSettingsRow(icon = MaigoIcons.HardDrive, label = "Total", value = "226 MB", valueStrong = true)
+                    MaigoSettingsRow(icon = MaigoIcons.Image, label = "Covers", value = "184 MB")
+                }
+            }
+        }
+        val strong = layoutOf("226 MB").layoutInput.style
+        assertEquals(13.sp, strong.fontSize)
+        assertEquals(FontWeight.Bold, strong.fontWeight)
+        assertEquals(colors.text, strong.color)
+        val plain = layoutOf("184 MB").layoutInput.style
+        assertEquals(colors.textSecondary, plain.color)
+        assertNotEquals(FontWeight.Bold, plain.fontWeight)
+    }
 }

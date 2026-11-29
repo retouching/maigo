@@ -54,7 +54,7 @@ class ServerBrandTest {
 
     @Test
     fun `the settings server never prints its address nor its username`() {
-        val text = SettingsServer("Home", ServerBrand.Gonic, "gonic", "0.16", "https://host.example", "someone")
+        val text = SettingsServer("s1", "Home", ServerBrand.Gonic, "gonic", "0.16", "https://host.example", "someone")
             .toString()
         assertEquals("SettingsServer(brand=Gonic)", text)
     }

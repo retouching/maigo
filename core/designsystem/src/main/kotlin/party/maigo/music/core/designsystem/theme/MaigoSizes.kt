@@ -196,5 +196,34 @@ data class MaigoSizes(
     val accountGap: Dp = 14.dp,
     val accountBottom: Dp = 20.dp,
     val brandMarkMax: Dp = 32.dp,
-    val accountLineTop: Dp = 2.dp
+    val accountLineTop: Dp = 2.dp,
+    /**
+     * Settings page (9.1 to 9.3): 6dp under the jump row, section title 10dp above (28dp from the second section on)
+     * and 16dp below, notes 8dp under their card (10dp for the independence line), 4dp in; About block 12dp above,
+     * a 72dp logo, the name 14dp under it, 22dp below.
+     */
+    val jumpRowBottom: Dp = 6.dp,
+    val pageTitleTop: Dp = 10.dp,
+    val pageTitleBottom: Dp = 16.dp,
+    val settingsSectionTop: Dp = 28.dp,
+    val settingsNoteTop: Dp = 8.dp,
+    val independenceTop: Dp = 10.dp,
+    val settingsNoteStart: Dp = 4.dp,
+    val aboutTop: Dp = 12.dp,
+    val aboutLogo: Dp = 72.dp,
+    val aboutNameTop: Dp = 14.dp,
+    val aboutBottom: Dp = 22.dp,
+    /**
+     * Settings search (9.4, `.ssbar`, `.sres`): bar padded 6dp start, 12dp end, 6dp above and 10dp below, 4dp between
+     * the back arrow and the field; results 60dp high at least with the icon centered in 40dp; « No setting found »
+     * 70dp under the bar.
+     */
+    val settingsSearchBarStart: Dp = 6.dp,
+    val settingsSearchBarEnd: Dp = 12.dp,
+    val settingsSearchBarTop: Dp = 6.dp,
+    val settingsSearchBarBottom: Dp = 10.dp,
+    val settingsSearchBarGap: Dp = 4.dp,
+    val searchResultMinHeight: Dp = 60.dp,
+    val searchResultIconBox: Dp = 40.dp,
+    val settingsSearchEmptyTop: Dp = 70.dp
 )

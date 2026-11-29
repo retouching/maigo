@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
@@ -21,7 +22,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -526,5 +529,18 @@ class MaigoSheetComponentsTest {
         composeRule.onNodeWithContentDescription("Clear").performClick()
         assertEquals("", state.text.toString())
         composeRule.onNodeWithContentDescription("Clear").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a focus requester given to the search field focuses its text`() {
+        val focus = FocusRequester()
+        composeRule.setContent {
+            MaigoTheme {
+                MaigoSearchField(TextFieldState(), "Search settings", onSearch = {}, focusRequester = focus)
+            }
+        }
+        composeRule.onNode(hasSetTextAction()).assertIsNotFocused()
+        composeRule.runOnIdle { focus.requestFocus() }
+        composeRule.onNode(hasSetTextAction()).assertIsFocused()
     }
 }

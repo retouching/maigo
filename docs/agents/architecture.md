@@ -4,7 +4,7 @@
 
 ```text
 :app
- ├── :feature:{home,search,library,favorites,player,history,radio,server,settings}   (only `home` and `server` hold code; `favorites` is declared and still empty)
+ ├── :feature:{home,search,library,favorites,player,history,radio,server,settings}   (`player`, `history` and `radio` are declared and still empty)
  │    ├── :core:designsystem ── :core:model
  │    ├── :core:data
  │    ├── :core:common ── :core:model
@@ -59,6 +59,8 @@
 - `SecretRedactor` masks the `u`, `p`, `t` and `s` query values (and their long names) and `Authorization`/`Cookie` headers. Its literal-secret provider is empty in production: call sites log exception class names only, never a message that can echo a host, username or password.
 - Konsist (`ArchitectureTest`) also bans, outside `:core:network`, `DefaultHttpDataSource`, `CronetDataSource`, `HttpURLConnection`, `openConnection(`, `java.net.http` and `WebView.loadUrl`: a stack that needs one must be justified and call `UserAgent.full` with its own name.
 - `AppInfo` (`:core:common`) is provided by `:app` (`AppModule`) from `BuildConfig` and `Build.VERSION`.
+- `:feature:settings` holds the settings page (`SettingsRoute`, `SettingsScreen`, `SettingsViewModel`, `SettingsUiState`, `SettingsIndex`), its search (`search/`) and the open source licenses (`licenses/`). `settingsScreens(navController, onBack)` (`navigation/`) declares `SettingsDestination(focus)`, `SettingsSearchDestination`, `LicensesDestination` and `LicenseDestination(id)` and moves between them itself (they never leave the feature); not in the graph until the shell declares it in the home graph and routes the gear to `SettingsDestination()`. It consumes `SettingsRepository`, `StorageRepository`, `SessionEvents` (sign-out; the app's navigation reacts to `SignedOut`) and `AppInfo`, and depends on no other feature. `LicenseSource` (`LicenseCatalog`, bound by the feature's `LicensesModule`) reads the report and the license texts from the assets on `io`.
+- Licenses: `:app` applies the `app.cash.licensee` Gradle plugin (`licensee { allow(...); bundleAndroidAsset.set(true) }`): every build checks the license of each runtime dependency (a license not allowed fails the build) and bundles the report as `assets/app/cash/licensee/artifacts.json`, read by the licenses screen. No runtime library. Allowed: `Apache-2.0`, `BSD-3-Clause` (Protocol Buffers in DataStore Preferences) and the SQLCipher license URL.
 
 ## Multi-Backend Readiness
 - `:core:network` defines a protocol-agnostic `MusicProvider` interface.

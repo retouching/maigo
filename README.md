@@ -16,6 +16,8 @@
 
 `maigo` connects to any Navidrome or OpenSubsonic server and keeps what it has shown (home albums and playlists) in an encrypted database, and the covers in a local cache, so it stays visible without a network connection. Search and playback are planned. On first launch it asks for your server address, username, and password. The interface is available in English and French. It ships with zero telemetry, zero tracking, and no Google Play Services dependency.
 
+maigo is an independent client, not affiliated with or endorsed by the Navidrome, Subsonic or Gonic projects. Its source code is published under the Apache 2.0 license at [github.com/retouching/maigo](https://github.com/retouching/maigo).
+
 ## Build
 
 Prerequisites: Android SDK (`ANDROID_HOME` configured) and JDK 21+ (Gradle auto-provisions JDK 21 if needed).
@@ -39,6 +41,6 @@ Prerequisites: Android SDK (`ANDROID_HOME` configured) and JDK 21+ (Gradle auto-
 
 ## Documentation
 
-- [Usage](docs/usage.md): first launch and server connection, the home screen and what stays visible offline, languages, and startup data errors and reset. The Online/Offline toggle, downloads vs cache, and private listening mode are planned.
+- [Usage](docs/usage.md): first launch and server connection, the home screen and what stays visible offline, the settings (sign-out, cache, licenses and their search), languages, and startup data errors and reset. The Online/Offline toggle, downloads vs cache, and private listening mode are planned.
 - [Building from source](docs/building.md): SDK setup, debug/release builds, and signing.
 - [Privacy](docs/privacy.md): zero-telemetry guarantees, encrypted local storage, and permissions.

@@ -32,11 +32,13 @@ data class StorageUsage(val coversBytes: Long, val dataBytes: Long) {
 }
 
 /**
- * The server as the settings screen shows it. [typeLabel] is the type the server reported (null when it reported
- * none) and [version] its version. [address] and [username] are read from the saved credentials: never log them.
+ * The server as the settings screen shows it, under its [id] (what clearing the cache and signing out need).
+ * [typeLabel] is the type the server reported (null when it reported none) and [version] its version. [address] and
+ * [username] are read from the saved credentials: never log them.
  */
 @Immutable
 data class SettingsServer(
+    val id: String,
     val name: String,
     val brand: ServerBrand,
     val typeLabel: String?,

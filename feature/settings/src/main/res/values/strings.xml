@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_server">Server</string>
+    <string name="settings_storage">Storage</string>
+    <string name="settings_about">About</string>
+    <string name="settings_search">Search settings</string>
+    <string name="settings_connection">Connection</string>
+    <string name="settings_address">Address</string>
+    <string name="settings_type_version">Type and version</string>
+    <string name="settings_user">User</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_sign_out_title">Sign out?</string>
+    <string name="settings_sign_out_body">The cache and the data saved on the device will be erased.</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_cache">Cache</string>
+    <string name="settings_covers">Covers</string>
+    <string name="settings_data">Data</string>
+    <string name="settings_total">Total</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_clear_cache_title">Clear the cache?</string>
+    <string name="settings_clear_cache_body">Covers and pages saved on the device will be erased. The server, pinned items and pending favorites stay.</string>
+    <string name="settings_cache_note">The cache keeps covers and pages already opened, for offline use.</string>
+    <string name="settings_application">Application</string>
+    <string name="settings_version">Version</string>
+    <string name="settings_version_value">%1$s (%2$d)</string>
+    <string name="settings_license">License</string>
+    <string name="settings_license_value">Apache 2.0</string>
+    <string name="settings_open_source_licenses">Open source licenses</string>
+    <string name="settings_source_code">Source code</string>
+    <string name="settings_independence">maigo is an independent client, not affiliated with or endorsed by the Navidrome, Subsonic or Gonic projects.</string>
+    <string name="settings_destructive">Destructive action</string>
+    <string name="settings_clear_failed">Clearing the cache failed</string>
+    <string name="settings_sign_out_failed">Sign-out failed</string>
+    <string name="settings_retry">Retry</string>
+    <string name="settings_no_result">No setting found</string>
+    <string name="settings_libraries">Libraries</string>
+    <string name="settings_fonts">Fonts</string>
+    <string name="settings_icons">Icons</string>
+    <string name="settings_server_logos">Server logos</string>
+    <string name="settings_logo_trademark">Trademark of its project</string>
+    <string name="settings_logo_gonic_credit">Based on the Go gopher by Renee French, CC BY 4.0</string>
+    <string name="settings_logo_navidrome_text">The Navidrome logo is a trademark of the Navidrome project. maigo shows it unmodified, to mark a Navidrome server, under the project\'s name and logo guidelines (https://www.navidrome.org/brand/).</string>
+    <string name="settings_logo_subsonic_text">The Subsonic logo belongs to the Subsonic project. All rights reserved. maigo shows it unmodified, to mark a Subsonic server.</string>
+    <string name="settings_logo_gonic_text">The Gonic logo is based on the Go gopher, designed by Renee French and licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/). maigo shows it as provided, to mark a Gonic server.</string>
+    <string name="settings_name_navidrome" translatable="false">Navidrome</string>
+    <string name="settings_name_subsonic" translatable="false">Subsonic</string>
+    <string name="settings_name_gonic" translatable="false">Gonic</string>
+    <string name="settings_name_sora" translatable="false">Sora</string>
+    <string name="settings_name_outfit" translatable="false">Outfit</string>
+    <string name="settings_name_lucide" translatable="false">Lucide</string>
+    <string name="settings_license_ofl" translatable="false">SIL Open Font License 1.1</string>
+    <string name="settings_license_isc" translatable="false">ISC License</string>
+    <string name="settings_app_name" translatable="false">maigo</string>
+    <string name="settings_source_url" translatable="false">https://github.com/retouching/maigo</string>
+</resources>

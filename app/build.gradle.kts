@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.maigo.android.compose)
     alias(libs.plugins.maigo.android.hilt)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.licensee)
 }
 
 val keystorePropertiesText =
@@ -72,6 +73,18 @@ android {
             }
         }
     }
+}
+
+// Open source licenses: the report of every runtime dependency is checked at build time and bundled as an asset
+// (assets/app/cash/licensee/artifacts.json), read by the settings licenses screen. No runtime library.
+licensee {
+    allow("Apache-2.0")
+    // Protocol Buffers, bundled by DataStore Preferences.
+    allow("BSD-3-Clause")
+    allowUrl("https://www.zetetic.net/sqlcipher/license/") {
+        because("SQLCipher Community Edition, BSD-style; its notice is shown on the licenses screen")
+    }
+    bundleAndroidAsset.set(true)
 }
 
 dependencies {

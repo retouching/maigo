@@ -25,13 +25,21 @@ class DefaultSettingsRepositoryTest {
     private val server = Server("s", "Home", ServerType.OPEN_SUBSONIC, "gonic", "0.16.4", "1.16.1", true)
 
     @Test
-    fun `the server comes with its brand, version, address and username`() = runTest {
+    fun `the server comes with its id, brand, version, address and username`() = runTest {
         servers.states = flowOf(ServerState.Loading, ServerState.Present(server))
 
         repository.observeServer().test {
             assertNull(awaitItem())
             assertEquals(
-                SettingsServer("Home", ServerBrand.Gonic, "gonic", "0.16.4", "https://music.example", "listener"),
+                SettingsServer(
+                    "s",
+                    "Home",
+                    ServerBrand.Gonic,
+                    "gonic",
+                    "0.16.4",
+                    "https://music.example",
+                    "listener"
+                ),
                 awaitItem()
             )
             awaitComplete()

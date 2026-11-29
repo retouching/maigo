@@ -288,6 +288,19 @@ object MaigoIcons {
         )
     }
 
+    val Globe: ImageVector by lazy {
+        lucide("Globe", CIRCLE_R10, "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", "M2 12h20")
+    }
+
+    val Tag: ImageVector by lazy {
+        lucide(
+            "Tag",
+            "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 " +
+                "0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z",
+            "M7 7.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0"
+        )
+    }
+
     val Code: ImageVector by lazy { lucide("Code", "m16 18 6-6-6-6", "m8 6-6 6 6 6") }
 
     val Scale: ImageVector by lazy {
